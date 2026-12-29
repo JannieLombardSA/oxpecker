@@ -25,6 +25,7 @@ import urllib.request
 from pathlib import Path
 
 from .net import NetError
+from .system import QUIET, WINDOWS, program
 from .words import say
 
 ENGINE = "llama-server"
@@ -47,14 +48,29 @@ LONGEST_ANSWER = 1200  # tokens; stops a model that repeats itself
 START_WAIT = 180  # seconds; an old disk needs a while for 3 GB
 ANSWER_WAIT = 900  # seconds; without a graphics card it can take minutes
 
+# How the engine must work. An empty text is an option without a value.
+OPTIONS = {
+    "--ctx-size": str(CONTEXT),
+    "--parallel": "1",
+    # As much as fits goes to the graphics card, with 512 MB to spare.
+    "--fit": "on",
+    "--fit-target": "512",
+    # Thinking aloud would take minutes and use up the room.
+    "--reasoning": "off",
+    "--no-webui": "",
+    "--offline": "",
+}
+
 
 def has_engine():
     """Return True if the engine is installed."""
-    return shutil.which(ENGINE) is not None
+    return program(ENGINE) is not None
 
 
 def install_engine():
     """Install the engine. The system asks the person for the password."""
+    if WINDOWS:  # there it comes with the app, so something is wrong
+        raise NetError(say("helper.no_engine_windows"))
     command = ["pkexec", "apt-get", "install", "-y", *PACKAGES]
     try:
         done = subprocess.run(command, capture_output=True, check=False)
@@ -178,18 +194,14 @@ class Helper:
             return
         port = _free_port()
         self.home = f"http://127.0.0.1:{port}"
-        command = [ENGINE, "--model", str(self.model)]
+        command = [program(ENGINE) or ENGINE, "--model", str(self.model)]
         command += ["--host", "127.0.0.1", "--port", str(port)]
-        command += ["--ctx-size", str(CONTEXT), "--parallel", "1"]
-        # As much as fits goes to the graphics card, with 512 MB to spare.
-        command += ["--fit", "on", "--fit-target", "512"]
-        # Thinking aloud would take minutes and use up the room.
-        command += ["--reasoning", "off", "--no-webui", "--offline"]
+        command += [x for o, v in OPTIONS.items() for x in (o, v) if x]
         settings = {**os.environ, "LLAMA_API_KEY": self.password}
         try:
             with open(self.log, "wb") as log:
                 self.process = subprocess.Popen(
-                    command, stdout=log, stderr=log, env=settings
+                    command, stdout=log, stderr=log, env=settings, **QUIET
                 )
         except OSError as e:
             raise NetError(say("helper.broken", why=str(e))) from None

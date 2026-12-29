@@ -6,10 +6,14 @@ from PyQt6.QtWidgets import QCheckBox, QFileDialog, QLineEdit
 
 from ... import __version__
 from ...model import websites
+from ...model.system import WINDOWS
 from ...model.words import say
 from ..widgets import Card, Chips, Flow, Note, Page, button, label, row
 
 KEY_PAGE = "https://openalex.org/settings/api"
+
+# On Windows the update goes on after the app has closed.
+ON = "_windows" if WINDOWS else ""
 
 
 class SettingsPage(Page):
@@ -69,7 +73,9 @@ class SettingsPage(Page):
         self.notes = label(say("update.help"), "soft")
         self.look_now = button(say("update.look"), self._look, "main")
         self.get = button(say("update.get"), self._get, "main", "download")
-        self.again = button(say("update.restart"), self.nav.restart, "main")
+        self.again = button(
+            say(f"update.restart{ON}"), self.nav.restart, "main"
+        )
         self.get.hide()
         self.again.hide()
         self.auto = QCheckBox(say("update.auto"))
@@ -110,15 +116,15 @@ class SettingsPage(Page):
 
     def _get(self):
         """Download and install it."""
-        self.notes.setText(say("update.getting"))
+        self.notes.setText(say(f"update.getting{ON}"))
         self.app.update(self.release)
 
     def _ready(self):
         """Say that it is installed."""
         self.get.hide()
         self.again.show()
-        self.news.setText(say("update.ready", n=self.release.version))
-        self.notes.setText(say("update.ready_help"))
+        self.news.setText(say(f"update.ready{ON}", n=self.release.version))
+        self.notes.setText(say(f"update.ready_help{ON}"))
 
     def _busy(self, lane, on):
         """Block the buttons while an update runs.

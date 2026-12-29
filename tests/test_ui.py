@@ -291,7 +291,11 @@ class Windows(unittest.TestCase):
         engine = tools / assistant.ENGINE
         engine.write_text(ENGINE.format(python=sys.executable))
         engine.chmod(0o755)
-        os.environ["PATH"] = f"{tools}:{os.environ['PATH']}"
+        if sys.platform == "win32":
+            # Windows does not read the first line of a script.
+            starter = engine.with_suffix(".cmd")
+            starter.write_text(f'@"{sys.executable}" "{engine}" %*\n')
+        os.environ["PATH"] = f"{tools}{os.pathsep}{os.environ['PATH']}"
         ollama.HOME = cls.home  # not a real one on this computer
         cls.problems = []
         QMessageBox.warning = lambda *a: cls.problems.append(a[-1])
@@ -716,7 +720,7 @@ class Windows(unittest.TestCase):
         printing.write_pdf(
             folder / "graph.pdf",
             f"<h2>Bush and grass</h2><p>{words}</p>"
-            f"<p><img src='file://{folder}/graph.png'></p>"
+            f"<p><img src='{(folder / 'graph.png').as_uri()}'></p>"
             f"<p>Figure 1. Grass cover on eight plots.</p><p>{words}</p>",
             "A graph",
         )

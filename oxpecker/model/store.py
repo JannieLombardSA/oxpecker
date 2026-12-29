@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .findings import Finding, Level, Report
 from .review import paper_key
+from .system import home_folder
 
 DEFAULTS = {
     "email": "",
@@ -39,23 +40,6 @@ def now():
     return datetime.now().strftime("%Y-%m-%d %H:%M")
 
 
-def _folder(variable, fallback):
-    """Return the app's own folder, and make it if needed.
-
-    Arguments:
-    variable -- the system setting that says where such folders go
-    fallback -- the usual place in the home folder
-
-    Returns:
-    A Path.
-    """
-    base = os.environ.get(variable)
-    path = Path(base) if base else Path.home() / fallback
-    path = path / "oxpecker"
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
 @dataclass
 class Entry:
     """One paper the app knows, with what the person did with it."""
@@ -78,8 +62,8 @@ class Store:
         Arguments:
         folder -- where to keep everything, or None for the usual place
         """
-        data = Path(folder or _folder("XDG_DATA_HOME", ".local/share"))
-        config = Path(folder or _folder("XDG_CONFIG_HOME", ".config"))
+        data = Path(folder or home_folder("XDG_DATA_HOME", ".local/share"))
+        config = Path(folder or home_folder("XDG_CONFIG_HOME", ".config"))
         self.data = data  # the folder with the library
         self.settings_file = config / "settings.json"
         self.db = sqlite3.connect(data / "library.db")

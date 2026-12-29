@@ -1,7 +1,6 @@
 """MODEL: read text and DOIs from PDFs and other documents."""
 
 import re
-import shutil
 import subprocess
 import unicodedata
 import zipfile
@@ -9,6 +8,7 @@ from html import unescape
 from pathlib import Path
 from urllib.parse import unquote
 
+from .system import QUIET, program
 from .words import say
 
 # "10.1071/wr16090", up to a space, quote or bracket
@@ -111,14 +111,17 @@ def read_text(path):
     path = Path(path)
     kind = path.suffix.lower()
     if kind == ".pdf":
-        if not shutil.which("pdftotext"):
+        reader = program("pdftotext")
+        if not reader:
             raise ValueError(say("doc.no_reader"))
         done = subprocess.run(
-            ["pdftotext", "-enc", "UTF-8", str(path.resolve()), "-"],
+            [reader, "-enc", "UTF-8", str(path.resolve()), "-"],
             capture_output=True,
             timeout=120,
+            **QUIET,
         )
         text = done.stdout.decode("utf-8", "replace")
+        text = text.replace("\r\n", "\n")  # how Windows ends a line
         if done.returncode or len(text.strip()) < 200:
             raise ValueError(say("doc.no_text"))
         return tidy_symbols(text)

@@ -89,6 +89,7 @@ class AppViewModel(QObject):
         websites.trust(self.store.settings["trusted"])
         self.models = self.store.data / "models"
         self.engine = None  # the app's own model, once it was needed
+        self.package = None  # an update that was downloaded
         self.theirs = None  # a model in Ollama; False if there is none
         self.awaited = {}  # paper key -> (paper, since when)
         self.seen = set()  # new PDFs that were already looked at
@@ -748,7 +749,8 @@ class AppViewModel(QObject):
             Returns:
             A generator of True.
             """
-            update.install(update.fetch(release))
+            self.package = update.fetch(release)
+            update.install(self.package)
             yield True
 
         self.jobs.start("update", work, lambda _: self.update_ready.emit())

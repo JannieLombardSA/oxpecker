@@ -6,6 +6,8 @@ Find research papers, see whether they can be trusted, read them, and do a prope
 
 **Kubuntu and Ubuntu 26.04 or newer:** download the `.deb` file from the [newest release](https://github.com/JannieLombardSA/oxpecker/releases/latest), double-click it and choose Install. After that, *Settings* has a button that updates the app.
 
+**Windows 10 and 11 (64-bit):** download the `Windows-Setup.exe` file from the [newest release](https://github.com/JannieLombardSA/oxpecker/releases/latest) and open it. Windows may say that it does not know the publisher, because the app is not signed. Choose *More info* and *Run anyway*. No administrator password is needed.
+
 **Other Linux:** install PyQt6 (with its PDF module) and poppler with your package manager, unzip the source, and run `sh install.sh`.
 
 ## What it does
@@ -51,7 +53,7 @@ Explanations come from the app's own glossary first. Anything the model adds is 
 
 ## Where the data comes from
 
-[Crossref](https://www.crossref.org) with the Retraction Watch database, [OpenAlex](https://openalex.org), [Unpaywall](https://unpaywall.org) and [Zenodo](https://zenodo.org), the open library run by CERN. Search words and DOIs are sent to them, and your email address if you fill it in. Papers, notes and decisions stay on your computer, in `~/.local/share/oxpecker`.
+[Crossref](https://www.crossref.org) with the Retraction Watch database, [OpenAlex](https://openalex.org), [Unpaywall](https://unpaywall.org) and [Zenodo](https://zenodo.org), the open library run by CERN. Search words and DOIs are sent to them, and your email address if you fill it in. Papers, notes and decisions stay on your computer, in `~/.local/share/oxpecker` on Linux and `%LOCALAPPDATA%\Oxpecker\library` on Windows.
 
 The guided review follows the [CEE Guidelines](https://environmentalevidence.org/information-for-authors/) for environmental evidence. Its flow diagram is adapted from [PRISMA 2020](https://www.prisma-statement.org).
 
@@ -59,7 +61,7 @@ References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) 
 
 ## Licence
 
-[GNU AGPL 3](LICENSE). You may use, change and share it, as long as your version stays open too. `oxpecker/data/citeproc` has its own licence file.
+[GNU AGPL 3](LICENSE). You may use, change and share it, as long as your version stays open too. `oxpecker/data/citeproc` has its own licence file. The Windows installer also holds [poppler](https://poppler.freedesktop.org) (GPL), [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and the CSL styles (CC BY-SA 3.0).
 
 ## For programmers
 
@@ -74,6 +76,6 @@ References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) 
 - Run without installing: `python3 -m oxpecker`
 - Tests: `python3 -m unittest`
 - Coding standard: `python3 tools/check_standard.py`
-- Build the package: `sh tools/build_deb.sh`
+- Build the package: `sh tools/build_deb.sh`, and for Windows `tools/windows/build.ps1`
 
 To publish a new version, change `__version__` in `oxpecker/__init__.py`, describe it in `CHANGELOG.md`, and push to `main`. GitHub then runs the tests, builds the package and publishes it. Installed copies offer it as an update.

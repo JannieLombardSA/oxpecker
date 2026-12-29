@@ -17,6 +17,7 @@ from html import escape, unescape
 from unicodedata import normalize
 
 from .documents import tidy_symbols
+from .system import QUIET, program
 
 # pdftohtml counts in pixels, 1.5 for each point
 SCALE = 1.5
@@ -101,18 +102,23 @@ class Block:
     box: tuple = field(default=())  # x0, y0, x1, y1
 
 
-def _run(*command):
+def _run(name, *command):
     """Run a program from poppler-utils.
 
     Arguments:
-    command -- its name and arguments
+    name -- its name
+    command -- its arguments
 
     Returns:
     What it writes, as bytes. Empty if it fails.
     """
     try:
         done = subprocess.run(
-            command, capture_output=True, timeout=120, check=False
+            [program(name) or name, *command],
+            capture_output=True,
+            timeout=120,
+            check=False,
+            **QUIET,
         )
     except (OSError, subprocess.TimeoutExpired):
         return b""

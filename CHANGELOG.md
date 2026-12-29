@@ -1,5 +1,9 @@
 # Changes
 
+## 1.3.0
+
+- Oxpecker for Windows 10 and 11, with one installer that has everything in it.
+
 ## 1.2.2
 
 - Search by author: "R.H. Westfall plant number scale" gives papers by Westfall on that topic, and the best match gets 100%.

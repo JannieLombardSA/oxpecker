@@ -16,6 +16,8 @@ from PyQt6.QtWidgets import (
 )
 
 from ..model.review import paper_key
+from ..model import update
+from ..model.system import WINDOWS
 from ..model.words import count, say
 from ..viewmodel.projects_vm import ProjectsViewModel
 from . import theme
@@ -303,6 +305,10 @@ class MainWindow(QMainWindow):
 
     def restart(self):
         """Close the app and start the new version."""
+        if WINDOWS:
+            update.replace(self.app.package)
+            self.close()
+            return
         self.close()
         os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
 

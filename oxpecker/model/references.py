@@ -8,11 +8,11 @@ Zotero uses, through viewmodel/citations.py.
 import re
 from dataclasses import dataclass
 from html import unescape
-from pathlib import Path
 
+from .system import styles_folder
 from .words import say
 
-FOLDER = Path("/usr/share/citation-style-language")
+FOLDER = styles_folder()
 STYLES, LOCALES = FOLDER / "styles", FOLDER / "locales"
 # Offered first. The others are found by searching.
 COMMON = (

@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QLineEdit, QMenu, QPushButton, QVBoxLayout
 
 from ...model import explain, projects, summary
 from ...model.review import paper_key
+from ...model.system import WINDOWS
 from ...model.words import count, say
 from .. import theme
 from ..widgets import (
@@ -23,6 +24,8 @@ from ..widgets import (
     row,
 )
 
+# On Windows the engine comes with the app.
+NEED = "summary.need_size_windows" if WINDOWS else "summary.need_size"
 QUICK, PLAIN = "quick", "plain"
 # Text that can be highlighted, with links that can be clicked
 READABLE = (
@@ -271,7 +274,7 @@ class SummaryPanel(Page):
             say("summary.need_button"), self._start_set_up, "main", "download"
         )
         again = button(say("summary.have_one"), self._have_one)
-        self.progress = label(say("summary.need_size"), "soft")
+        self.progress = label(say(NEED), "soft")
         self.bar = Meter(0, 100, 0)
         self.bar.hide()
         self._show_busy("helper" in self.app.jobs.running)

@@ -17,6 +17,10 @@ def main():
     # Needed for the built-in web browser, which is only loaded when it is used
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
     app = QApplication(sys.argv)
+    if sys.argv[1:2] == ["--selftest"]:
+        from .selftest import run  # only needed for the build
+
+        sys.exit(run(sys.argv[2]))
     app.setApplicationName(say("app.name"))
     app.setDesktopFileName("oxpecker")
     picture = theme.ROOT / "resources" / "oxpecker.svg"

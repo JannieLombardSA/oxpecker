@@ -10,6 +10,7 @@ from pathlib import Path
 
 from .. import __version__
 from .net import NetError, get_json
+from .system import WINDOWS
 from .words import say
 
 LATEST = (
@@ -17,6 +18,7 @@ LATEST = (
 )
 # The package may only come from here.
 _HOME = "https://github.com/JannieLombardSA/oxpecker/releases/download/"
+KIND = ".exe" if WINDOWS else ".deb"  # the package for this system
 CHUNK = 1 << 16  # bytes read at a time
 
 
@@ -58,7 +60,7 @@ def look(fetch=get_json):
         address = part["browser_download_url"]
         kind, _, checksum = (part.get("digest") or "").partition(":")
         if (
-            part["name"].endswith(".deb")
+            part["name"].endswith(KIND)
             and address.startswith(_HOME)
             and kind == "sha256"
         ):
@@ -77,7 +79,8 @@ def fetch(release):
     Its path.
     """
     folder = Path(tempfile.mkdtemp(prefix="oxpecker-update-"))
-    folder.chmod(0o755)  # the installer reads it as another user
+    if not WINDOWS:
+        folder.chmod(0o755)  # the installer reads it as another user
     path = folder / release.address.rsplit("/", 1)[1]
     seen = hashlib.sha256()
     try:
@@ -100,6 +103,8 @@ def install(path):
     Arguments:
     path -- the package
     """
+    if WINDOWS:
+        return  # it can't replace a program that runs: see replace()
     command = ["pkexec", "apt-get", "install", "-y", str(path)]
     try:
         done = subprocess.run(command, capture_output=True, check=False)
@@ -109,3 +114,12 @@ def install(path):
         lines = done.stderr.decode("utf-8", "replace").strip().splitlines()
         why = lines[-1] if lines else ""
         raise NetError(say("update.failed", why=why))
+
+
+def replace(path):
+    """Start the installer on Windows. The app must close right after this.
+
+    Arguments:
+    path -- the package. It starts the new version when it is done.
+    """
+    subprocess.Popen([str(path), "/SILENT", "/FORCECLOSEAPPLICATIONS"])

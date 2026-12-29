@@ -7,13 +7,13 @@ computer. If it is there with a good model, nothing has to be downloaded.
 import http.client
 import json
 import re
-import shutil
 import subprocess
 import time
 import urllib.error
 import urllib.request
 
 from .net import NetError
+from .system import QUIET, program
 from .words import say
 
 HOME = "http://127.0.0.1:11434"  # where Ollama always listens
@@ -60,15 +60,16 @@ def wake():
     """
     if models() is not None:
         return True
-    program = shutil.which("ollama")
-    if not program:
+    found = program("ollama")
+    if not found:
         return False
     try:
         subprocess.Popen(
-            [program, "serve"],
+            [found, "serve"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             start_new_session=True,
+            **QUIET,
         )
     except OSError:
         return False
