@@ -55,7 +55,7 @@
  "summary": "Your subject is named in the summary (count: {what}): {got} of {top} points",
  "side_title": "The side you asked about, in the title ({what}): {got} of {top} points",
  "side_summary": "The side you asked about, in the summary ({what}): {got} of {top} points",
- "title_only": "There is no summary to read, so only the title was scored.",
+ "author": "By {name}: {top} of {top} points. The topic counts for the rest.", "other_author": "Not by {name}, so only the points for the topic count.", "title_only": "There is no summary to read, so only the title was scored.",
  "inside_both": "Your words are in the full text, but not in the title or summary.",
  "inside_title": "Your words are not in the title, and there is no summary to read.",
  "loose": "Halved: your words are there, but not together as \u201c{term}\u201d.",
@@ -75,10 +75,10 @@
  "list_title": "Your reference list", "list_text": "Every reference with a DOI was looked up. References without one can't be checked.", "list_none": "No DOIs were found in that document."
 },
 "find": {
- "title": "Find papers", "hint": "Type a topic, for example: black rhino diet", "button": "Search", "busy": "Searching\u2026",
+ "title": "Find papers", "hint": "Type a topic, a title or an author, for example: R.H. Westfall plant number scale", "button": "Search", "busy": "Searching\u2026",
  "empty_title": "Start with a topic", "empty_text": "Use a few words, such as an animal and what you want to know about it. You get journal articles and theses (PhD, MSc and so on), and nothing else. Nothing is saved or downloaded until you say so.", "try": "Try one of these:", "examples": ["black rhino diet", "bush encroachment control", "lion prey selection"],
  "earlier": "Searched before",
- "options": "Change the search", "must": "The paper must be about", "must_help": "A comma means \u201cor\u201d. A semicolon means \u201cand\u201d.", "side": "and mention at least one of", "side_help": "Leave this empty to get everything on the subject.", "year": "From the year", "many": "How many papers to look through", "many_choices": ["About 300 (quick)", "About 600", "About 1 500", "About 3 000 (slow)"],
+ "options": "Change the search", "author": "Written by", "author_hint": "Leave this empty for all authors", "by": {"one": "1 is by {name}.", "many": "{n} are by {name}."}, "by_none": "No papers by {name} on this topic were found, so these are by others.", "loose": {"one": "1 more has your words far apart, so it was left out.", "many": "{n} more have your words far apart, so they were left out."}, "must": "The paper must be about", "must_help": "A comma means \u201cor\u201d. A semicolon means \u201cand\u201d.", "side": "and mention at least one of", "side_help": "Leave this empty to get everything on the subject.", "year": "From the year", "many": "How many papers to look through", "many_choices": ["About 300 (quick)", "About 600", "About 1 500", "About 3 000 (slow)"],
  "need_words": "Type at least one word to search for.",
  "asking": "Asking {who}. {n} papers so far.",
  "looked_at": {"one": "1 paper was found.", "many": "{n} papers were found, best match first."},
@@ -86,7 +86,7 @@
  "left_out": {"one": "1 result was left out, because it is not a journal article or thesis.", "many": "{n} results were left out, because they are not journal articles or theses."}, "incomplete": "Not everything was searched. {why}", "none_reached": "No answer from any source.\n\n{why}",
  "show": "Show", "all": "All", "direct": "About your topic", "indirect": "Mentions it", "unclear": "Can't tell", "free": "Free to download", "nothing": "No papers fit this choice.", "none_title": "No papers were found", "none_text": "Try fewer or other words, or an earlier year.",
  "how": "How is the match worked out?",
- "how_text": "Points are given for where your words appear.\n\nYour subject in the title: 35\nYour subject in the summary: up to 15\nThe side you asked about, in the title: 25\nThe side you asked about, in the summary: up to 25\n\nWithout a side, it is 65 for the title and 35 for the summary. If there is no summary, only the title counts.\n\nAbout your topic: your subject is in the title, or at least 3 times in the summary, and the side you asked about is there too.\nMentions your topic: your words are there, but less clearly.\nCan't tell: there is no summary to read.\n\nIf your words form one term, such as \u201cplant number scale\u201d, papers with only the loose words get half the points.\n\nA high match does not mean a good paper. It means a paper that uses your words.",
+ "how_text": "Points are given for where your words appear.\n\nYour subject in the title: 35\nYour subject in the summary: up to 15\nThe side you asked about, in the title: 25\nThe side you asked about, in the summary: up to 25\n\nWithout a side, it is 65 for the title and 35 for the summary. If there is no summary, only the title counts.\n\nAbout your topic: your subject is in the title, or at least 3 times in the summary, and the side you asked about is there too.\nMentions your topic: your words are there, but less clearly.\nCan't tell: there is no summary to read.\n\nIf your words form one term, such as \u201cplant number scale\u201d, papers with only the loose words get half the points, and papers with the words far apart are left out.\n\nIf you give an author, the right author counts 40 and the topic 60. Papers by others only stay if they are about the same topic.\n\nA high match does not mean a good paper. It means a paper that uses your words.",
  "stopped": "Stopped. These are the papers found so far."
 },
 "card": {

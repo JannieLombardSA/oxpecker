@@ -17,7 +17,7 @@ KINDS = {
 }
 
 
-def search(sources, query, page, year_from=None):
+def search(sources, query, page, year_from=None, by=""):
     """Ask Zenodo for papers.
 
     Arguments:
@@ -25,10 +25,14 @@ def search(sources, query, page, year_from=None):
     query -- the words with AND and OR
     page -- which part of the answer, from 1
     year_from -- the earliest year, or None
+    by -- the surname of an author, or an empty text for everybody
 
     Returns:
     (records, total).
     """
+    if by:
+        name = by.replace('"', " ")
+        query = f'creators.name:"{name}"' + (query and f" AND {query}")
     q = query + (
         f" AND publication_date:[{int(year_from)}-01-01 TO *]"
         if year_from

@@ -79,7 +79,7 @@ class Sources:
             "results"
         ]
 
-    def topic_search(self, query, where, year_from, page, fields):
+    def topic_search(self, query, where, year_from, page, fields, by=""):
         """Return one part of the answer to a search on a topic.
 
         Arguments:
@@ -88,6 +88,7 @@ class Sources:
         year_from -- the earliest year, or None
         page -- which part of the answer, from 1
         fields -- the parts of each record to return
+        by -- the surname of an author, or an empty text for everybody
 
         Returns:
         The answer, with "meta" and "results".
@@ -98,14 +99,18 @@ class Sources:
             if year_from
             else ""
         )
+        if by:
+            # A comma or | would start another filter.
+            by = " ".join(by.replace(",", " ").replace("|", " ").split())
+            filters += f",raw_author_name.search:{by}"
         return self._openalex(
+            **({name: query} if query else {}),
             **{
-                name: query,
                 "filter": filters,
                 "select": fields,
                 "per_page": 100,
                 "page": page,
-            }
+            },
         )
 
     def unpaywall(self, doi):

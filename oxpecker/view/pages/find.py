@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ...model import author
 from ...model import topic as tp
 from ...model.review import DIRECT, INDIRECT, UNCLEAR
 from ...model.words import raw, say
@@ -79,7 +80,8 @@ class FindPage(Page):
     def _options(self):
         """Return the part with the search words, closed at first."""
         self.must, self.side = QLineEdit(), QLineEdit()
-        for box in (self.must, self.side):
+        self.by = QLineEdit(placeholderText=say("find.author_hint"))
+        for box in (self.must, self.side, self.by):
             box.textEdited.connect(self._own)
             box.returnPressed.connect(self.search)
         self.year = QSpinBox()
@@ -90,6 +92,8 @@ class FindPage(Page):
         return Fold(
             say("find.options"),
             say("find.options"),
+            label(say("find.author"), "strong"),
+            self.by,
             label(say("find.must"), "strong"),
             self.must,
             label(say("find.must_help"), "soft"),
@@ -153,7 +157,9 @@ class FindPage(Page):
         text -- what was typed
         """
         self.own_words = False
-        must, side = tp.to_text(*tp.parse(text))
+        writer, rest = author.split(text)
+        must, side = tp.to_text(*tp.parse(rest))
+        self.by.setText(str(writer) if writer else "")
         self.must.setText(must)
         self.side.setText(side)
 
@@ -162,7 +168,8 @@ class FindPage(Page):
         topic = " ".join(self.topic.text().split())
         if topic and not self.own_words:
             self._suggest(topic)
-        if not topic or not self.must.text().strip():
+        by = self.by.text().strip()
+        if not topic or not (self.must.text().strip() or by):
             QMessageBox.information(
                 self, say("app.name"), say("find.need_words")
             )
@@ -172,7 +179,7 @@ class FindPage(Page):
         clear(self.list)
         depth = DEPTHS[self.depth.currentIndex()]
         words = (self.must.text(), self.side.text())
-        self.app.search(topic, *words, self.year.value(), depth)
+        self.app.search(topic, *words, self.year.value(), depth, by)
 
     def _busy(self, lane, on):
         """Show on the button that a search is running.
@@ -197,6 +204,7 @@ class FindPage(Page):
         self.topic.setText(data["topic"])
         self.must.setText(data["must"])
         self.side.setText(data["side"])
+        self.by.setText(data["by"])
         self.note.setText(data["note"])
         for part in (self.filters, self.note, self.how):
             part.show()

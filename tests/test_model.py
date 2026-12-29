@@ -9,6 +9,7 @@ import zipfile
 from pathlib import Path
 
 from oxpecker.model import (
+    author,
     checker,
     course,
     documents,
@@ -695,6 +696,109 @@ class Review(unittest.TestCase):
         run = self.run_plan(self.answers([], ["http"]))
         with self.assertRaises(NetError):
             run.check_reached()
+
+    def test_author_names(self):
+        """A name is taken out of the topic, however it is written."""
+        for text, name, rest in (
+            (
+                "R.H. Westfall Plant number scale",
+                "R.H. Westfall",
+                "Plant number scale",
+            ),
+            (
+                "plant number scale r.h. westfall",
+                "R.H. Westfall",
+                "plant number scale",
+            ),
+            (
+                "Westfall, R.H. 1988 plant number scale",
+                "R.H. Westfall",
+                "plant number scale",
+            ),
+            (
+                "RH Westfall plant number scale",
+                "R.H. Westfall",
+                "plant number scale",
+            ),
+            (
+                "C. van der Waal bush clearing",
+                "C. van der Waal",
+                "bush clearing",
+            ),
+            ("black rhino diet", "None", "black rhino diet"),
+        ):
+            with self.subTest(text):
+                got, left = author.split(text)
+                self.assertEqual(
+                    (str(got), " ".join(left.split())), (name, rest)
+                )
+        self.assertFalse(author.is_sure("GPS Collar data"))
+        him = author.read("R.H. Westfall")
+        for name, his in (
+            ("Robert H. Westfall", True),
+            ("Westfall, R.", True),
+            ("Westfall RH", True),
+            ("Robert D. Westfall", False),
+            ("Rachel Emma Westfall", False),
+            ("R. H. Westfallen", False),
+        ):
+            self.assertEqual(him.wrote([name]), his, name)
+        self.assertEqual(author.read("Robert Westfall").initials, "R")
+
+    def test_search_by_author(self):
+        """Papers by the author come first, and loose words do not come."""
+        his = "THE PLANT NUMBER SCALE - AN IMPROVED METHOD"
+        users = "Belt transects and the plant number scale"
+        junk = "Number of herbivores and plant volatiles at landscape scale"
+        asked = []
+
+        def record(i, title, name):
+            """Return an OpenAlex record."""
+            person = {"display_name": name}
+            return {
+                **WORK,
+                "id": f"W{i}",
+                "doi": f"https://doi.org/10.1/{i}",
+                "display_name": title,
+                "abstract_inverted_index": None,
+                "authorships": [{"author": person, "raw_author_name": name}],
+            }
+
+        def fetch(url, email=""):
+            """Answer like the databases."""
+            asked.append(url)
+            if "zenodo" in url:
+                return {"hits": {"total": 0, "hits": []}}
+            found = [record(1, his, "R. H. Westfall")]
+            if "raw_author_name" in url:
+                found.append(record(4, junk, "Robert D. Westfall"))
+            else:
+                found += [
+                    record(10 + i, f"{users} {i}", "A. Other")
+                    for i in range(5)
+                ]
+                if "plant+number+scale" not in url:
+                    found.append(record(3, junk, "B. Else"))
+            return {"meta": {"count": len(found)}, "results": found}
+
+        writer, rest = author.split("R.H. Westfall Plant number scale")
+        run = review.Search(
+            Sources(fetch=fetch), *tp.parse(rest), 1950, writer
+        )
+        for step in run.author_plan():
+            run.ask(*step)
+        got = run.results()
+        self.assertEqual(len(got), 6)
+        self.assertEqual(got[0]["title"], his)
+        self.assertEqual((got[0]["percent"], got[0]["group"]), (100, "direct"))
+        self.assertLess(got[1]["percent"], 61)
+        self.assertIn("raw_author_name.search:Westfall", asked[0])
+        self.assertIn("1 is by R.H. Westfall", run.note())
+        run = review.Search(Sources(fetch=fetch), *tp.parse(rest), 1950)
+        for step in run.quick_plan(1):
+            run.ask(*step)
+        self.assertNotIn(junk, [p["title"] for p in run.results()])
+        self.assertEqual(run.loose, 1)
 
     def test_terms_beat_loose_words(self):
         """Plant number scale is one thing, not three words."""

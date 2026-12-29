@@ -9,6 +9,7 @@ from PyQt6.QtCore import QObject, QStandardPaths, QTimer, pyqtSignal
 
 from ..model import (
     assistant,
+    author,
     checker,
     documents,
     download,
@@ -32,6 +33,7 @@ from .jobs import Jobs
 
 LOOK_EVERY = 2000  # milliseconds between looks in the Downloads folder
 WAIT_FOR = 20 * 60  # seconds to go on looking after a page was opened
+FEW = 3  # with fewer papers on a topic, one of its words may be a name
 SHOW_EVERY = 2  # show results after every second answer, to stay quick
 
 
@@ -539,7 +541,7 @@ class AppViewModel(QObject):
         self.jobs.start("search", work, step, end)
 
     # ---- finding papers ----
-    def search(self, topic, must, side, year, pages):
+    def search(self, topic, must, side, year, pages, by=""):
         """Search for papers on a topic.
 
         Arguments:
@@ -547,41 +549,74 @@ class AppViewModel(QObject):
         must, side -- the search words (see topic.from_text)
         year -- the earliest year
         pages -- how deep to look: 1, 2, 5 or 10
+        by -- the name of an author, or an empty text
 
         Returns:
         False if there are no words to search for.
         """
         subjects, aspects = tp.from_text(must, side)
-        if not subjects:
+        writer = author.read(by)
+        if not subjects and not writer:
             return False
         sources = self.sources
         about = {"topic": topic, "must": must, "side": side, "year": year}
+        about["by"] = by
 
-        def work(job):
-            """Ask every source and yield the results so far.
+        def ask(job, run, plan):
+            """Ask the questions of a plan and yield the results so far.
 
             Arguments:
             job -- the running Job
+            run -- the review.Search
+            plan -- its questions
             """
-            run = review.Search(sources, subjects, aspects, year)
-            plan = run.quick_plan(pages)
             for i, (where, query, page) in enumerate(plan):
                 if job.stop:
-                    break
-                who = "Zenodo" if where == "zenodo" else "OpenAlex"
+                    return
+                who = "Zenodo" if "zenodo" in where else "OpenAlex"
                 job.counted.emit(i, len(plan))
                 n = len(run.pile.papers)
                 job.said.emit(say("find.asking", who=who, n=n))
                 run.ask(where, query, page)
                 if i % SHOW_EVERY == 0 and run.pile.papers:
-                    note = run.note()
-                    yield {**about, "papers": run.results(), "note": note}
+                    papers = run.results()
+                    yield {**about, "papers": papers, "note": run.note()}
+
+        def work(job):
+            """Search, first by author if there is one, and then by topic.
+
+            Arguments:
+            job -- the running Job
+
+            Returns:
+            A generator of results.
+            """
+            found = None
+            if writer:
+                run = review.Search(sources, subjects, aspects, year, writer)
+                yield from ask(job, run, run.author_plan())
+                found = run.found_author()
+                if not found and not author.is_sure(topic):
+                    # "GPS Collar" only looked like a name.
+                    run = review.Search(sources, *tp.parse(topic), year)
+            else:
+                run = review.Search(sources, subjects, aspects, year)
+            if not found and run.subjects:
+                yield from ask(job, run, run.quick_plan(pages))
+            if not writer and run.totals.get("title", 0) < FEW:
+                # "Westfall plant number scale": one word may be a name.
+                for one, rest in author.guesses(subjects):
+                    other = review.Search(sources, rest, aspects, year, one)
+                    yield from ask(job, other, other.author_plan())
+                    if other.found_author():
+                        run = other
+                        break
             run.check_reached()
+            papers = run.results()
             note = run.note()
             if job.stop:
                 note = f"{say('find.stopped')} {note}"
-            done = {**about, "papers": run.results(), "note": note}
-            yield {**done, "final": True}
+            yield {**about, "papers": papers, "note": note, "final": True}
 
         return self.jobs.start("search", work, self._searched)
 
@@ -607,6 +642,7 @@ class AppViewModel(QObject):
         # Searches from older versions kept the words under other names, and
         # their papers may lack newer parts.
         old = "must" not in data
+        data.setdefault("by", "")
         data.setdefault("must", data.get("subject", ""))
         data.setdefault("side", data.get("aspect", ""))
         data["final"] = True

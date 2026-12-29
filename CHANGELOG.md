@@ -1,5 +1,12 @@
 # Changes
 
+## 1.2.2
+
+- Search by author: "R.H. Westfall plant number scale" gives papers by Westfall on that topic, and the best match gets 100%.
+- "Written by" under Change the search.
+- Papers with your words far apart are left out, and the number left out is shown.
+- A paper with your exact term or title in its title gets at least 95%.
+
 ## 1.2.1
 
 - Questions about a paper: the model now reads the whole paper, or the most fitting parts of a long one, instead of a few sentences, and answers directly before it gives the reasons.

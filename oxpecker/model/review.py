@@ -30,6 +30,9 @@ OPENALEX_PAGE = 100  # the most records OpenAlex gives in one answer
 # in title, side words in summary. Without side words: 65 and 35.
 _WITH = (35, 15, 25, 25)
 _WITHOUT = (65, 35, 0, 0)
+AUTHOR = 40  # points for the right author, if one was asked for
+NEAR = 5  # other words that may stand between the words of a topic
+ENOUGH = 5  # with this many good matches, loose words are left out
 
 
 def _mentions(group, text):
@@ -65,6 +68,8 @@ def score(title, abstract, subjects, aspects):
     (percent, group, reasons): 0 to 100, one of DIRECT, INDIRECT and
     UNCLEAR, and the lines that show how the points were given.
     """
+    if not subjects:
+        return 0, INDIRECT, []  # only an author was asked for
     names = [[tp.pattern(n) for n in g] for g in subjects]
     k = len(names)
     in_title = [_mentions(g, title) > 0 for g in names]
@@ -210,6 +215,22 @@ def accepted(work):
     )
 
 
+def _all_names(work):
+    """Return the authors of a record, also as the journal printed them.
+
+    Arguments:
+    work -- an OpenAlex work
+
+    Returns:
+    A list of names. OpenAlex can link a name to the wrong person.
+    """
+    out = []
+    for a in work.get("authorships") or []:
+        out.append(a.get("raw_author_name") or "")
+        out.append((a.get("author") or {}).get("display_name") or "")
+    return [name for name in out if name]
+
+
 def paper_key(paper):
     """Return the name under which a paper is stored.
 
@@ -220,6 +241,34 @@ def paper_key(paper):
     Its DOI, or "title:" and the title if it has none.
     """
     return paper["doi"] or "title:" + paper["title"].lower()
+
+
+def _together(subjects, title, abstract):
+    """Return True if all subjects stand close together somewhere.
+
+    Arguments:
+    subjects -- groups of names
+    title, abstract -- the texts of a paper
+
+    "Number of herbivores and plant volatiles at landscape scale" is not
+    about a plant number scale. "Control of bush encroachment" is about bush
+    encroachment control.
+    """
+    names = [[tp.pattern(n) for n in g] for g in subjects]
+    room = NEAR + len(names)  # words
+    # A sentence ends with a full stop and a space.
+    for part in [title, *re.split(r"[.!?]\s", abstract)]:
+        spots = [
+            (part.count(" ", 0, m.start()), i)  # which word, which subject
+            for i, g in enumerate(names)
+            for p in g
+            for m in p.finditer(part)
+        ]
+        for start, _ in spots:
+            near = {i for at, i in spots if start <= at < start + room}
+            if len(near) == len(names):
+                return True
+    return not names
 
 
 def scored(work, subjects, aspects):
@@ -238,6 +287,7 @@ def scored(work, subjects, aspects):
     percent, group, reasons = score(title, abstract, subjects, aspects)
     paper.update(percent=percent, group=group, reasons=reasons)
     paper["depth"] = _depth(f"{title} {abstract}", subjects, aspects)
+    paper["together"] = _together(subjects, title, abstract)
     return paper
 
 
@@ -288,7 +338,14 @@ def merge(first, second):
     """
     out = dict(first)
     if not out["abstract"] and second["abstract"]:
-        for k in ("abstract", "percent", "group", "reasons", "depth"):
+        for k in (
+            "abstract",
+            "percent",
+            "group",
+            "reasons",
+            "depth",
+            "together",
+        ):
             if k in second:
                 out[k] = second[k]
     for k in ("pdfs", "sources"):
@@ -297,6 +354,7 @@ def merge(first, second):
         out[k] = first[k] or second[k]
     out["free"] = first["free"] or second["free"]
     out["inside"] = first.get("inside") or second.get("inside")
+    out["by"] = first.get("by") or second.get("by")
     return out
 
 
@@ -325,27 +383,33 @@ def as_phrase(subjects):
     return (best, out) if best else ("", list(subjects))
 
 
-def ordered(papers, phrase=""):
+def ordered(papers, phrase="", by=None):
     """Put the best matches first.
 
     Arguments:
     papers -- paper dictionaries with a score
     phrase -- a term that the topic may be, from as_phrase()
+    by -- the Author that was asked for, or None
 
     Returns:
-    New dictionaries, best first. If at least two papers use the term, it is
-    a real one, and papers with only its loose words count half.
+    New dictionaries, best first. If at least two papers use the term, or
+    the author does, it is a real one. Then papers with only its loose words
+    count half. With an author, the others only stay if they are on the
+    topic too.
     """
     papers = [dict(p) for p in papers]
     has = set()
     if phrase:
         term = tp.pattern(phrase)
-        has = {
-            p["id"]
-            for p in papers
-            if term.search(f"{p['title']} | {p['abstract']}")
-        }
-    if len(has) >= 2:
+        for p in papers:
+            if term.search(p["title"]):
+                has.add(p["id"])
+                p["percent"] = max(95, p["percent"])
+            elif term.search(p["abstract"]):
+                has.add(p["id"])
+    if by and any(p.get("by") for p in papers):
+        papers = _by_author(papers, phrase, has, by)
+    elif len(has) >= 2:
         for p in papers:
             if p["id"] not in has:
                 _demote(p, phrase)
@@ -358,6 +422,41 @@ def ordered(papers, phrase=""):
             -p["cited"],
         ),
     )
+
+
+def _by_author(papers, phrase, has, by):
+    """Score papers when an author was asked for.
+
+    Arguments:
+    papers -- paper dictionaries, which are changed
+    phrase -- the term that the topic may be, or an empty text
+    has -- the ids of the papers that use it
+    by -- the Author
+
+    Returns:
+    The papers that stay. The author counts 40 points and the topic 60.
+    """
+    kept = []
+    for p in papers:
+        term = p["id"] in has
+        if p.get("by"):
+            whole = term or p.get("together") or p["group"] == DIRECT
+            topic = 100 if whole else p["percent"]
+            p["percent"] = AUTHOR + round((100 - AUTHOR) * topic / 100)
+            if whole:
+                p["group"] = DIRECT
+            first = say("score.author", name=str(by), top=AUTHOR)
+        elif term or (phrase and p.get("inside")):
+            p["percent"] = round((100 - AUTHOR) * p["percent"] / 100)
+            first = say("score.other_author", name=str(by))
+        elif not phrase and p["group"] == DIRECT:
+            p["percent"] = round((100 - AUTHOR) * p["percent"] / 100)
+            first = say("score.other_author", name=str(by))
+        else:
+            continue
+        p["reasons"] = [first] + p["reasons"]
+        kept.append(p)
+    return kept
 
 
 def _demote(paper, phrase):
@@ -380,7 +479,7 @@ def _demote(paper, phrase):
 class Search:
     """One search on a topic, in OpenAlex and in Zenodo."""
 
-    def __init__(self, sources, subjects, aspects, year_from=None):
+    def __init__(self, sources, subjects, aspects, year_from=None, by=None):
         """Prepare a search.
 
         Arguments:
@@ -388,8 +487,10 @@ class Search:
         subjects -- groups of names; at least one
         aspects -- side words, may be empty
         year_from -- the earliest year, or None
+        by -- the Author whose papers are wanted, or None for everybody
         """
-        if not subjects:
+        self.by = by
+        if not subjects and not by:
             raise ValueError(say("find.need_words"))
         self.sources, self.year_from = sources, year_from
         self.subjects, self.aspects = subjects, aspects
@@ -399,6 +500,30 @@ class Search:
         self.missed = []  # sources that gave no answer
         self.done = set()  # searches with no more answers
         self.left_out = set()  # results that are not articles or theses
+        self.loose = 0  # results with the words far apart
+
+    def author_plan(self):
+        """Return the questions for the papers of one author.
+
+        Returns:
+        A list of (where, query, page). Titles and summaries come first. The
+        full text finds papers whose summary is missing.
+        """
+        topic = tp.query(self.subjects) if self.subjects else ""
+        plan = [("by_title" if topic else "by_all", topic, 1)]
+        if topic:
+            plan.append(("by_all", topic, 1))
+        plan.append(("by_zenodo", topic, 1))
+        if topic:
+            exact = tp.query(self.joined)
+            plan += [("title", exact, 1)]
+            if self.phrase:
+                plan.append(("inside", exact, 1))
+        return plan
+
+    def found_author(self):
+        """Return True if there are papers by the author."""
+        return any(p.get("by") for p in self.pile.papers.values())
 
     def quick_plan(self, pages):
         """Return the questions for a search that wants the best matches.
@@ -442,7 +567,8 @@ class Search:
         """Ask one question and add the answers.
 
         Arguments:
-        where -- "title", "all", "inside" or "zenodo"
+        where -- "title", "all", "inside" or "zenodo", or one of these with
+            "by_" in front for the papers of the author only
         query -- the search words with AND and OR
         page -- which part of the answer to get, from 1
         """
@@ -451,7 +577,7 @@ class Search:
         try:
             works, total, full = self._fetch(where, query, page)
         except NetError as e:
-            name = "Zenodo" if where == "zenodo" else "OpenAlex"
+            name = "Zenodo" if "zenodo" in where else "OpenAlex"
             self.missed.append(f"{name}: {e}")
             self.done.add((where, query))
             return
@@ -464,6 +590,10 @@ class Search:
                 continue
             paper = scored(work, self.subjects, self.aspects)
             paper["inside"] = where == "inside"
+            if self.by:
+                paper["by"] = self.by.wrote(_all_names(work))
+                if where.startswith("by_") and not paper["by"]:
+                    continue  # another Westfall
             self.pile.add(paper)
 
     def _fetch(self, where, query, page):
@@ -476,14 +606,15 @@ class Search:
         (works, total, full): the records, how many there are in all, and
         whether there may be more.
         """
-        if where == "zenodo":
-            args = (self.sources, query, page, self.year_from)
+        by = self.by.surname if where.startswith("by_") else ""
+        if "zenodo" in where:
+            args = (self.sources, query, page, self.year_from, by)
             got, total = zenodo.search(*args)
             works = [w for w in map(zenodo.to_work, got) if w]
             return works, total, len(got) == zenodo.PAGE
-        place = "title" if where == "title" else "all"
+        place = "title" if where in ("title", "by_title") else "all"
         answer = self.sources.topic_search(
-            query, place, self.year_from, page, FIELDS
+            query, place, self.year_from, page, FIELDS, by
         )
         works = answer["results"]
         full = len(works) >= OPENALEX_PAGE
@@ -491,14 +622,28 @@ class Search:
 
     def results(self):
         """Return the papers found so far, best first."""
-        return ordered(self.pile.papers.values(), self.phrase)
+        got = ordered(self.pile.papers.values(), self.phrase, self.by)
+        self.loose = 0
+        if self.phrase and not (self.by and self.found_author()):
+            good = [p for p in got if p["together"] or p.get("inside")]
+            if len(good) >= ENOUGH:
+                self.loose = len(got) - len(good)
+                return good
+        return got
 
     def note(self):
         """Return a sentence that says how complete the search was."""
-        n = len(self.pile.papers)
+        n = len(self.results())
         text = count("find.looked_at", n)
+        if self.by and self.found_author():
+            mine = sum(bool(p.get("by")) for p in self.pile.papers.values())
+            text += " " + count("find.by", mine, name=str(self.by))
+        elif self.by:
+            text = say("find.by_none", name=str(self.by)) + " " + text
+        if self.loose:
+            text += " " + count("find.loose", self.loose)
         most = max((self.totals.get(k, 0) for k in ("title", "all")))
-        if most > n:
+        if most > n and not (self.by and self.found_author()):
             shown = f"{most:,}".replace(",", " ")
             text += " " + say("find.more_exist", n=shown)
         if self.left_out:
