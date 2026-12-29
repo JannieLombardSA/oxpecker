@@ -1033,8 +1033,8 @@ class Library(unittest.TestCase):
             s.save_settings(email="a@b.c")
             self.assertEqual(Store(d).settings["email"], "a@b.c")
             if not WINDOWS:  # which has no such permissions
-            mode = s.settings_file.stat().st_mode
-            self.assertEqual(mode & 0o777, 0o600)
+                mode = s.settings_file.stat().st_mode
+                self.assertEqual(mode & 0o777, 0o600)
 
     def test_old_library_opens_and_asks(self):
         """A library of an older version keeps its papers until asked."""
