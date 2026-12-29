@@ -1,0 +1,555 @@
+"""VIEW: read a paper, and get a summary of it beside the text."""
+
+from pathlib import Path
+
+from PyQt6.QtCore import Qt, QTimer, QUrl
+from PyQt6.QtGui import (
+    QImage,
+    QKeySequence,
+    QPixmap,
+    QShortcut,
+    QTextCursor,
+    QTextDocument,
+)
+from PyQt6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QDialog,
+    QLabel,
+    QLineEdit,
+    QMenu,
+    QScrollArea,
+    QSpinBox,
+    QSplitter,
+    QStackedWidget,
+    QTextBrowser,
+    QWidget,
+)
+
+from ...model import projects, reflow
+from ...model.review import paper_key
+from ...model.words import say
+from ..widgets import Chips, Flow, button, column, empty, label
+from .summary_panel import SummaryPanel
+
+try:
+    from ..printed import PrintedPages
+except ImportError:
+    # The package python3-pyqt6.qtpdf is missing. Easy reading still works.
+    PrintedPages = None
+
+BOOK, PAGES = "book", "pages"
+# Paper colours of the book view: background and text
+LOOKS = {
+    "light": ("#ffffff", "#2b2520"),
+    "sepia": ("#f4ecd8", "#43341f"),
+    "dark": ("#1e1f22", "#d6d6d6"),
+}
+NARROW = 760  # pixels; below this the summary goes under the text
+SMALLEST, LARGEST = 9, 28  # letter size in points
+
+
+class ReaderPage(QWidget):
+    """The paper as a book or as printed pages, with a summary beside it."""
+
+    def __init__(self, app, nav):
+        """Make the page.
+
+        Arguments:
+        app -- the AppViewModel
+        nav -- the main window
+        """
+        super().__init__()
+        self.setObjectName("page")
+        self.app, self.nav, self.store = app, nav, app.store
+        self.paper, self.path = None, ""
+        self.blocks, self.pictures = None, {}  # for easy reading
+        self.room = 0  # the width that the pictures were made for
+        self.spot = 0.0  # where easy reading goes on, once it is ready
+        self.title = label("", "strong", wide=True)
+        self.book = QTextBrowser()
+        self.book.setOpenLinks(False)
+        self.book.anchorClicked.connect(self._open_picture)
+        self.book.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.book.customContextMenuRequested.connect(self._menu)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.book)
+        self._make_bar()
+        if PrintedPages:
+            self._make_pages()
+        app.laid_out.connect(self._laid_out)
+        self.panel = SummaryPanel(app, nav, self.show_sentence)
+        self.panel.hide()
+        self.refit = QTimer(self, singleShot=True, interval=250)
+        self.refit.timeout.connect(self._refit)
+        self.split = QSplitter(Qt.Orientation.Horizontal)
+        self.split.splitterMoved.connect(lambda *_: self.refit.start())
+        self.split.addWidget(self.stack)
+        self.split.addWidget(self.panel)
+        self.split.setStretchFactor(0, 3)
+        self.split.setStretchFactor(1, 2)
+        self.nothing = empty(
+            say("reader.empty_title"),
+            say("reader.empty_text"),
+            button(
+                say("nav.library"),
+                lambda: nav.go("library"),
+                "main",
+                "library",
+            ),
+        )
+        self.whole = QWidget()
+        self.whole.setLayout(column(self.title, self.bar, self.split))
+        self.whole.layout().setStretch(2, 1)
+        self.setLayout(column(self.nothing, self.whole))
+        self.layout().setContentsMargins(20, 14, 20, 14)
+        self.whole.hide()
+        self._style()
+
+    def _make_bar(self):
+        """Make the row of controls above the text."""
+        s = self.store.settings
+        modes = [(BOOK, say("reader.book"))]
+        if PrintedPages:
+            modes.insert(0, (PAGES, say("reader.pages")))
+        start = s["reader_view"] if s["reader_view"] in dict(modes) else BOOK
+        self.mode = Chips(modes, start)
+        self.mode.changed.connect(self._set_mode)
+        smaller = button(say("reader.smaller"), lambda: self._resize(-1))
+        larger = button(say("reader.larger"), lambda: self._resize(1))
+        self.look = QComboBox()
+        for name in LOOKS:
+            self.look.addItem(say(f"reader.looks.{name}"), name)
+        self.look.setCurrentIndex(
+            max(0, self.look.findData(s["reader_theme"].lower()))
+        )
+        self.look.currentIndexChanged.connect(self._set_look)
+        self.page = QSpinBox()
+        self.page.setPrefix(say("reader.page"))
+        self.find = QLineEdit(placeholderText=say("reader.find"))
+        self.find.setMaximumWidth(210)
+        self.find.returnPressed.connect(self.find_next)
+        self.hits = QLabel()
+        self.sum_button = button(
+            say("reader.summarise"), self._toggle_summary, "main", "summary"
+        )
+        self.bar = QWidget()
+        self.bar.setLayout(
+            Flow(
+                self.mode,
+                smaller,
+                larger,
+                self.look,
+                self.page,
+                self.hits,
+                self.find,
+                self.sum_button,
+            )
+        )
+        self.bar.layout().setContentsMargins(0, 0, 0, 0)
+        QShortcut(
+            QKeySequence.StandardKey.Find, self, activated=self.find.setFocus
+        )
+
+    def _make_pages(self):
+        """Make the view with the printed pages."""
+        self.view = PrintedPages()
+        self.view.turned.connect(self._page_turned)
+        self.view.found.connect(self._show_hits)
+        self.page.valueChanged.connect(self._go_to)
+        self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.view.customContextMenuRequested.connect(self._pages_menu)
+        self.stack.addWidget(self.view)
+
+    # ---- opening ----
+    def open(self, paper, path):
+        """Open a paper where the person stopped last time.
+
+        Arguments:
+        paper -- the paper dictionary
+        path -- its PDF
+
+        Returns:
+        True, or False if the PDF is gone.
+        """
+        if not Path(path).is_file():
+            return False
+        self.remember()
+        self.paper, self.path = paper, str(path)
+        self.title.setText(paper["title"])
+        self.find.clear()
+        self.nothing.hide()
+        self.whole.show()
+        self.blocks, self.pictures = None, {}
+        self.book.setHtml(f"<p>{say('reader.working')}</p>")
+        page, self.spot = self.store.spot(self.path)
+        if PrintedPages:
+            n = self.view.open(path)
+            self.page.blockSignals(True)
+            self.page.setRange(1, max(1, n))
+            self.page.setSuffix(say("reader.of", n=n))
+            self.page.setValue(page + 1)
+            self.page.blockSignals(False)
+            self.view.go_to(page)
+        self._show_mode()
+        self.app.lay_out(self.path)
+        self.panel.open(paper, self.path)
+        self.store.save_settings(last_read=paper_key(paper))
+        return True
+
+    # ---- easy reading ----
+    def _laid_out(self, path, blocks, folder):
+        """Show the paper for easy reading, once it is worked out.
+
+        Arguments:
+        path -- the PDF it is about
+        blocks -- the parts of the paper
+        folder -- where their pictures are
+        """
+        if path != self.path:
+            return  # the person has opened another paper since
+        self.blocks = blocks
+        self.pictures = {
+            i: QImage(str(folder / f"{i}.png"))
+            for i, b in enumerate(blocks)
+            if b.kind == "picture"
+        }
+        self._write_book(self.spot)
+
+    def _write_book(self, spot):
+        """Put the paper in the easy-reading view.
+
+        Arguments:
+        spot -- where to go on reading, from 0 to 1
+        """
+        if not self.blocks:
+            if self.blocks is not None:
+                self.book.setHtml(f"<p>{say('reader.is_scan')}</p>")
+            return
+        document = self.book.document()
+        kind = QTextDocument.ResourceType.ImageResource
+        document.clear()
+        for i, picture in self.pictures.items():
+            document.addResource(kind, QUrl(f"picture:{i}"), picture)
+        sizes = {i: (p.width(), p.height()) for i, p in self.pictures.items()}
+        note = f"<p class='small'>{say('reader.from_pdf')}</p>"
+        room = max(200, self.book.viewport().width() - 30)
+        self.room = room
+        self.book.setHtml(note + reflow.to_html(self.blocks, sizes, room))
+        # Lay the text out now, or the place to go to is not known yet.
+        document.documentLayout().documentSize()
+        bar = self.book.verticalScrollBar()
+        bar.setValue(round(spot * bar.maximum()))
+
+    def _refit(self):
+        """Fit the pictures to the new width of the text."""
+        self._margins()
+        room = max(200, self.book.viewport().width() - 30)
+        if self.blocks and room != self.room:
+            bar = self.book.verticalScrollBar()
+            place = self.book.textCursor()
+            start, end = place.anchor(), place.position()
+            self._write_book(bar.value() / max(1, bar.maximum()))
+            # What was highlighted stays highlighted.
+            place = self.book.textCursor()
+            place.setPosition(start)
+            place.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+            spot = bar.value()
+            self.book.setTextCursor(place)
+            bar.setValue(spot)
+
+    def _open_picture(self, url):
+        """Show a figure or table as large as it is.
+
+        Arguments:
+        url -- "picture:3"
+        """
+        name = url.toString().partition(":")[2]
+        picture = self.pictures.get(int(name)) if name.isdigit() else None
+        if picture is None:
+            return
+        window = QDialog(self)
+        window.setWindowTitle(say("reader.picture"))
+        shown = QLabel()
+        shown.setPixmap(QPixmap.fromImage(picture))
+        area = QScrollArea()
+        area.setWidget(shown)
+        window.setLayout(column(area))
+        window.resize(
+            min(1200, picture.width() + 60), min(850, picture.height() + 60)
+        )
+        window.exec()
+
+    def refresh(self):
+        """Bring the page up to date before it is shown."""
+
+    def remember(self):
+        """Save where the person stopped reading."""
+        if self.path:
+            bar = self.book.verticalScrollBar()
+            most = bar.maximum()
+            spot = bar.value() / most if most else 0.0
+            self.store.save_spot(self.path, self.page.value() - 1, spot)
+
+    # ---- how it looks ----
+    def _style(self):
+        """Give the book view its colours and letter size."""
+        back, ink = LOOKS[self.look.currentData()]
+        size = self.store.settings["reader_size"]
+        bar = self.book.verticalScrollBar()
+        most = bar.maximum()
+        spot = bar.value() / most if most else 0
+        # The one style that is not in the style file, because the person
+        # sets it: the paper colour and the letter size.
+        self.book.setStyleSheet(
+            f"QTextBrowser {{background:{back}; color:{ink}; "
+            f"font-size:{size}pt; border:none}}"
+        )
+        self.book.document().setDefaultStyleSheet(
+            f"p {{line-height:150%; margin:0 0 {size}px 0}}"
+            f"h1 {{font-size:{round(size * 1.7)}pt; margin:0 0 {size}px 0}}"
+            f"h2 {{font-size:{round(size * 1.3)}pt; "
+            f"margin:{size * 2}px 0 {size // 2}px 0}}"
+            f"h3 {{font-size:{round(size * 1.1)}pt; "
+            f"margin:{size}px 0 {size // 2}px 0}}"
+            f".small, .caption {{font-size:{max(8, size - 2)}pt}}"
+            f".caption {{font-weight:600; margin-bottom:{size * 2}px}}"
+            f".picture {{line-height:100%; margin:{size}px 0}}"
+        )
+        self._margins()
+        self._write_book(spot)
+
+    def _margins(self):
+        """Keep the lines at about 60 letters, also in a wide window."""
+        width = self.store.settings["reader_size"] * 48  # pixels
+        side = max(16, (self.book.width() - width) // 2)
+        self.book.setViewportMargins(side, 12, side, 12)
+
+    def resizeEvent(self, event):
+        """Fit the text to the window (called by Qt).
+
+        Arguments:
+        event -- the new size
+        """
+        super().resizeEvent(event)
+        # A narrow window has no room for text and summary side by side.
+        way = Qt.Orientation
+        narrow = self.width() < NARROW
+        self.split.setOrientation(way.Vertical if narrow else way.Horizontal)
+        self._margins()
+        self.refit.start()
+
+    def _resize(self, step):
+        """Make the text or the pages larger or smaller.
+
+        Arguments:
+        step -- 1 or -1
+        """
+        if self.stack.currentIndex() == 0:
+            size = self.store.settings["reader_size"] + step
+            size = max(SMALLEST, min(LARGEST, size))
+            self.store.save_settings(reader_size=size)
+            self._style()
+            return
+        self.view.resize_pages(step)
+
+    def _set_look(self, _index):
+        """Change the colours of the book view.
+
+        Arguments:
+        _index -- the place of the choice, which is not needed
+        """
+        self.store.save_settings(reader_theme=self.look.currentData())
+        self._style()
+
+    def _set_mode(self, name):
+        """Switch between book and pages.
+
+        Arguments:
+        name -- BOOK or PAGES
+        """
+        self.store.save_settings(reader_view=name)
+        self._show_mode(name)
+
+    def _show_mode(self, name=None):
+        """Show the chosen view and only the controls that belong to it.
+
+        Arguments:
+        name -- BOOK or PAGES, or None for the one that is chosen
+        """
+        name = name or self.mode.value
+        book = name == BOOK
+        self.stack.setCurrentIndex(0 if book else 1)
+        self.look.setVisible(book)
+        self.page.setVisible(not book)
+        self.hits.clear()
+
+    # ---- moving about ----
+    def _go_to(self, number):
+        """Go to a printed page.
+
+        Arguments:
+        number -- the page, from 1
+        """
+        self.view.go_to(number - 1)
+
+    def _page_turned(self, number):
+        """Show which page is in view.
+
+        Arguments:
+        number -- the page, from 0
+        """
+        self.page.blockSignals(True)
+        self.page.setValue(number + 1)
+        self.page.blockSignals(False)
+
+    def find_next(self):
+        """Go to the next place where the words are."""
+        words = self.find.text().strip()
+        if not words:
+            return
+        if self.stack.currentIndex() == 0:
+            here = self.book.find(words) or self._find_from_start(words)
+            self.hits.setText("" if here else say("reader.not_found"))
+        else:
+            self.view.find(words)
+
+    def _find_from_start(self, words):
+        """Look for words from the start of the book view.
+
+        Arguments:
+        words -- what to look for
+
+        Returns:
+        True if they were found.
+        """
+        self.book.moveCursor(QTextCursor.MoveOperation.Start)
+        return self.book.find(words)
+
+    def _show_hits(self, n):
+        """Show how often the words are on the printed pages.
+
+        Arguments:
+        n -- how often
+        """
+        none = say("reader.not_found") if self.find.text().strip() else ""
+        self.hits.setText(say("reader.hits", n=n) if n else none)
+
+    # ---- explaining ----
+    def _menu(self, place):
+        """Show the menu for text that is highlighted in easy reading.
+
+        Arguments:
+        place -- where the person right-clicked
+        """
+        cursor = self.book.textCursor()
+        # Qt marks the end of a paragraph with U+2029.
+        text = cursor.selectedText().replace("\u2029", " ").strip()
+        around = cursor.block().text()
+        spot = self.book.viewport().mapToGlobal(place)
+        self._show_menu(text, around, self._page_of(text), spot)
+
+    def _pages_menu(self, place):
+        """Show the menu for text that is highlighted on a printed page.
+
+        Arguments:
+        place -- where the person right-clicked
+        """
+        spot = self.view.mapToGlobal(place)
+        text, page = self.view.text(), self.view.page_of_text()
+        self._show_menu(text, self.view.around(), page, spot)
+
+    def _page_of(self, text):
+        """Find the page of a text from easy reading.
+
+        Arguments:
+        text -- what is highlighted
+
+        Returns:
+        The page, from 1, or 0 if it is not known.
+        """
+        start = " ".join(text.split()[:6])
+        for b in self.blocks or []:
+            if start and start in b.text:
+                return b.page
+        return 0
+
+    def _show_menu(self, text, around, page, spot):
+        """Show what can be done with highlighted text.
+
+        Arguments:
+        text -- what is highlighted, or an empty text
+        around -- the text around it
+        page -- the page it stands on, or 0
+        spot -- where to show the menu
+        """
+        menu = QMenu(self)
+        if not text:
+            menu.addAction(say("explain.menu_none")).setEnabled(False)
+            menu.exec(spot)
+            return
+        menu.addAction(say("explain.menu"), lambda: self.explain(text, around))
+        menu.addAction(
+            say("explain.copy"),
+            lambda: QApplication.clipboard().setText(text),
+        )
+        self.nav.project_menu(
+            menu.addMenu(say("project.quote")),
+            lambda number: self._quote(number, text, page),
+        )
+        menu.exec(spot)
+
+    def _quote(self, number, text, page):
+        """Save highlighted text in a project.
+
+        Arguments:
+        number -- the project
+        text -- the text, word for word
+        page -- the page it stands on, or 0
+        """
+        vm = self.nav.projects
+        vm.add_note(projects.PAPER, text, self.paper, page, number)
+        self.app.told.emit(say("project.quote_saved"))
+
+    def explain(self, text, around=""):
+        """Explain a text beside the paper.
+
+        Arguments:
+        text -- what was highlighted
+        around -- the paragraph it stands in
+        """
+        if self.panel.isHidden():
+            self._toggle_summary()
+        self.panel.explain(text, around)
+
+    # ---- summary ----
+    def _toggle_summary(self):
+        """Show or hide the summary."""
+        show = self.panel.isHidden()
+        self.panel.setVisible(show)
+        key = "reader.hide" if show else "reader.summarise"
+        self.sum_button.setText(say(key))
+        if show:
+            self.panel.start()
+        self.refit.start()
+
+    def show_sentence(self, sentence, page):
+        """Show where a sentence stands in the paper.
+
+        Arguments:
+        sentence -- its text
+        page -- its page, from 1
+        """
+        # The PDF can break a sentence differently, so a few words from its
+        # start are enough to find it.
+        words = sentence.split()
+        if self.stack.currentIndex() == 1:
+            self.view.go_to(page - 1)
+            self.find.setText(" ".join(words[:5]))
+            self.view.find(self.find.text())
+            return
+        if self._find_from_start(" ".join(words[:7])):
+            self.book.setFocus()
+        elif PrintedPages:
+            self.mode.choose(PAGES)
+            self.view.go_to(page - 1)

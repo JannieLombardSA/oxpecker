@@ -1,0 +1,173 @@
+"""VIEW: the first page, with the things a person may want to do."""
+
+from pathlib import Path
+
+from PyQt6.QtWidgets import (
+    QFileDialog,
+    QGridLayout,
+    QInputDialog,
+    QLayout,
+    QLineEdit,
+    QMessageBox,
+)
+
+from ...model import course
+from ...model.checker import short_authors
+from ...model.words import say
+from ..widgets import Card, Flow, Page, button, clear, label, row
+
+DOCUMENTS = "*.docx *.odt *.pdf *.bib *.ris *.txt"
+
+
+class HomePage(Page):
+    """Four cards. Each one says what it is for in one sentence."""
+
+    def __init__(self, app, nav):
+        """Make the page.
+
+        Arguments:
+        app -- the AppViewModel
+        nav -- the main window
+        """
+        super().__init__()
+        self.app, self.nav = app, nav
+        self.box.addWidget(label(say("home.hello"), "title"))
+        self.reading = Card(role="good")
+        self.box.addWidget(self.reading)
+        self.entry = QLineEdit(placeholderText=say("home.check_hint"))
+        self.entry.returnPressed.connect(self._check)
+        self.learn_button = button("", lambda: nav.go("learn"), "main")
+        self.cards = [
+            self._card("find", self._to_find()),
+            self._card("check", *self._to_check()),
+            self._card("guided", self._to_guided()),
+            self._card("learn", self.learn_button),
+        ]
+        self.grid = QGridLayout()
+        self.grid.setSpacing(14)
+        self.box.addLayout(self.grid)
+        self.box.addStretch(1)
+        app.choices.connect(self._choose)
+        self._lay_out()
+
+    @staticmethod
+    def _card(name, *items):
+        """Make one of the cards.
+
+        Arguments:
+        name -- its entry in the language file
+        items -- what is below the text
+
+        Returns:
+        A Card.
+        """
+        out = Card(
+            label(say(f"home.{name}_title"), "heading"),
+            label(say(f"home.{name}_text"), "soft"),
+        )
+        out.box.addStretch(1)
+        for i in items:
+            is_layout = isinstance(i, QLayout)
+            out.box.addLayout(i if is_layout else row(i, None))
+        return out
+
+    def _to_find(self):
+        """Return the button to the search page."""
+        text = say("home.find_button")
+        return button(text, lambda: self.nav.go("find"), "main", "find")
+
+    def _to_guided(self):
+        """Return the button to the guided review."""
+        text = say("home.guided_button")
+        return button(text, lambda: self.nav.go("guided"), "main", "guided")
+
+    def _to_check(self):
+        """Return the parts of the card that checks a paper."""
+        go = button(say("home.check_button"), self._check, "main")
+        pdf = button(say("home.check_pdf"), self._pdf, "", "file")
+        many = button(say("home.check_list"), self._list, "link")
+        return row(self.entry, go), Flow(pdf, many)
+
+    def _lay_out(self):
+        """Put the cards in two columns, or one in a narrow window."""
+        columns = 2 if self.width() > 760 else 1
+        if getattr(self, "columns", 0) == columns:
+            return
+        self.columns = columns
+        for i, card in enumerate(self.cards):
+            self.grid.addWidget(card, i // columns, i % columns)
+        self.grid.setColumnStretch(1, columns - 1)
+        self.grid.setColumnStretch(0, 1)
+
+    def resizeEvent(self, event):
+        """Fit the cards to the window (called by Qt).
+
+        Arguments:
+        event -- the new size
+        """
+        super().resizeEvent(event)
+        self._lay_out()
+
+    def refresh(self):
+        """Bring the page up to date before it is shown."""
+        s = self.app.store.settings
+        started = 0 < len(s["lessons"]) < course.size()
+        key = "home.learn_go_on" if started else "home.learn_button"
+        self.learn_button.setText(say(key))
+        clear(self.reading.box)
+        entry = self.app.store.entry(s["last_read"]) if s["last_read"] else 0
+        self.reading.setVisible(bool(entry and entry.pdf))
+        if entry and entry.pdf:
+            p = entry.paper
+            text = label(p["title"], "strong")
+            go = button(
+                say("card.read"), lambda: self.nav.read(p), "main", "read"
+            )
+            self.reading.box.addWidget(label(say("home.reading"), "soft"))
+            self.reading.box.addWidget(text)
+            self.reading.box.addWidget(label(short_authors(p["authors"])))
+            self.reading.box.addLayout(row(go, None))
+
+    # ---- checking a paper ----
+    def _check(self):
+        """Look up what was typed."""
+        self.app.check_text(self.entry.text())
+
+    def _pdf(self):
+        """Check a paper from its PDF."""
+        path, _ = QFileDialog.getOpenFileName(
+            self, say("card.attach_title"), "", say("card.pdf_files")
+        )
+        if path:
+            self.app.check_pdf(path)
+
+    def _list(self):
+        """Check every reference in a document."""
+        path, _ = QFileDialog.getOpenFileName(
+            self, say("home.list_title"), "", f"({DOCUMENTS})"
+        )
+        problem = self.app.check_list(path) if path else ""
+        if problem:
+            QMessageBox.information(self, say("app.name"), problem)
+        elif path:
+            self.nav.show_list(Path(path).name)
+
+    def _choose(self, papers):
+        """Ask which paper is meant.
+
+        Arguments:
+        papers -- the papers with a title like the one that was typed
+        """
+        if not papers:
+            QMessageBox.information(self, say("app.name"), say("home.nothing"))
+            return
+        lines = [
+            f"{i}. {p['title']} \u2013 {short_authors(p['authors'], 2)}, "
+            f"{p['year']}"
+            for i, p in enumerate(papers, 1)
+        ]
+        line, ok = QInputDialog.getItem(
+            self, say("home.which"), say("home.which"), lines, 0, False
+        )
+        if ok:
+            self.nav.open_paper(papers[lines.index(line)])

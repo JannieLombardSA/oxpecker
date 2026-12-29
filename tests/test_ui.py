@@ -1,0 +1,778 @@
+"""Use the real windows from start to end, with stand-ins for the internet.
+
+Set OXPECKER_SHOTS to a folder to get a picture of every page.
+"""
+
+import json
+import os
+import sys
+import tempfile
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if os.geteuid() == 0:  # Chromium refuses to run as root without this
+    os.environ["QTWEBENGINE_DISABLE_SANDBOX"] = "1"
+
+from PyQt6.QtCore import QEventLoop, Qt, QTimer
+from PyQt6.QtGui import QImage, QPainter
+from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
+
+from oxpecker.model import (
+    assistant,
+    guided,
+    layout,
+    ollama,
+    references,
+    update,
+)
+from oxpecker.model.net import NetError
+from oxpecker.model.sources import Sources
+from oxpecker.model.store import Store
+from oxpecker.model.words import say
+from oxpecker.view import printing, theme
+from oxpecker.view.main_window import MainWindow
+from oxpecker.view.paper_card import PaperCard
+from oxpecker.view.widgets import Card, Cards
+from oxpecker.viewmodel.app_vm import AppViewModel
+
+SHOTS = os.environ.get("OXPECKER_SHOTS", "")
+PAGES = [
+    """<h2>Diet selection of black rhinos in a semi-arid reserve</h2>
+<p>A. Example, B. Sample and C. Test</p><h3>Abstract</h3>
+<p>Black rhinos (Diceros bicornis) are browsers, and their food limits how
+many a reserve can carry. We aimed to determine which woody plants black
+rhinos select in the dry season. We recorded browsing on 1 204 plants along 36
+transects. Black rhinos took 64 % of their bites from five species, and they
+avoided tall trees.</p><h3>Methods</h3>
+<p>We measured browse availability in 36 transects of 200 m in three habitats
+between May and September. We analysed the counts with a generalised linear
+mixed model with transect as a random effect. Selection was estimated with
+Jacobs' index for every species with more than 20 records.</p>""",
+    """<h3>Results</h3>
+<p>Black rhinos took 64 % of their bites from five woody species. Browsing was
+higher in riverine thicket than in open savanna (F(2, 33) = 6.41, p = 0.004).
+There was no effect of distance to water on browsing.</p>
+<h3>Discussion</h3>
+<p>Our results suggest that riverine thicket is the most important dry-season
+habitat for black rhinos in this reserve. The study covered only one dry
+season, so the pattern may differ in wetter years. We recommend that managers
+monitor browse in riverine thicket before more rhinos are brought in.</p>
+<h3>References</h3><p>Nobody (2001) Nothing.</p>""",
+]
+TITLES = [
+    (
+        "Diet selection of black rhinos in a semi-arid reserve",
+        ["Anna Example", "Ben Sample", "Carol Test"],
+    ),
+    (
+        "Black rhinoceros habitat use and browse availability",
+        ["Dan Dummy", "Eve Invented"],
+    ),
+    ("Home ranges of Diceros bicornis in a fenced park", ["Frank Fictional"]),
+    (
+        "Population performance of black rhino after translocation",
+        ["Grace Pretend", "Hugo Madeup", "Ivy Unreal", "Jack Nobody"],
+    ),
+    (
+        "Elephant impact on woody plants eaten by other browsers",
+        ["Kate Imaginary"],
+    ),
+    ("White rhinos and grazing lawns", ["Leo Standin"]),
+]
+
+
+def make_pdf(path):
+    """Write a small paper as a PDF.
+
+    Arguments:
+    path -- where to save it
+    """
+    whole = f"<div>{PAGES[0]}</div><h1 style='page-break-before:always'></h1>"
+    printing.write_pdf(path, whole + PAGES[1], "A paper that does not exist")
+
+
+class Handler(BaseHTTPRequestHandler):
+    """The website with the PDF, and the language model."""
+
+    pdf = b""
+    ollama = False  # True to act as Ollama too
+    bad = []  # visits to the bad website; there must be none
+
+    def log_message(self, *_):
+        """Stay quiet."""
+
+    def _give(self, data, code=200):
+        """Send an answer."""
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        """Give the PDF, or a page that leads to a bad website."""
+        port = self.server.server_port
+        if self.path == "/good.pdf":
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(self.pdf)))
+            self.end_headers()
+            self.wfile.write(self.pdf)
+        elif self.path == "/moved":
+            self.send_response(302)
+            self.send_header("Location", f"http://localhost:{port}/bad")
+            self.end_headers()
+        elif self.path == "/script":
+            page = f"<script>location='http://localhost:{port}/bad'</script>"
+            self._give(page.encode())
+        elif self.path == "/api/tags" and Handler.ollama:
+            self._give(b'{"models": [{"name": "qwen3:4b"}]}')
+        else:
+            if self.path == "/bad":
+                Handler.bad.append(self.headers["Host"])
+            self._give(b"<html>Sign in</html>")
+
+    def do_POST(self):
+        """Answer like Ollama. An older model refuses the setting "think"."""
+        size = int(self.headers["Content-Length"])
+        body = json.loads(self.rfile.read(size))
+        if "think" in body:
+            self._give(b"{}", 400)
+            return
+        line = body["messages"][-1]["content"].splitlines()[-1]
+        n, text = line[1:].split("] ", 1)
+        point = {"text": text, "sentences": [int(n)]}
+        content = json.dumps({"points": [point]})
+        self._give(json.dumps({"message": {"content": content}}).encode())
+
+
+# A stand-in for the engine with the language model. It is a real program, so
+# the app has to start, ask and stop it. It gives one true point and one lie.
+ENGINE = """#!{python}
+import json, os, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+port = int(sys.argv[sys.argv.index("--port") + 1])
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def give(self, d):
+        d = json.dumps(d).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(d)))
+        self.end_headers()
+        self.wfile.write(d)
+    def do_GET(self): self.give({{"status": "ok"}})
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        assert self.headers["Authorization"] == "Bearer " + os.environ["LLAMA_API_KEY"]
+        shape = body["response_format"]["json_schema"]["schema"]
+        if "explanation" in shape["properties"]:
+            a = {{"explanation": "It compares how much of a plant is eaten with how much of it there is."}}
+        else:
+            line = body["messages"][-1]["content"].splitlines()[-1]
+            n, text = line[1:].split("] ", 1)
+            a = {{"points": [{{"text": text, "sentences": [int(n)]}}, {{"text": "Lions killed 87 rhinos.", "sentences": [int(n)]}}]}}
+        self.give({{"choices": [{{"message": {{"content": json.dumps(a)}}}}]}})
+HTTPServer(("127.0.0.1", port), H).serve_forever()
+"""
+
+
+def make_fetch(home, zenodo):
+    """Return a stand-in for the online databases.
+
+    Arguments:
+    home -- the address of the test server
+    zenodo -- True if Zenodo answers
+    """
+
+    def work(i):
+        """Return one OpenAlex record."""
+        title, names = TITLES[i]
+        free = i in (0, 1, 3)
+        pdf = (
+            f"{home}/good.pdf" if i == 0 else f"{home}/login" if free else None
+        )
+        words = (
+            f"{title}. We studied this in detail over several seasons. "
+            + "The animals were followed on foot and all plants were counted "
+            "so that what was eaten could be compared with what was there. "
+            * 5
+        ).split()
+        return {
+            "id": f"https://openalex.org/W{i + 1}",
+            "doi": f"https://doi.org/10.1234/t{i}",
+            "display_name": title,
+            "type": "article",
+            "is_retracted": i == 3,
+            "publication_year": 2024 - i,
+            "fwci": 1.1,
+            "cited_by_count": 7 * i,
+            "authorships": [{"author": {"display_name": n}} for n in names],
+            "primary_location": {
+                "source": {
+                    "display_name": "Test Journal of Wildlife",
+                    "type": "journal",
+                    "is_core": True,
+                }
+            },
+            "open_access": {"is_oa": free},
+            "best_oa_location": {"pdf_url": pdf} if free else None,
+            "locations": [{"is_oa": free, "pdf_url": pdf}],
+            "referenced_works": [],
+            "abstract_inverted_index": {
+                f"{w}": [n for n, x in enumerate(words) if x == w]
+                for w in words
+            },
+        }
+
+    def fetch(url, email=""):
+        """Answer like the database that is asked."""
+        if "zenodo" in url:
+            if zenodo:
+                return {"hits": {"total": 0, "hits": []}}
+            raise NetError("down")
+        if "crossref" in url:
+            i = int(url.rsplit("t", 1)[1][0])
+            title, names = TITLES[i]
+            m = {
+                "title": [title],
+                "DOI": f"10.1234/t{i}",
+                "publisher": "Test",
+                "type": "journal-article",
+                "container-title": ["Test Journal of Wildlife"],
+                "author": [
+                    {"given": n.split()[0], "family": n.split()[1]}
+                    for n in names
+                ],
+                "issued": {"date-parts": [[2024 - i]]},
+                "reference": [],
+            }
+            if i == 3:
+                m["updated-by"] = [
+                    {
+                        "type": "retraction",
+                        "DOI": "10.1234/r",
+                        "source": "publisher",
+                        "updated": {
+                            "timestamp": 1,
+                            "date-parts": [[2023, 1, 1]],
+                        },
+                    }
+                ]
+            return {"message": m}
+        if "doi:" in url:
+            return work(int(url.rsplit("t", 1)[1][0]))
+        return {
+            "meta": {"count": len(TITLES)},
+            "results": [work(i) for i in range(len(TITLES))],
+        }
+
+    return fetch
+
+
+class Windows(unittest.TestCase):
+    """The way a person walks through the app."""
+
+    @classmethod
+    def setUpClass(cls):
+        """Start the app and the test server."""
+        share = Qt.ApplicationAttribute.AA_ShareOpenGLContexts
+        QApplication.setAttribute(share)
+        cls.qt = QApplication.instance() or QApplication(sys.argv[:1])
+        cls.server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=cls.server.serve_forever, daemon=True).start()
+        cls.home = f"http://127.0.0.1:{cls.server.server_port}"
+        cls.dir = tempfile.TemporaryDirectory()
+        make_pdf(Path(cls.dir.name) / "x.pdf")
+        Handler.pdf = (Path(cls.dir.name) / "x.pdf").read_bytes()
+        tools = Path(cls.dir.name) / "bin"
+        tools.mkdir()
+        engine = tools / assistant.ENGINE
+        engine.write_text(ENGINE.format(python=sys.executable))
+        engine.chmod(0o755)
+        os.environ["PATH"] = f"{tools}:{os.environ['PATH']}"
+        ollama.HOME = cls.home  # not a real one on this computer
+        cls.problems = []
+        QMessageBox.warning = lambda *a: cls.problems.append(a[-1])
+        QMessageBox.information = lambda *a: cls.problems.append(a[-1])
+        sys.excepthook = lambda t, v, tb: cls.problems.append(repr(v))
+
+    @classmethod
+    def tearDownClass(cls):
+        """Stop the test server."""
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.dir.cleanup()
+
+    def setUp(self):
+        """Open a fresh window."""
+        self.problems.clear()
+        self.zenodo = False
+        store = Store(tempfile.mkdtemp(dir=self.dir.name))
+        store.save_settings(
+            folder=tempfile.mkdtemp(dir=self.dir.name), trusted="127.0.0.1"
+        )
+        with_model = "set_up" not in self.id()
+        if with_model:
+            (store.data / "models").mkdir()
+            with open(store.data / "models" / assistant.NAME, "wb") as f:
+                f.truncate(assistant.SIZE)  # takes no room on the disk
+        self.app = AppViewModel(
+            store, lambda: Sources(fetch=make_fetch(self.home, self.zenodo))
+        )
+        theme.apply(self.qt, "light")
+        self.w = MainWindow(self.app)
+        self.w.resize(1180, 800)
+        self.w.show()
+        self.settle()
+
+    def tearDown(self):
+        """Close the window. Nothing may have gone wrong on the way."""
+        self.w.close()
+        self.settle()
+        self.assertEqual(self.problems, [])
+
+    def settle(self, ms=60):
+        """Let the app work for a moment."""
+        loop = QEventLoop()
+        QTimer.singleShot(ms, loop.quit)
+        loop.exec()
+
+    def wait(self, ready):
+        """Wait until something is true, at most ten seconds."""
+        for _ in range(200):
+            if ready():
+                self.settle()
+                return
+            self.settle(50)
+        self.fail("waited too long")
+
+    def shot(self, name):
+        """Save a picture of the window."""
+        self.settle(120)
+        if SHOTS:
+            self.w.grab().save(f"{SHOTS}/{name}.png")
+
+    def search(self):
+        """Search for black rhinos and return the cards."""
+        find = self.w.pages["find"]
+        self.w.go("find")
+        find.topic.setText("Black Rhino ecology")
+        find.search()
+        self.wait(lambda: "search" not in self.app.jobs.running)
+        return find.findChildren(PaperCard)
+
+    def test_find_download_read(self):
+        """Search, download, read, summarise and explain."""
+        for name in ("home", "find", "library", "learn", "settings"):
+            self.w.go(name)
+            self.shot(f"01-{name}")
+        cards = self.search()
+        self.shot("02-results")
+        self.assertEqual(len(cards), len(TITLES))
+        self.assertEqual(self.app.store.library(), [])  # nothing by itself
+        paper = next(
+            c.paper for c in cards if c.paper["title"] == TITLES[0][0]
+        )
+        self.assertEqual(paper["authors"], TITLES[0][1])
+        blocked = next(
+            c.paper for c in cards if c.paper["title"] == TITLES[1][0]
+        )
+        for p in (paper, blocked):
+            self.app.download(p, "Black Rhino ecology")
+        self.wait(
+            lambda: self.app.state(paper).pdf
+            and self.app.state(blocked).message
+        )
+        self.assertEqual(self.app.state(blocked).pdf, "")
+        self.shot("03-downloaded")
+        self.w.go("library")
+        self.shot("04-library")
+        self.w.open_paper(
+            next(c.paper for c in cards if c.paper["title"] == TITLES[3][0])
+        )
+        self.settle(400)
+        self.assertIn(
+            "danger",
+            [
+                x.property("role")
+                for x in self.w.pages["paper"].findChildren(Card)
+            ],
+        )
+        self.shot("05-paper-retracted")
+        self.w.open_paper(paper)
+        self.settle(400)
+        self.shot("06-paper")
+        self.w.read(paper)
+        self.assertEqual(self.w.here, "reader")
+        self.settle(300)
+        self.shot("07-reader")
+        reader = self.w.pages["reader"]
+        reader._toggle_summary()
+        self.shot("08-summary-quick")
+        panel = reader.panel
+        panel.kind.choose("plain")
+        panel.draw()
+        self.wait(lambda: len(panel.plain) == 4)
+        self.assertEqual(panel.dropped, 4)
+        self.assertNotIn(
+            "87", " ".join(p.text for v in panel.plain.values() for p in v)
+        )
+        self.shot("09-summary-plain")
+        reader.explain(
+            "generalised linear mixed model",
+            "We analysed the counts with a generalised linear mixed model.",
+        )
+        self.settle(400)
+        self.shot("10-explain")
+        reader.explain(
+            "Jacobs' index", "Selection was estimated with Jacobs' index."
+        )
+        self.settle(400)
+        self.shot("11-explain-unknown")
+        self.w.resize(640, 760)
+        self.shot("12-narrow-reader")
+        self.w.go("find")
+        self.shot("13-narrow-find")
+        self.w.set_look("dark")
+        self.w.resize(1180, 800)
+        self.shot("14-dark-find")
+        self.w.read(paper)
+        self.shot("15-dark-reader")
+
+    def test_library_many_at_once(self):
+        """Take out one, several and all papers without cards jumping."""
+        papers = [c.paper for c in self.search()]
+        for p in papers:
+            self.app.keep(p)
+        self.w.resize(1911, 1000)
+        self.w.go("library")
+        self.shot("16-library-wide")
+        page = self.w.pages["library"]
+
+        def cards():
+            """Return the cards that are shown, with where they are."""
+            found = page.findChildren(PaperCard)
+            return {c.key: c for c in found if c.isVisible()}
+
+        self.assertEqual(page.page.findChild(Cards).columns, 3)
+        before = {k: (c.pos(), c.size()) for k, c in cards().items()}
+        self.app.take_out([papers[0]])
+        self.settle()
+        after = {k: (c.pos(), c.size()) for k, c in cards().items()}
+        self.assertEqual(before, after)
+        self.assertEqual(len(self.app.store.library()), 5)
+        self.shot("17-library-one-out")
+        self.w._undo()
+        self.assertEqual(len(self.app.store.library()), 6)
+        for c in list(cards().values())[:2]:
+            c.tick.click()
+        self.assertEqual(len(page.ticked), 2)
+        self.shot("18-library-ticked")
+        page.remove.click()
+        self.settle()
+        self.assertEqual((len(cards()), page.remove.isEnabled()), (4, False))
+        self.shot("19-library-two-out")
+        page.all.click()
+        page.remove.click()
+        self.assertEqual(self.app.store.library(), [])
+        self.w._undo()
+        self.settle()
+        self.assertEqual((len(cards()), len(page.ticked)), (4, 0))
+        self.w.resize(600, 800)
+        self.shot("19b-library-narrow")
+        self.assertEqual(page.page.findChild(Cards).columns, 1)
+        self.w.resize(1911, 1000)
+        for name in ("home", "find", "learn", "settings"):
+            self.w.go(name)
+            self.shot(f"19c-wide-{name}")
+        self.w.open_paper(papers[1])
+        self.settle(400)
+        self.shot("19d-wide-paper")
+
+    def test_download_in_the_browser(self):
+        """A paper saved by the browser is found, and others are not."""
+        cards = self.search()
+        paper = next(
+            c.paper for c in cards if c.paper["title"] == TITLES[0][0]
+        )
+        other = next(
+            c.paper for c in cards if c.paper["title"] == TITLES[1][0]
+        )
+        other["copy"] = "https://content.openalex.org/works/W2.pdf"
+        self.app.download(other)
+        self.wait(lambda: self.app.state(other).message)
+        self.assertTrue(self.app.state(other).need_key)
+        self.assertIn("127.0.0.1", self.app.state(other).message)
+        folder = Path(tempfile.mkdtemp(dir=self.dir.name))
+        self.app.browser_folder = lambda: folder
+        self.app.wait_for(paper)
+        self.app.wait_for(other)
+        self.shot("33-waiting")
+        (folder / "10220119.pdf").write_bytes(Handler.pdf)
+        self.wait(lambda: self.app.state(paper).pdf)
+        self.assertEqual(self.app.state(other).pdf, "")
+        self.assertTrue((folder / "10220119.pdf").exists())
+        self.assertNotIn(str(folder), self.app.state(paper).pdf)
+        self.shot("34-found")
+
+    def test_browser_blocks_unknown_websites(self):
+        """Nothing is asked from a website that the app does not know."""
+        page = self.w.pages["browser"]
+        Handler.bad.clear()
+        paper = {"title": "x", "doi": "", "pdfs": [], "free": False}
+        for way in ("moved", "script"):
+            self.w.browse({**paper, "page": f"{self.home}/{way}"})
+            self.assertEqual(self.w.here, "browser")
+            self.wait(lambda: "localhost" in page.message.text())
+            self.shot(f"35-blocked-{way}")
+            page.message.setText("")
+        self.assertEqual(Handler.bad, [])
+        self.w.go("home")
+        self.w.browse({**paper, "page": "https://profiles.eewoww.com/x"})
+        self.assertEqual(self.w.here, "home")
+        self.assertIn("no address", self.problems.pop())
+
+    def test_browser_adds_the_paper(self):
+        """A PDF from the browser goes to the library, another one not."""
+        cards = self.search()
+        paper = next(
+            c.paper for c in cards if c.paper["title"] == TITLES[0][0]
+        )
+        page = self.w.pages["browser"]
+        self.w.browse({**paper, "title": "Another paper on something else"})
+        self.wait(lambda: page.message.text() == say("browser.other"))
+        self.w.browse(paper)
+        self.wait(lambda: self.app.state(paper).pdf)
+        self.settle(200)
+        self.assertTrue(page.read.isVisible())
+        self.shot("36-browser-added")
+        page.read.click()
+        self.assertEqual(self.w.here, "reader")
+
+    def test_set_up_card(self):
+        """Without the model there is one button, and the paper's words."""
+        cards = self.search()
+        paper = next(
+            c.paper for c in cards if c.paper["title"] == TITLES[0][0]
+        )
+        self.app.download(paper)
+        self.wait(lambda: self.app.state(paper).pdf)
+        self.w.read(paper)
+        reader = self.w.pages["reader"]
+        reader._toggle_summary()
+        self.shot("37-set-up")
+        self.assertIsNone(reader.panel.helper)
+        self.app.helper_news.emit((700, 2740))
+        self.shot("38-set-up-going")
+
+    def test_guided_review(self):
+        """Walk through all nine steps."""
+        self.zenodo = True
+        self.w.go("guided")
+        self.shot("20-guided-empty")
+        page = self.w.pages["guided"]
+        page.start.name.setText("Black rhino browsing")
+        page.start._create()
+        vm, review = page.vm, page.review
+        self.shot("21-question")
+        vm.save(
+            question={
+                "who": "black rhinos",
+                "what": "riverine thicket",
+                "versus": "open savanna",
+                "measure": "browsing",
+            }
+        )
+        review.go("question")
+        self.shot("22-question-done")
+        vm.save(include="Field studies of free-living black rhinos")
+        review.go("rules")
+        self.shot("23-rules")
+        vm.fix_plan()
+        review.go("known")
+        vm.add_known(TITLES[0][0], "10.1234/t0", "I knew it")
+        self.shot("24-known")
+        review.go("search")
+        vm.try_search("black rhino", "")
+        self.wait(lambda: vm.data["tries"])
+        self.settle(200)
+        self.shot("25-search")
+        self.assertTrue(vm.use_search(), vm.data["tries"])
+        review.go("sort")
+        self.shot("26-sort")
+        while vm.next_unsorted():
+            r = vm.next_unsorted()
+            white = "White" in r["paper"]["title"]
+            vm.sort(r["key"], guided.OUT if white else guided.KEEP)
+        self.shot("27-sorted")
+        review.go("double")
+        self.shot("28-double")
+        vm.start_second_look("self")
+        while vm.next_unchecked():
+            r = vm.next_unchecked()
+            vm.second_look(
+                r["key"],
+                guided.OUT if "White" in r["paper"]["title"] else guided.KEEP,
+            )
+        self.shot("29-double-done")
+        for r in guided.unsettled(vm.data, vm.records):
+            vm.settle(r["key"], guided.KEEP)
+        review.go("read")
+        self.shot("30-read")
+        for i, r in enumerate(guided.kept(vm.records)):
+            how = (
+                guided.INCLUDE
+                if i < 2
+                else guided.NO_COPY if i == 2 else guided.OUT
+            )
+            vm.finish(
+                r["key"],
+                how,
+                "Not about the question" if how == guided.OUT else "",
+            )
+        review.go("judge")
+        self.shot("31-judge")
+        for r in guided.included(vm.records):
+            vm.judge(
+                r["key"], {"overall": "strong"}, {"result": "more browsing"}
+            )
+        review.go("report")
+        self.shot("32-report")
+        self.assertIn("Black rhino browsing", vm.report_html())
+
+    def in_library(self):
+        """Put the first paper with its PDF in the library.
+
+        Returns:
+        The paper.
+        """
+        cards = self.search()
+        paper = next(
+            c.paper for c in cards if c.paper["title"] == TITLES[0][0]
+        )
+        self.app.keep(paper)
+        path = Path(self.app.folder) / "paper.pdf"
+        path.write_bytes(Handler.pdf)
+        self.app.attach(paper, str(path))
+        self.settle()
+        return paper
+
+    def test_set_up_ollama(self):
+        """A model in Ollama is used, and nothing has to be downloaded."""
+        Handler.ollama = True
+        self.addCleanup(setattr, Handler, "ollama", False)
+        paper = self.in_library()
+        self.w.read(paper)
+        reader = self.w.pages["reader"]
+        reader._toggle_summary()
+        self.wait(lambda: reader.panel.helper)
+        self.assertIsInstance(reader.panel.helper, ollama.Helper)
+        self.wait(lambda: len(reader.panel.plain) == 4)
+
+    def test_reading(self):
+        """Both ways of reading work, and a quote goes into a project."""
+        paper = self.in_library()
+        self.w.read(paper)
+        reader = self.w.pages["reader"]
+        self.wait(lambda: reader.blocks)
+        self.assertEqual(reader.mode.value, "pages")
+        self.shot("30-as-printed")
+        n = self.w.projects.create("Chapter 2: diet")
+        first = reader.view.doc.getAllText(0)
+        reader.view.chosen = (0, first)
+        self.assertIn("Black rhinos", reader.view.text())
+        reader._quote(n, "Black rhinos took 64 %", 1)
+        reader.mode.choose("book")
+        self.assertIn("Methods", reader.book.toPlainText())
+        self.shot("31-easy-reading")
+        reader.show_sentence("There was no effect of distance to water", 2)
+        self.assertTrue(reader.book.textCursor().hasSelection())
+        self.settle(300)
+        note = self.w.projects.store.load(n)["notes"][0]
+        self.assertEqual((note["kind"], note["page"]), ("paper", 1))
+
+    def test_figure(self):
+        """A graph becomes a picture, with its caption as text below it."""
+        graph = QImage(500, 260, QImage.Format.Format_RGB32)
+        graph.fill(Qt.GlobalColor.white)
+        painter = QPainter(graph)
+        for i in range(8):
+            painter.fillRect(20 + 60 * i, 250 - 30 * i, 40, 30 * i, 0x226644)
+        painter.end()
+        folder = Path(self.dir.name)
+        graph.save(str(folder / "graph.png"))
+        words = "Grass cover was higher after the bush was cleared. " * 12
+        printing.write_pdf(
+            folder / "graph.pdf",
+            f"<h2>Bush and grass</h2><p>{words}</p>"
+            f"<p><img src='file://{folder}/graph.png'></p>"
+            f"<p>Figure 1. Grass cover on eight plots.</p><p>{words}</p>",
+            "A graph",
+        )
+        blocks = layout.analyse(folder / "graph.pdf")
+        kinds = [b.kind for b in blocks]
+        self.assertEqual(kinds.count("picture"), 1)
+        after = blocks[kinds.index("picture") + 1]
+        self.assertEqual(after.kind, "caption")
+        self.assertIn("eight plots", after.text)
+
+    def test_project(self):
+        """Papers, notes, statements and references live in a project."""
+        paper = self.in_library()
+        vm = self.w.projects
+        n = vm.create("Chapter 2: diet of black rhinos")
+        self.w.go("projects")
+        self.shot("40-projects")
+        page = self.w.pages["projects"]
+        page.open(n)
+        vm.add_papers(n, [paper])
+        self.wait(lambda: not self.app.jobs.running)
+        self.shot("41-project-papers")
+        vm.add_note("mine", "Ask about the wet season too.")
+        vm.add_note("ai", "They eat mostly five plants.", paper)
+        vm.add_note(
+            "paper", "Black rhinos took 64 % of their bites.", paper, 1
+        )
+        self.wait(lambda: not self.app.jobs.running)
+        page.tabs.choose("notes")
+        self.shot("42-project-notes")
+        vm.add_statement("Black rhinos prefer riverine thicket")
+        page.tabs.choose("statements")
+        one = vm.data["statements"][0]
+        vm.look(one)
+        self.wait(lambda: page.offers.get(one["id"]))
+        self.shot("43-project-offers")
+        page._judge(one, page.offers[one["id"]][0], "for")
+        self.assertEqual(len(vm.data["statements"][0]["evidence"]), 1)
+        self.shot("44-project-statement")
+        self.w.resize(560, 800)
+        self.shot("45-project-narrow")
+        self.w.resize(1180, 800)
+        page.tabs.choose("refs")
+        self.shot("46-project-references")
+        if references.installed():
+            self.assertIn("Example", vm.references_html())
+            out = Path(self.dir.name) / "outline.odt"
+            old = QFileDialog.getSaveFileName
+            QFileDialog.getSaveFileName = lambda *_: (str(out), "")
+            page._export()
+            QFileDialog.getSaveFileName = old
+            self.assertGreater(out.stat().st_size, 1000)
+        vm.add_source({"type": "book", "title": "A book"})
+        self.assertEqual(len(vm.papers), 2)
+
+    def test_update_card(self):
+        """Settings shows a newer version, with a button to get it."""
+        self.w.go("settings")
+        page = self.w.pages["settings"]
+        page._found(None, True)
+        self.assertEqual(page.notes.text(), say("update.newest"))
+        page._found(update.Release("9.0.0", "Better.", "", ""), True)
+        self.assertFalse(page.get.isHidden())
+        self.shot("50-update")
+
+
+if __name__ == "__main__":
+    unittest.main()

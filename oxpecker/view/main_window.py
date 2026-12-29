@@ -1,0 +1,416 @@
+"""VIEW: the window, with the menu at the side and the pages beside it."""
+
+import os
+import sys
+
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFrame,
+    QInputDialog,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QStackedWidget,
+    QWidget,
+)
+
+from ..model.review import paper_key
+from ..model.words import count, say
+from ..viewmodel.projects_vm import ProjectsViewModel
+from . import theme
+from .pages.browser import BrowserPage
+from .pages.find import FindPage
+from .pages.guided import GuidedPage
+from .pages.home import HomePage
+from .pages.learn import LearnPage
+from .pages.library import LibraryPage, ListPage
+from .pages.paper import PaperPage
+from .pages.reader import ReaderPage
+from .pages.projects import ProjectsPage
+from .pages.settings import SettingsPage
+from .widgets import button, column, label, row
+from .work_panel import WorkPanel
+
+# The pages in the menu, in order. The others are opened from a page.
+MENU = (
+    ("home", HomePage),
+    ("find", FindPage),
+    ("library", LibraryPage),
+    ("reader", ReaderPage),
+    ("projects", ProjectsPage),
+    ("guided", GuidedPage),
+    ("learn", LearnPage),
+    ("settings", SettingsPage),
+)
+_ICONS = {
+    "reader": "read",
+    "projects": "project",
+}  # where the icon has another name
+UNDO_FOR = 12000  # the same for a message with an Undo button
+SAID_FOR = 6000  # how long a message stays, in milliseconds
+
+
+class MainWindow(QMainWindow):
+    """The window. Pages use it to go to other pages."""
+
+    def __init__(self, app):
+        """Make the window.
+
+        Arguments:
+        app -- the AppViewModel
+        """
+        super().__init__()
+        self.app = app
+        self.setWindowTitle(say("app.name"))
+        self.resize(1180, 820)
+        self.setMinimumSize(480, 420)
+        self.pages, self.buttons = {}, {}
+        self.projects = ProjectsViewModel(app)
+        self.here, self.before = "", []
+        self.stack = QStackedWidget()
+        self.back = button(say("nav.back"), self.go_back, "link", "back")
+        self._make_pages()
+        head = QWidget()
+        head.setObjectName("page")
+        head.setLayout(row(self.back, None))
+        head.layout().setContentsMargins(24, 6, 24, 0)
+        self.head = head
+        right = column(WorkPanel(app.jobs), head, self.stack)
+        right.setSpacing(0)
+        right.setStretch(2, 1)
+        whole = QWidget()
+        whole.setObjectName("page")
+        whole.setLayout(row(self._make_side(), right))
+        whole.layout().setSpacing(0)
+        whole.layout().setContentsMargins(0, 0, 0, 0)
+        whole.layout().setStretch(1, 1)
+        self.setCentralWidget(whole)
+        self._make_message()
+        app.told.connect(self.tell)
+        app.taken_out.connect(self._taken_out)
+        app.refused.connect(self.browse)
+        app.update_found.connect(self._update_found)
+        # A few seconds later, so that the window opens quickly
+        QTimer.singleShot(4000, lambda: app.look_for_update(False))
+        app.opened.connect(self.open_paper)
+        app.jobs.failed.connect(self._failed)
+        self.go("home")
+        self.stack.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        self.stack.setFocus()  # not on the first button of the menu
+
+    def _make_pages(self):
+        """Make every page once."""
+        for name, kind in MENU:
+            self.pages[name] = kind(self.app, self)
+        self.pages["paper"] = PaperPage(self.app, self)
+        self.pages["list"] = ListPage(self.app, self)
+        self.pages["browser"] = BrowserPage(self.app, self)
+        for page in self.pages.values():
+            self.stack.addWidget(page)
+
+    def _make_side(self):
+        """Return the menu."""
+        self.side = QWidget()
+        self.side.setObjectName("side")
+        self.brand = label(say("app.name"), "title")
+        box = column(self.brand, 12)
+        for name, _ in MENU:
+            one = button(say(f"nav.{name}"), lambda n=name: self.go(n))
+            one.setCheckable(True)
+            one.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            one.setToolTip(say(f"nav.{name}"))
+            self.buttons[name] = one
+            box.addWidget(one)
+        box.addStretch(1)
+        box.setSpacing(4)
+        box.setContentsMargins(12, 20, 12, 16)
+        self.side.setLayout(box)
+        self._draw_icons()
+        return self.side
+
+    def _draw_icons(self):
+        """Draw the icons of the menu in the colours of the look."""
+        for name, one in self.buttons.items():
+            sign = _ICONS.get(name, name)
+            one.setIcon(theme.icon(sign, "side_ink"))
+            one.setIconSize(theme.ICON_SIZE)
+
+    def resizeEvent(self, event):
+        """Show only the icons of the menu in a narrow window.
+
+        Arguments:
+        event -- the new size
+        """
+        super().resizeEvent(event)
+        wide = self.width() > 860
+        self.side.setFixedWidth(200 if wide else 68)
+        self.brand.setVisible(wide)
+        for name, one in self.buttons.items():
+            one.setText(say(f"nav.{name}") if wide else "")
+        self._place_message()
+
+    # ---- going to pages ----
+    def _show(self, name):
+        """Show a page.
+
+        Arguments:
+        name -- its name
+        """
+        if self.here and self.here != name:
+            self.before.append(self.here)
+            del self.before[:-20]  # 20 steps back are enough
+        self.here = name
+        for n, one in self.buttons.items():
+            one.setChecked(n == name)
+        # The pages in the menu do not need a way back.
+        deep = name in ("paper", "list", "reader", "browser") and bool(
+            self.before
+        )
+        self.back.setVisible(deep)
+        self.stack.setCurrentWidget(self.pages[name])
+
+    def go(self, name):
+        """Go to a page of the menu.
+
+        Arguments:
+        name -- its name
+        """
+        if self.here == "reader":
+            self.pages["reader"].remember()
+        self._show(name)
+        self.pages[name].refresh()
+
+    def go_back(self):
+        """Go back to the page before this one."""
+        if self.here == "reader":
+            self.pages["reader"].remember()
+        while self.before:
+            name = self.before.pop()
+            if name != self.here:
+                self.here = ""  # going back is not a new step
+                self._show(name)
+                return
+
+    def open_paper(self, paper):
+        """Show everything about a paper.
+
+        Arguments:
+        paper -- the paper dictionary
+        """
+        self._show("paper")
+        self.pages["paper"].open(paper)
+
+    def read(self, paper):
+        """Open a paper in the reader.
+
+        Arguments:
+        paper -- the paper dictionary
+        """
+        entry = self.app.store.entry(paper_key(paper))
+        opened = entry and entry.pdf
+        if opened and self.pages["reader"].open(paper, entry.pdf):
+            self._show("reader")
+        else:
+            QMessageBox.information(self, say("app.name"), say("reader.gone"))
+
+    def read_at(self, paper, quote, page):
+        """Open a paper at a sentence.
+
+        Arguments:
+        paper -- the paper dictionary
+        quote -- the sentence
+        page -- the page it stands on, or 0
+        """
+        self.read(paper)
+        if self.here == "reader":
+            self.pages["reader"].show_sentence(quote, page or 1)
+
+    def browse(self, paper):
+        """Open the web page of a paper, to download it there.
+
+        Arguments:
+        paper -- the paper dictionary
+        """
+        self._browsing(self.pages["browser"].open(paper))
+
+    def browse_address(self, address, title):
+        """Open a web page that belongs to a finding.
+
+        Arguments:
+        address -- where it is
+        title -- what it is
+        """
+        page = self.pages["browser"]
+        self._browsing(page.open_address(address, title))
+
+    def _browsing(self, problem):
+        """Show the browser, or why it did not open.
+
+        Arguments:
+        problem -- an empty text if all is well
+        """
+        if problem:
+            QMessageBox.information(self, say("app.name"), problem)
+        else:
+            self._show("browser")
+
+    # ---- projects ----
+    def project_menu(self, menu, action):
+        """Fill a menu with the projects, and a line to start a new one.
+
+        Arguments:
+        menu -- the QMenu
+        action -- called with the number of the project that is chosen
+        """
+        for number, name in self.projects.names():
+            menu.addAction(name, lambda n=number: action(n))
+        if not menu.isEmpty():
+            menu.addSeparator()
+        menu.addAction(say("project.new"), lambda: self._new_project(action))
+
+    def _new_project(self, action):
+        """Start a project from a menu.
+
+        Arguments:
+        action -- called with its number
+        """
+        name, ok = QInputDialog.getText(
+            self, say("project.new"), say("project.name")
+        )
+        if ok and name.strip():
+            action(self.projects.create(name.strip()))
+
+    def open_project(self, number):
+        """Show a project.
+
+        Arguments:
+        number -- its number
+        """
+        self._show("projects")
+        self.pages["projects"].open(number)
+
+    # ---- updates ----
+    def _update_found(self, release, asked):
+        """Mention a newer version that was found by itself.
+
+        Arguments:
+        release -- the Release, or None
+        asked -- True if the person is looking at Settings already
+        """
+        if release and not asked:
+            self.tell(say("update.told", n=release.version))
+
+    def restart(self):
+        """Close the app and start the new version."""
+        self.close()
+        os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+
+    def lesson(self, number):
+        """Open a lesson of the course.
+
+        Arguments:
+        number -- its number, from 0
+        """
+        self._show("learn")
+        self.back.show()  # it was opened from a step of the review
+        self.pages["learn"].open(number)
+
+    def show_list(self, name):
+        """Show the page for checking a reference list.
+
+        Arguments:
+        name -- the name of the document
+        """
+        self.pages["list"].start(name)
+        self._show("list")
+
+    # ---- messages and look ----
+    def _make_message(self):
+        """Make the message that floats over the page.
+
+        It is not part of the page, so the page does not move for it.
+        """
+        self.said = label("", wide=True)
+        self.undo = button(say("word.undo"), self._undo, "link")
+        self.message = QFrame(self)
+        self.message.setProperty("role", "message")
+        self.message.setLayout(row(self.said, self.undo))
+        self.message.layout().setContentsMargins(18, 8, 18, 8)
+        self.message.hide()
+        self.quiet = QTimer(self, singleShot=True)
+        self.quiet.timeout.connect(self.message.hide)
+        self.removed = []  # what Undo puts back
+
+    def _place_message(self):
+        """Put the message at the bottom, in the middle of the page."""
+        side = self.side.width()
+        room = self.width() - side
+        self.said.setMaximumWidth(max(200, room - 200))
+        self.message.adjustSize()
+        x = side + (room - self.message.width()) // 2
+        # Above the bar that some pages have at the bottom
+        self.message.move(x, self.height() - self.message.height() - 80)
+
+    def tell(self, text, removed=()):
+        """Show a short message for a few seconds.
+
+        Arguments:
+        text -- the message
+        removed -- papers that were just taken out, to offer Undo
+        """
+        self.removed = list(removed)
+        self.said.setText(text)
+        self.said.setWordWrap(self.width() < 760)
+        self.undo.setVisible(bool(removed))
+        self._place_message()
+        self.message.show()
+        self.message.raise_()
+        self.quiet.start(UNDO_FOR if removed else SAID_FOR)
+
+    def _taken_out(self, papers):
+        """Say that papers were taken out, and offer to put them back.
+
+        Arguments:
+        papers -- the paper dictionaries
+        """
+        self.tell(count("library.removed", len(papers)), papers)
+
+    def _undo(self):
+        """Put back what was just taken out."""
+        self.message.hide()
+        self.app.put_back(self.removed)
+        self.pages["library"].restored()
+
+    def _failed(self, text):
+        """Show that something went wrong.
+
+        Arguments:
+        text -- what, in words
+        """
+        QMessageBox.warning(self, say("app.name"), text)
+
+    def set_look(self, name):
+        """Change the look of the whole app.
+
+        Arguments:
+        name -- "light" or "dark"
+        """
+        self.app.store.save_settings(look=name)
+        theme.apply(QApplication.instance(), name)
+        self._draw_icons()
+        for one in self.findChildren(QPushButton):
+            sign = one.property("sign")
+            if sign:
+                one.setIcon(theme.icon(*sign))
+
+    def closeEvent(self, event):
+        """Save the place in the paper and stop the jobs (called by Qt).
+
+        Arguments:
+        event -- the wish to close
+        """
+        self.pages["reader"].remember()
+        self.pages["browser"].close_down()
+        self.app.close()
+        event.accept()

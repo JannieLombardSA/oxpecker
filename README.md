@@ -1,0 +1,79 @@
+# Oxpecker
+
+Find research papers, see whether they can be trusted, read them, and do a proper literature review. For ecology and animal science, on Linux. Free.
+
+## Install
+
+**Kubuntu and Ubuntu 26.04 or newer:** download the `.deb` file from the [newest release](https://github.com/JannieLombardSA/oxpecker/releases/latest), double-click it and choose Install. After that, *Settings* has a button that updates the app.
+
+**Other Linux:** install PyQt6 (with its PDF module) and poppler with your package manager, unzip the source, and run `sh install.sh`.
+
+## What it does
+
+- **Find papers.** Type a topic, such as *black rhino diet*. You get journal articles and theses, and nothing else: no preprints, reports or web pages. The best matches come first, with their authors, journal and a match percentage. Nothing is saved or downloaded until you ask.
+- **Check a paper.** See whether it was retracted, corrected or has a warning, with the source and a link.
+- **Tidy up.** Tick papers in your library and take out many at once. Undo puts them back.
+- **Read.** *As printed* shows the pages as the journal made them. *Easy reading* shows the same paper as one column with larger text, with its headings, figures and tables.
+- **Summarise.** What it is about, what they did, what they found and what they say it means, with page numbers.
+- **Explain.** Highlight something you don't understand, right-click it and choose *Explain this*.
+- **Projects.** Keep the papers, notes, quotes and summaries for one piece of work together. Every note shows who wrote it: you, the paper, or the model.
+- **Statements.** Write down what you want to say, and hang the sentences that support or contradict it under it, with page numbers. The app warns you when a statement rests on one paper, when papers contradict it, or when a paper behind it was retracted. It never says that a statement is true.
+- **References.** Choose a style, such as Harvard, APA, Vancouver, Chicago or that of a South African university or journal. There are more than 2,000. Copy one reference, the citation for in the text, or the whole list, or save an outline of your chapter for Word or LibreOffice.
+- **Guided review.** Nine steps from question to report, with a written record of every decision.
+- **Learn.** A 20-minute course on literature reviews, for people who have never done one.
+
+## Summaries in plain words (optional)
+
+*Key sentences* always works. It copies the most telling sentences word for word.
+
+*In plain words* needs a language model that runs on your own computer. If you have [Ollama](https://ollama.com) with a fitting model, such as `qwen3:4b`, the app uses that and there is nothing to set up. Otherwise press **Set it up** in the reader: the app installs a small engine (llama.cpp, from Ubuntu 26.04's own packages) and downloads the model once (Qwen 3.5 4B, 2.7 GB, Apache 2.0 licence). The paper does not leave your computer.
+
+A language model can be wrong, so the app checks it. Each point must name the sentences it comes from. A point is dropped if its numbers are not in those sentences, if it shares too few words with them, or if it says the opposite. This catches invented facts, but not every wrong turn of phrase. Compare with the page before you quote.
+
+Explanations come from the app's own glossary first. Anything the model adds is marked as general knowledge that was not checked.
+
+## The rules it follows
+
+1. The verdict on a paper only repeats what a named source has on record, with a link.
+2. Remarks about the text quote the paper, name the published basis, and give the innocent explanation. They never change the verdict.
+3. Your own opinion is kept apart and never enters the evidence report.
+4. A check that failed is shown as failed, never as clean.
+5. The app never leaves a paper out of a review by itself.
+
+## What it can't do
+
+- It can't say whether research is good. "Nothing on record against it" is not a stamp of approval.
+- The match percentage shows how well a paper fits your words, not how good it is.
+- It searches OpenAlex and Zenodo only. For a thesis, also search a database such as Scopus and bring the results in at step 4.
+- It only downloads free, legal copies. If a website lets only people download, the paper opens in the built-in browser. The PDF you click there goes straight to your library.
+- It only opens science websites that it knows (`oxpecker/data/websites.json`), and blocks all others. Some small journals are not on the list yet. You can add one in Settings.
+- A guided review by one person is not a full systematic review, and the report says so.
+
+## Where the data comes from
+
+[Crossref](https://www.crossref.org) with the Retraction Watch database, [OpenAlex](https://openalex.org), [Unpaywall](https://unpaywall.org) and [Zenodo](https://zenodo.org), the open library run by CERN. Search words and DOIs are sent to them, and your email address if you fill it in. Papers, notes and decisions stay on your computer, in `~/.local/share/oxpecker`.
+
+The guided review follows the [CEE Guidelines](https://environmentalevidence.org/information-for-authors/) for environmental evidence. Its flow diagram is adapted from [PRISMA 2020](https://www.prisma-statement.org).
+
+References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett, with the styles of the [Citation Style Language](https://citationstyles.org) project.
+
+## Licence
+
+[GNU AGPL 3](LICENSE). You may use, change and share it, as long as your version stays open too. `oxpecker/data/citeproc` has its own licence file.
+
+## For programmers
+
+| Folder | What is in it |
+|---|---|
+| `oxpecker/model` | Data, checks and rules. No windows. |
+| `oxpecker/viewmodel` | What the pages can do |
+| `oxpecker/view` | The windows |
+| `oxpecker/lang` | Every word the person sees, the course and the glossary |
+| `oxpecker/resources` | Colours, sizes and style |
+
+- Run without installing: `python3 -m oxpecker`
+- Tests: `python3 -m unittest`
+- Coding standard: `python3 tools/check_standard.py`
+- Build the package: `sh tools/build_deb.sh`
+
+To publish a new version, change `__version__` in `oxpecker/__init__.py`, describe it in `CHANGELOG.md`, and push to `main`. GitHub then runs the tests, builds the package and publishes it. Installed copies offer it as an update.

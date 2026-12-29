@@ -1,0 +1,111 @@
+"""MODEL: look for a newer version of the app on GitHub, and install it."""
+
+import hashlib
+import re
+import subprocess
+import tempfile
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+from .. import __version__
+from .net import NetError, get_json
+from .words import say
+
+LATEST = (
+    "https://api.github.com/repos/JannieLombardSA/oxpecker/releases/latest"
+)
+# The package may only come from here.
+_HOME = "https://github.com/JannieLombardSA/oxpecker/releases/download/"
+CHUNK = 1 << 16  # bytes read at a time
+
+
+@dataclass
+class Release:
+    """A version that can be downloaded."""
+
+    version: str
+    notes: str
+    address: str  # of the package
+    checksum: str  # SHA-256 in small letters
+
+
+def _numbers(version):
+    """Return a version so that it can be compared.
+
+    Arguments:
+    version -- "v1.10.2"
+
+    Returns:
+    (1, 10, 2)
+    """
+    return tuple(int(n) for n in re.findall(r"\d+", version))
+
+
+def look(fetch=get_json):
+    """Ask GitHub for the newest version.
+
+    Arguments:
+    fetch -- the function that asks (tests replace it)
+
+    Returns:
+    A Release, or None if this one is the newest.
+    """
+    got = fetch(LATEST)
+    if _numbers(got["tag_name"]) <= _numbers(__version__):
+        return None
+    for part in got.get("assets", []):
+        address = part["browser_download_url"]
+        kind, _, checksum = (part.get("digest") or "").partition(":")
+        if (
+            part["name"].endswith(".deb")
+            and address.startswith(_HOME)
+            and kind == "sha256"
+        ):
+            version = got["tag_name"].lstrip("v")
+            return Release(version, got.get("body") or "", address, checksum)
+    raise NetError(say("update.no_package"))
+
+
+def fetch(release):
+    """Download the package and check that it arrived undamaged.
+
+    Arguments:
+    release -- the Release
+
+    Returns:
+    Its path.
+    """
+    folder = Path(tempfile.mkdtemp(prefix="oxpecker-update-"))
+    folder.chmod(0o755)  # the installer reads it as another user
+    path = folder / release.address.rsplit("/", 1)[1]
+    seen = hashlib.sha256()
+    try:
+        with urllib.request.urlopen(release.address, timeout=60) as r:
+            with open(path, "wb") as f:
+                while block := r.read(CHUNK):
+                    f.write(block)
+                    seen.update(block)
+    except (OSError, ValueError) as e:
+        raise NetError(say("update.failed", why=str(e))) from None
+    if seen.hexdigest() != release.checksum:
+        path.unlink()
+        raise NetError(say("update.damaged"))
+    return path
+
+
+def install(path):
+    """Install the package. The system asks the person for the password.
+
+    Arguments:
+    path -- the package
+    """
+    command = ["pkexec", "apt-get", "install", "-y", str(path)]
+    try:
+        done = subprocess.run(command, capture_output=True, check=False)
+    except OSError as e:
+        raise NetError(say("update.failed", why=str(e))) from None
+    if done.returncode:
+        lines = done.stderr.decode("utf-8", "replace").strip().splitlines()
+        why = lines[-1] if lines else ""
+        raise NetError(say("update.failed", why=why))

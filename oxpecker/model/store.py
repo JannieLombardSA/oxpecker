@@ -1,0 +1,386 @@
+"""MODEL: the library, earlier searches and settings on this computer."""
+
+import json
+import os
+import sqlite3
+from dataclasses import asdict, dataclass
+from datetime import datetime
+from pathlib import Path
+
+from .findings import Finding, Level, Report
+from .review import paper_key
+
+DEFAULTS = {
+    "email": "",
+    "openalex_key": "",
+    "watch": "",
+    "trusted": "",  # websites the person added, one on each line
+    "folder": "",
+    "look": "light",
+    "reader_size": 13,  # points
+    "reader_theme": "light",
+    "reader_view": "pages",  # as printed, or "book" for easy reading
+    "look_for_updates": True,
+    "looked_for_update": "",  # the last day it was done
+    "lessons": [],  # numbers of the course lessons that are finished
+    "last_read": "",
+}
+# Columns added since the first version, so an older library still opens.
+_ADDED = {
+    "pdf": "TEXT DEFAULT ''",
+    "paper": "TEXT DEFAULT ''",
+    "saved": "INTEGER DEFAULT 0",
+    "added": "TEXT DEFAULT ''",
+}
+
+
+def now():
+    """Return the date and time as text, e.g. "2026-12-29 18:30"."""
+    return datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def _folder(variable, fallback):
+    """Return the app's own folder, and make it if needed.
+
+    Arguments:
+    variable -- the system setting that says where such folders go
+    fallback -- the usual place in the home folder
+
+    Returns:
+    A Path.
+    """
+    base = os.environ.get(variable)
+    path = Path(base) if base else Path.home() / fallback
+    path = path / "oxpecker"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+@dataclass
+class Entry:
+    """One paper the app knows, with what the person did with it."""
+
+    key: str
+    paper: dict
+    report: Report  # None if it was never checked
+    judgement: dict
+    pdf: str
+    saved: bool  # True if it is in the person's library
+    added: str
+
+
+class Store:
+    """Everything the app remembers."""
+
+    def __init__(self, folder=None):
+        """Open the library.
+
+        Arguments:
+        folder -- where to keep everything, or None for the usual place
+        """
+        data = Path(folder or _folder("XDG_DATA_HOME", ".local/share"))
+        config = Path(folder or _folder("XDG_CONFIG_HOME", ".config"))
+        self.data = data  # the folder with the library
+        self.settings_file = config / "settings.json"
+        self.db = sqlite3.connect(data / "library.db")
+        self._prepare()
+        self.settings = dict(DEFAULTS)
+        try:
+            text = self.settings_file.read_text("utf-8")
+            self.settings.update(json.loads(text))
+        except (OSError, ValueError):
+            pass  # no settings yet, or damaged: start with the defaults
+
+    def _prepare(self):
+        """Make the tables, or bring an older library up to date."""
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS papers (key TEXT PRIMARY KEY, "
+            "checked TEXT, report TEXT, appraisal TEXT DEFAULT '{}', "
+            "full_text TEXT DEFAULT '')"
+        )
+        have = {r[1] for r in self.db.execute("PRAGMA table_info(papers)")}
+        for name, kind in _ADDED.items():
+            if name not in have:
+                self.db.execute(f"ALTER TABLE papers ADD {name} {kind}")
+        if "saved" not in have:
+            # Older versions put every checked paper here by themselves. 2
+            # means "not chosen by the person", so the app can ask.
+            self.db.execute("UPDATE papers SET saved = 2")
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS reviews "
+            "(topic TEXT PRIMARY KEY, made TEXT, data TEXT)"
+        )
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS reading "
+            "(path TEXT PRIMARY KEY, page INTEGER, spot REAL)"
+        )
+        self.db.commit()
+
+    # ---- settings ----
+    def save_settings(self, **changes):
+        """Change settings and write them to disk.
+
+        Arguments:
+        changes -- the settings to change, by name
+        """
+        self.settings.update(changes)
+        part = self.settings_file.with_suffix(".tmp")
+        # Only the person may read the file (0o600): it can hold a key.
+        flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+        with os.fdopen(os.open(part, flags, 0o600), "w") as f:
+            json.dump(self.settings, f, indent=2)
+        part.replace(self.settings_file)
+
+    @property
+    def watch(self):
+        """Return the watch list as (term, reason) pairs."""
+        lines = self.settings["watch"].splitlines()
+        rows = [line.partition("|") for line in lines if line.strip()]
+        return [(a.strip(), b.strip()) for a, _, b in rows]
+
+    # ---- papers ----
+    def _change(self, key, **values):
+        """Set columns of one paper, and add the paper if it is new.
+
+        Arguments:
+        key -- the paper's key
+        values -- the columns to set
+        """
+        self.db.execute(
+            "INSERT OR IGNORE INTO papers(key, report) VALUES(?, '')", (key,)
+        )
+        names = ", ".join(f"{n} = ?" for n in values)
+        self.db.execute(
+            f"UPDATE papers SET {names} WHERE key = ?",
+            (*values.values(), key),
+        )
+        self.db.commit()
+
+    def keep(self, paper):
+        """Put a paper in the person's library.
+
+        Arguments:
+        paper -- a paper dictionary
+        """
+        text = json.dumps(paper)
+        self._change(paper_key(paper), paper=text, saved=1, added=now())
+
+    def put_back(self, key):
+        """Put a paper back where it was in the library.
+
+        Arguments:
+        key -- the paper's key
+        """
+        self._change(key, saved=1)
+
+    def take_out(self, key):
+        """Take a paper out of the library. Its PDF and notes stay.
+
+        Arguments:
+        key -- the paper's key
+        """
+        self._change(key, saved=0)
+
+    def settle_old(self, keep):
+        """Decide about papers an older version added by itself.
+
+        Arguments:
+        keep -- True to keep them in the library, False to take them out
+        """
+        self.db.execute(
+            "UPDATE papers SET saved = ? WHERE saved = 2", (int(keep),)
+        )
+        self.db.commit()
+
+    def old_count(self):
+        """Return how many papers an older version added by itself."""
+        q = "SELECT COUNT(*) FROM papers WHERE saved = 2"
+        return self.db.execute(q).fetchone()[0]
+
+    def save_report(self, paper, report, full_text=""):
+        """Remember the result of a check. This does not add to the library.
+
+        Arguments:
+        paper -- the paper dictionary
+        report -- its Report
+        full_text -- the text of the PDF, or an empty text to keep the old
+        """
+        values = {
+            "checked": now(),
+            "report": json.dumps(asdict(report)),
+            "paper": json.dumps(paper),
+        }
+        if full_text:
+            values["full_text"] = full_text
+        self._change(paper_key(paper), **values)
+
+    def set_pdf(self, paper, path, full_text=""):
+        """Link a PDF to a paper.
+
+        Arguments:
+        paper -- the paper dictionary
+        path -- where the PDF is
+        full_text -- its text, or an empty text for a scan
+        """
+        self._change(
+            paper_key(paper),
+            pdf=str(path),
+            full_text=full_text,
+            paper=json.dumps(paper),
+        )
+
+    def save_judgement(self, key, data):
+        """Save the person's own opinion of a paper.
+
+        Arguments:
+        key -- the paper's key
+        data -- a dictionary with "decision" and "notes"
+        """
+        self._change(key, appraisal=json.dumps(data))
+
+    def entry(self, key):
+        """Return what is known about a paper.
+
+        Arguments:
+        key -- the paper's key
+
+        Returns:
+        An Entry, or None if the app has never kept anything about it.
+        """
+        q = f"{self._SELECT} WHERE key = ?"
+        row = self.db.execute(q, (key,)).fetchone()
+        return self._entry(row) if row else None
+
+    def library(self):
+        """Return the papers in the library, newest first."""
+        q = f"{self._SELECT} WHERE saved > 0 ORDER BY added DESC, rowid DESC"
+        return [self._entry(r) for r in self.db.execute(q)]
+
+    def full_text(self, key):
+        """Return the text of a paper's PDF, or an empty text.
+
+        Arguments:
+        key -- the paper's key
+        """
+        q = "SELECT full_text FROM papers WHERE key = ?"
+        row = self.db.execute(q, (key,)).fetchone()
+        return (row[0] if row else "") or ""
+
+    _SELECT = (
+        "SELECT key, paper, report, appraisal, pdf, saved, added FROM papers"
+    )
+
+    def _entry(self, row):
+        """Turn a table row into an Entry.
+
+        Arguments:
+        row -- the columns named in _SELECT
+
+        Returns:
+        An Entry.
+        """
+        key, paper, report, judgement, pdf, saved, added = row
+        checked = _report(report) if report else None
+        known = json.loads(paper) if paper else _from_report(key, checked)
+        # A PDF that was moved or removed is not offered for reading.
+        there = pdf if pdf and Path(pdf).is_file() else ""
+        own = json.loads(judgement or "{}")
+        return Entry(key, known, checked, own, there, saved > 0, added)
+
+    # ---- earlier searches and reading ----
+    def save_search(self, topic, data):
+        """Remember a search.
+
+        Arguments:
+        topic -- what was typed
+        data -- the words and the papers
+        """
+        self.db.execute(
+            "INSERT OR REPLACE INTO reviews VALUES(?, ?, ?)",
+            (topic, now(), json.dumps(data)),
+        )
+        self.db.commit()
+
+    def searches(self):
+        """Return the topics searched before, newest first."""
+        q = "SELECT topic FROM reviews ORDER BY made DESC"
+        return [r[0] for r in self.db.execute(q)]
+
+    def search(self, topic):
+        """Return an earlier search, or None.
+
+        Arguments:
+        topic -- what was typed
+        """
+        q = "SELECT data FROM reviews WHERE topic = ?"
+        row = self.db.execute(q, (topic,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def spot(self, path):
+        """Return where the person stopped reading.
+
+        Arguments:
+        path -- the PDF
+
+        Returns:
+        (page, spot): the page from 0, and the place in the book view from
+        0 (start) to 1 (end).
+        """
+        q = "SELECT page, spot FROM reading WHERE path = ?"
+        return self.db.execute(q, (path,)).fetchone() or (0, 0.0)
+
+    def save_spot(self, path, page, spot):
+        """Remember where the person stopped reading.
+
+        Arguments:
+        path, page, spot -- as in spot()
+        """
+        self.db.execute(
+            "INSERT OR REPLACE INTO reading VALUES(?, ?, ?)",
+            (path, page, spot),
+        )
+        self.db.commit()
+
+
+def _report(text):
+    """Read a stored Report.
+
+    Arguments:
+    text -- the Report as JSON
+
+    Returns:
+    A Report.
+    """
+    data = json.loads(text)
+    data["findings"] = [
+        Finding(**{**f, "level": Level(f["level"])}) for f in data["findings"]
+    ]
+    return Report(**data)
+
+
+def _from_report(key, report):
+    """Describe a paper from an older library, which kept only the Report.
+
+    Arguments:
+    key -- the paper's key
+    report -- its Report, or None
+
+    Returns:
+    A paper dictionary.
+    """
+    r = report or Report()
+    names = [n.strip() for n in r.authors.split(",") if n.strip()]
+    texts = "abstract type status volume issue first last page copy".split()
+    return {
+        **dict.fromkeys(texts, ""),
+        "id": key,
+        "doi": r.doi,
+        "title": r.title or key,
+        "authors": names,
+        "year": r.year,
+        "journal": r.journal,
+        "cited": 0,
+        "free": False,
+        "pdfs": [],
+        "sources": ["OpenAlex"],
+    }

@@ -1,0 +1,1230 @@
+"""Tests of the logic: searching, checking, summarising and reviewing."""
+
+import json
+import sqlite3
+import tempfile
+import types
+import unittest
+import zipfile
+from pathlib import Path
+
+from oxpecker.model import (
+    checker,
+    course,
+    documents,
+    download,
+    evidence,
+    explain,
+    guided,
+    guided_report,
+    imports,
+    ollama,
+    passages,
+    projects,
+    references,
+    review,
+    stats,
+    summary,
+    textscan,
+    update,
+    websites,
+    words,
+    zenodo,
+)
+from oxpecker.model import topic as tp
+from oxpecker.model.findings import Level
+from oxpecker.model.guided_store import GuidedStore
+from oxpecker.model.net import NetError, NotFound
+from oxpecker.model.sources import Sources
+from oxpecker.model.store import Store
+from oxpecker.model.words import say
+from tools import check_standard
+
+DOI = "10.1177/1758835920922055"
+# Shapes and values as returned by the live services.
+RETRACTED = {
+    "DOI": DOI,
+    "title": ["RETRACTED: Myc is a biomarker"],
+    "type": "journal-article",
+    "updated-by": [
+        {
+            "DOI": "10.1177/17588359231172420",
+            "type": "retraction",
+            "source": s,
+            "updated": {
+                "date-time": "2023-04-22T00:00:00Z",
+                "timestamp": 1682121600000,
+            },
+        }
+        for s in ("retraction-watch", "publisher")
+    ],
+}
+CLEAN = {"DOI": "10.1/x", "title": ["A lion paper"], "type": "journal-article"}
+WORK = {
+    "id": "https://openalex.org/W1",
+    "doi": "https://doi.org/10.1/x",
+    "display_name": "A lion paper",
+    "type": "article",
+    "is_retracted": False,
+    "publication_year": 2017,
+    "fwci": 1.2,
+    "cited_by_count": 9,
+    "primary_location": {
+        "source": {
+            "display_name": "Wildlife Research",
+            "type": "journal",
+            "is_core": True,
+            "is_in_doaj": False,
+            "is_suspected_hijacked": False,
+        }
+    },
+    "referenced_works": [f"https://openalex.org/W{i}" for i in range(150)],
+    "abstract_inverted_index": {"Lions": [0], "ate": [1], "buffalo": [2]},
+}
+
+
+def fake(cross=CLEAN, work=WORK, bad=()):
+    calls = []
+
+    def fetch(url, email=""):
+        calls.append(url)
+        item = (
+            {"message": cross}
+            if "crossref" in url
+            else {"results": list(bad)} if "filter=" in url else work
+        )
+        value = item["message"] if "crossref" in url else item
+        if isinstance(value, Exception):
+            raise value
+        return item
+
+    return Sources(fetch=fetch), calls
+
+
+def up(*kinds):
+    return {
+        **CLEAN,
+        "updated-by": [
+            {
+                "type": k,
+                "DOI": f"10.1/{i}",
+                "source": "publisher",
+                "updated": {"timestamp": i + 1},
+            }
+            for i, k in enumerate(kinds)
+        ],
+    }
+
+
+class Stats(unittest.TestCase):
+    def test_against_scipy(self):
+        try:
+            from scipy import stats as s
+        except ImportError:
+            self.skipTest("scipy not installed")
+        for x in (0.01, 0.5, 1.96, 4.2, 30):
+            for a in (1, 2.5, 7, 40, 900):
+                self.assertAlmostEqual(
+                    stats.p_value("t", x, a), 2 * s.t.sf(x, a), 9
+                )
+                self.assertAlmostEqual(
+                    stats.p_value("chi2", x, a), s.chi2.sf(x, a), 9
+                )
+                for b in (1, 12, 500):
+                    self.assertAlmostEqual(
+                        stats.p_value("F", x, a, b), s.f.sf(x, a, b), 9
+                    )
+
+    def test_correct_results_pass(self):
+        t = (
+            "t(28) = 2.20, p = 0.036; F1,23 = 4.50, P = 0.045; F(2, 40) = 0.50, p > 0.05; \u03c72 = 5.99, df = 2, P = 0.05; "
+            "\u03c72(1, N = 90) = 3.84, p = .05; z = \u22121.96, p = 0.05; t = 2.05, df = 28, P = 0.05; F = 4.5, df = 1, 23, P < 0.05"
+        )
+        r = stats.check_text(t)
+        self.assertEqual(len(r), 8)
+        self.assertTrue(all(x.ok for x in r), [x for x in r if not x.ok])
+
+    def test_wrong_and_flipped(self):
+        r = stats.check_text(
+            "t(28) = 1.20, p = 0.03 and F(1, 100) = 9.0, p = 0.20 and t(28) = 5.0, p = 0.01"
+        )
+        self.assertEqual(
+            [(x.ok, x.flips) for x in r],
+            [(False, True), (False, True), (False, False)],
+        )
+
+    def test_one_tailed(self):
+        self.assertTrue(
+            stats.check_text("t(28) = 1.75, p = 0.045")[0].one_tailed
+        )
+
+
+def up(*kinds):
+    return {
+        **CLEAN,
+        "updated-by": [
+            {
+                "type": k,
+                "DOI": f"10.1/{i}",
+                "source": "publisher",
+                "updated": {"timestamp": i + 1},
+            }
+            for i, k in enumerate(kinds)
+        ],
+    }
+
+
+class Check(unittest.TestCase):
+    def test_retracted_once_with_both_sources(self):
+        r = checker.check(
+            fake(RETRACTED, {**WORK, "is_retracted": True})[0], DOI
+        )
+        self.assertEqual(
+            (r.verdict, [f.title for f in r.findings].count("Retracted")),
+            ("Retracted", 1),
+        )
+        self.assertIn(
+            "Retraction Watch and the publisher", r.findings[0].source
+        )
+        self.assertIn("honest", r.findings[0].fair)
+
+    def test_openalex_alone_is_enough(self):
+        self.assertEqual(
+            checker.check(
+                fake(NetError("down"), {**WORK, "is_retracted": True})[0], DOI
+            ).level,
+            Level.STOP,
+        )
+
+    def test_clean_and_batches(self):
+        s, calls = fake()
+        r = checker.check(s, "10.1/x")
+        self.assertEqual(r.verdict, say("verdict.clean"))
+        self.assertEqual(sum("is_retracted:true" in c for c in calls), 2)
+        self.assertEqual(
+            (r.year, r.journal, r.text_scope),
+            ("2017", "Wildlife Research", "abstract"),
+        )
+
+    def test_failure_is_never_clean(self):
+        for cross, work in (
+            (NetError("down"), WORK),
+            (CLEAN, NetError("down")),
+            (NotFound("x"), NotFound("x")),
+        ):
+            self.assertEqual(
+                checker.check(fake(cross, work)[0], "10.1/x").verdict,
+                say("verdict.unknown"),
+            )
+        self.assertEqual(
+            checker.check(fake()[0], "", None, "text " * 100).verdict,
+            say("verdict.unknown"),
+        )
+
+    def test_text_and_watch_list_never_set_the_headline(self):
+        awful = "As an AI language model. Colossal information. t(28) = 1.20, p = 0.03. Stepwise regression. n = 3. My term."
+        r = checker.check(
+            fake()[0], "10.1/x", None, awful, [("my term", "mine")]
+        )
+        self.assertGreater(len(r.points), 4)
+        self.assertEqual(r.verdict, say("verdict.clean"))
+
+    def test_every_claim_is_backed(self):
+        awful = (
+            "As an AI language model. Colossal information. t(28) = 1.20, p = 0.03. t(28) = 1.75, p = 0.045. Stepwise regression. "
+            "n = 3. A relative abundance index. Marginally significant. "
+            + "p = 0.045 " * 25
+        )
+        bad = [{"display_name": "Bad", "publication_year": 2010}]
+        for cross in (
+            CLEAN,
+            RETRACTED,
+            up("expression_of_concern"),
+            up("retraction", "reinstatement"),
+        ):
+            for f in checker.check(
+                fake(cross, bad=bad)[0], "10.1/x", None, awful
+            ).findings:
+                if f.level >= Level.CAUTION:
+                    self.assertTrue(
+                        f.source
+                        and f.fair
+                        and (f.evidence or f.link or f.source),
+                        f,
+                    )
+
+    def test_record_levels(self):
+        hij = {
+            **WORK,
+            "primary_location": {
+                "source": {"type": "journal", "is_suspected_hijacked": True}
+            },
+        }
+        for s, want in (
+            (fake(up("expression_of_concern")), Level.SERIOUS),
+            (fake(up("retraction", "reinstatement")), Level.SERIOUS),
+            (fake(up("reinstatement", "retraction")), Level.STOP),
+            (fake(up("correction")), Level.PASS),
+            (fake(work=hij), Level.SERIOUS),
+            (fake(work={**WORK, "type": "preprint"}), Level.CAUTION),
+            (fake(bad=[{"display_name": "Bad"}]), Level.CAUTION),
+        ):
+            self.assertEqual(checker.check(s[0], "10.1/x").level, want)
+
+    def test_evidence_report(self):
+        s, _ = fake(RETRACTED)
+        s.key = "SECRET"
+        page = evidence.build(
+            checker.check(
+                s,
+                DOI,
+                None,
+                "<b>my term</b> stepwise regression",
+                [("my term", "my view")],
+            )
+        )
+        self.assertNotIn("SECRET", page)
+        self.assertNotIn("my view", page)
+        self.assertNotIn("<b>my term</b>", page)
+        self.assertIn("Retracted", page)
+        self.assertIn("api.crossref.org", page)
+
+
+class Text(unittest.TestCase):
+    def test_good_text_is_quiet(self):
+        t = (
+            "In a randomised experiment (n = 60) mean mass was 4.2 \u00b1 0.3 kg (95% CI 3.6-4.8), t(58) = 3.10, p = 0.003. "
+            "Signal to noise was high. A large amount of information was used."
+        )
+        self.assertEqual(
+            [f for f in textscan.scan(t, True) if f.level > Level.PASS], []
+        )
+
+
+RHINO = tp.parse("Black Rhino ecology")
+
+
+class Docs(unittest.TestCase):
+    """Reading documents."""
+
+    def test_dois(self):
+        t = (
+            "See https://doi.org/10.1071/WR16090. (10.1016/S1016-8478(23)17427-9), doi:10.3957/056.042.0211; "
+            "10.1002/(SICI)1099-1646(199903)15:1<3::AID-RRR>3.0.CO;2-X and 10.1111/abc.123/full "
+            "https://x.org/?u=10.1002%2Fece3.5236 doi = {10.1071/wr16090},"
+        )
+        self.assertEqual(
+            documents.find_dois(t),
+            [
+                "10.1071/wr16090",
+                "10.1016/s1016-8478(23)17427-9",
+                "10.3957/056.042.0211",
+                "10.1002/(sici)1099-1646(199903)15:1<3::aid-rrr>3.0.co;2-x",
+                "10.1111/abc.123",
+                "10.1002/ece3.5236",
+            ],
+        )
+
+    def test_symbols_and_garbled_pdf(self):
+        self.assertEqual(
+            documents.tidy_symbols("t(28) \uf03d 2.2 \uf0b1 1"),
+            "t(28) = 2.2 \u00b1 1",
+        )
+        got = textscan.scan(
+            "p \ue09b 0.03 n \ue09b 5 " * 5 + "p = 0.04 n = 4", True
+        )
+        self.assertEqual([f.title for f in got], [say("found.garbled.title")])
+
+    def test_title_match(self):
+        t = "Wildlife Research\nState-shifts of lion prey selec-\ntion in the Kruger National Park\nAbstract"
+        self.assertTrue(
+            documents.matches_title(
+                t,
+                "RETRACTED: State-shifts of lion prey selection in the Kruger National Park",
+            )
+        )
+        self.assertFalse(
+            documents.matches_title(
+                t, "Factors affecting the prey preferences of the lion"
+            )
+        )
+        self.assertFalse(documents.matches_title(t, ""))
+
+    def test_docx_split_runs(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "a.docx"
+            with zipfile.ZipFile(p, "w") as z:
+                z.writestr(
+                    "word/document.xml",
+                    "<w:p><w:t>10.1071/</w:t><w:t>wr16090</w:t></w:p><w:p><w:t>Next</w:t></w:p>",
+                )
+            self.assertEqual(
+                documents.find_dois(documents.read_text(p)),
+                ["10.1071/wr16090"],
+            )
+
+    def test_references(self):
+        """Names are split well, and gaps in a reference are noticed."""
+        split = references.split_name
+        self.assertEqual(
+            split("Cornelis van der Waal")["family"], "van der Waal"
+        )
+        self.assertEqual(split("Smit, G.N.")["given"], "G.N.")
+        record = {
+            "type": "journal-article",
+            "title": ["Bush &amp; grass"],
+            "container-title": ["Koedoe"],
+            "author": [{"family": "Smit", "given": "G. N."}],
+            "issued": {"date-parts": [[2005, 3]]},
+            "DOI": "10.1/X",
+        }
+        facts = references.from_crossref(record)
+        self.assertEqual(facts["title"], "Bush & grass")
+        self.assertEqual(references.year_of(facts), "2005")
+        wrong = references.problems(facts)
+        self.assertEqual(len(wrong), 1)
+        self.assertIn("volume, pages", wrong[0])
+
+    def test_projects(self):
+        """A statement is weak, supported or contradicted, never true."""
+        with tempfile.TemporaryDirectory() as d:
+            store = projects.ProjectStore(sqlite3.connect(Path(d) / "x.db"))
+            n = store.create("Chapter 2")
+            for key in "abc":
+                facts = {
+                    "type": "article-journal",
+                    "title": key,
+                    "author": [{"family": key.upper(), "given": "X"}],
+                }
+                store.add(n, key, {"title": key}, facts)
+            papers = store.papers(n)
+            self.assertEqual(list(papers), ["a", "b", "c"])
+
+            def told(evidence, reports=None):
+                """Return the tones of what is said about a statement."""
+                hung = [
+                    {"key": k, "side": side, "quote": "q", "page": 1}
+                    for k, side in evidence
+                ]
+                one = {"id": "1", "text": "S", "evidence": hung}
+                got = projects.health(one, papers, reports or {})
+                return [tone for tone, _ in got]
+
+            self.assertEqual(told([]), ["warn"])
+            self.assertEqual(told([("a", "for")]), ["warn"])
+            self.assertEqual(told([("a", "for"), ("b", "for")]), ["good"])
+            self.assertEqual(
+                told([("a", "for"), ("b", "for"), ("c", "against")]),
+                ["warn", "good"],
+            )
+            bad = types.SimpleNamespace(level=Level.SERIOUS, verdict="Gone")
+            self.assertIn("danger", told([("a", "for")], {"a": bad}))
+            data = store.load(n)
+            data["notes"] = [
+                {"id": "1", "kind": "ai", "text": "<b>", "key": "a", "page": 0}
+            ]
+            html = projects.outline(data, papers, lambda *_: "(A)", "")
+            self.assertIn("&lt;b&gt; (A)", html)
+            self.assertIn(say("project.kind.ai"), html)
+            store.remove(n, "a")
+            self.assertNotIn("a", store.papers(n))
+
+    def test_update(self):
+        """Only a newer package from the app's own page is offered."""
+        home = "https://github.com/JannieLombardSA/oxpecker/releases/download/"
+
+        def answer(tag, address):
+            """Return a stand-in for GitHub."""
+            part = {
+                "name": "oxpecker.deb",
+                "browser_download_url": address,
+                "digest": "sha256:ab",
+            }
+            return lambda _: {"tag_name": tag, "assets": [part], "body": "N"}
+
+        self.assertIsNone(update.look(answer("v0.9.0", home + "a.deb")))
+        got = update.look(answer("v99.10.0", home + "a.deb"))
+        self.assertEqual((got.version, got.checksum), ("99.10.0", "ab"))
+        with self.assertRaises(NetError):
+            update.look(answer("v99.0.0", "https://bad.example/a.deb"))
+
+    def test_ollama_choice(self):
+        """A good model of a fitting size is chosen, tiny ones never."""
+        pick = ollama.choose
+        self.assertEqual(pick(["qwen3:0.6b", "qwen3:4b"]), "qwen3:4b")
+        self.assertEqual(pick(["qwen3:4b", "qwen3.5:9b"]), "qwen3.5:9b")
+        self.assertEqual(pick(["nomic-embed-text:latest", "qwen3:0.6b"]), "")
+
+    def test_imports(self):
+        """RIS, BibTeX and Scopus CSV give the same paper."""
+        files = {
+            "a.ris": "TY  - JOUR\nAU  - Smith, John\nAU  - Van Wyk, P.\nTI  - Black rhino diet\nPY  - 2016/05/01\nJO  - Koedoe\nDO  - 10.1/X\nER  - \n",
+            "a.bib": '@article{k1,\n  title = {Black {Rhino} diet},\n  author = {Smith, John and Van Wyk, P.},\n  year = 2016,\n  journal = "Koedoe",\n  doi = {10.1234/x}\n}\n',
+            "a.csv": '\ufeffAuthors,Title,Year,Source title,DOI\n"Smith J.; Van Wyk P.",Black rhino diet,2016,Koedoe,10.1234/x\n',
+        }
+        with tempfile.TemporaryDirectory() as d:
+            for name, text in files.items():
+                path = Path(d) / name
+                path.write_text(text, "utf-8")
+                (p,) = imports.read(path, "Scopus")
+                self.assertEqual(
+                    (
+                        p["title"].lower(),
+                        p["year"],
+                        p["journal"],
+                        len(p["authors"]),
+                    ),
+                    ("black rhino diet", 2016, "Koedoe", 2),
+                    name,
+                )
+                self.assertEqual(p["sources"], ["Scopus"])
+            (Path(d) / "b.ris").write_text("nothing")
+            with self.assertRaises(ValueError):
+                imports.read(Path(d) / "b.ris", "x")
+
+
+RHINO = tp.parse("Black Rhino ecology")
+
+
+class Review(unittest.TestCase):
+    """Finding papers and scoring them."""
+
+    def test_topics(self):
+        self.assertEqual(
+            RHINO[0], [["black rhino", "black rhinoceros", "Diceros bicornis"]]
+        )
+        self.assertIn("habitat", RHINO[1])
+        self.assertEqual(
+            tp.parse("lions predation in fenced reserves")[0][0][0], "lion"
+        )
+        self.assertEqual(
+            tp.parse("African wild dogs diet")[0],
+            [["wild dog", "painted dog", "Lycaon pictus"]],
+        )
+        self.assertEqual(
+            tp.parse("habitat management"), ([["habitat"], ["management"]], [])
+        )
+        self.assertEqual(tp.parse("the of"), ([], []))
+        self.assertEqual(tp.from_text(*tp.to_text(*RHINO)), RHINO)
+        self.assertEqual(
+            tp.query([["a b", "c"], ["d"]], ["e"]),
+            '("a b" OR "c") AND ("d") AND ("e")',
+        )
+
+    def test_word_forms(self):
+        for name, yes, no in (
+            ("browse", ["browsing", "browser", "browse"], ["brow"]),
+            ("ecology", ["ecological", "ecology"], ["economy"]),
+            (
+                "black rhinoceros",
+                ["black rhinoceroses", "Black\u2010rhinoceros"],
+                ["black bear"],
+            ),
+            (
+                "lion",
+                ["lions", "African lion"],
+                ["mountain lion", "sea lions", "million", "lionfish"],
+            ),
+            ("fire", ["fires"], ["first", "firm"]),
+            ("diet", ["dietary"], ["die"]),
+        ):
+            for w in yes:
+                self.assertTrue(tp.pattern(name).search(w), (name, w))
+            for w in no:
+                self.assertFalse(tp.pattern(name).search(w), (name, w))
+
+    def test_groups_on_real_titles(self):
+        def go(title, abstract=""):
+            return review.score(title, abstract, *RHINO)[:2]
+
+        self.assertEqual(
+            go(
+                "Ranging behaviour and habitat usage in black rhinoceros, Diceros bicornis, in a Kenyan sanctuary"
+            )[1],
+            "direct",
+        )
+        full = go(
+            "Seasonal variation in the feeding ecology of black rhinoceros",
+            "Black rhino diet. Black rhino habitat. Black rhinos browse. Population density.",
+        )
+        self.assertEqual(full, (100, "direct"))
+        sick = go(
+            "Coccidioidomycosis in a Black Rhinoceros (Diceros bicornis)",
+            "A black rhinoceros died of a fungus.",
+        )
+        self.assertEqual(sick[1], "indirect")
+        self.assertLessEqual(sick[0], 50)
+        self.assertEqual(
+            go("THE BLACK RHINOCEROS (DICEROS BICORNIS L.)")[1], "unclear"
+        )
+        self.assertEqual(
+            go(
+                "Elephant damage to trees",
+                "Habitat and diet of elephants and population density.",
+            ),
+            (5, "indirect"),
+        )
+        self.assertEqual(
+            go("Giraffe browse", "Black rhino is mentioned once.")[1],
+            "indirect",
+        )
+
+    def test_scores_stay_in_range_and_add_up(self):
+        for subjects, aspects in (
+            RHINO,
+            tp.parse("lion predation"),
+            tp.parse("lion giraffe diet"),
+        ):
+            for t in (
+                "",
+                "lion",
+                "Lion predation on giraffe diet",
+                "black rhino ecology habitat",
+            ):
+                for a in ("", "lion giraffe predation diet food " * 9):
+                    n, g, why = review.score(t, a, subjects, aspects)
+                    self.assertTrue(0 <= n <= 100 and why)
+
+    ZEN = {
+        "id": 7,
+        "metadata": {
+            "title": "Black rhino habitat",
+            "doi": "10.1/0",
+            "publication_date": "2017-04-30",
+            "access_right": "open",
+            "description": "<p>Smith, A. (2017): Black rhino habitat. Journal 3: 1-5</p>",
+            "creators": [{"name": "Stringer, Andrew P."}],
+            "resource_type": {"subtype": "article"},
+            "journal": {"title": "J", "volume": "3", "pages": "1-5"},
+        },
+        "files": [
+            {
+                "key": "source.pdf",
+                "links": {"self": "https://zenodo.org/f.pdf"},
+            }
+        ],
+        "links": {"self_html": "https://zenodo.org/records/7"},
+    }
+
+    ZEN = {
+        "id": 7,
+        "metadata": {
+            "title": "Black rhino habitat",
+            "doi": "10.1/0",
+            "publication_date": "2017-04-30",
+            "access_right": "open",
+            "description": "<p>Smith, A. (2017): Black rhino habitat. Journal 3: 1-5</p>",
+            "creators": [{"name": "Stringer, Andrew P."}],
+            "resource_type": {"subtype": "article"},
+            "journal": {"title": "J", "volume": "3", "pages": "1-5"},
+        },
+        "files": [
+            {
+                "key": "source.pdf",
+                "links": {"self": "https://zenodo.org/f.pdf"},
+            }
+        ],
+        "links": {"self_html": "https://zenodo.org/records/7"},
+    }
+
+    def answers(self, asked, broken=()):
+        w = {
+            **WORK,
+            "display_name": "Black rhino habitat",
+            "open_access": {"is_oa": True},
+            "best_oa_location": {"pdf_url": "https://x/a.pdf"},
+            "locations": [
+                {"is_oa": True, "pdf_url": "https://x/a.pdf"},
+                {"is_oa": False, "pdf_url": "https://x/closed.pdf"},
+            ],
+        }
+
+        def fetch(url, email=""):
+            asked.append(url)
+            if any(b in url for b in broken):
+                raise NetError("down")
+            if "zenodo" in url:
+                return {"hits": {"total": 1, "hits": [self.ZEN]}}
+            return {
+                "meta": {"count": 5000},
+                "results": [
+                    {
+                        **w,
+                        "id": f"W{i}",
+                        "doi": f"https://doi.org/10.1/{i % 60}",
+                        "display_name": f"Black rhino habitat {i % 60 or ''}".strip(),
+                    }
+                    for i in range(100)
+                ],
+            }
+
+        return Sources(fetch=fetch)
+
+    def run_plan(self, sources, full=False):
+        """Run a whole search and return it."""
+        run = review.Search(sources, *RHINO, 1950)
+        for step in run.full_plan(300) if full else run.quick_plan(2):
+            run.ask(*step)
+        return run
+
+    def test_search_merges_and_pages(self):
+        """Doubles are merged and every free copy is kept."""
+        asked = []
+        run = self.run_plan(self.answers(asked))
+        papers = run.results()
+        self.assertEqual((len(papers), len(asked)), (60, 7))
+        both = next(p for p in papers if p["doi"] == "10.1/0")
+        self.assertEqual(
+            (both["sources"], both["pdfs"]),
+            (
+                ["OpenAlex", "Zenodo"],
+                ["https://x/a.pdf", "https://zenodo.org/f.pdf"],
+            ),
+        )
+        self.assertIn("5 000", run.note())
+        self.assertIn(
+            "AU  - van Wilgen, Brian W.",
+            review.ris([{**papers[0], "authors": ["Brian W. van Wilgen"]}]),
+        )
+
+    def test_one_source_down_is_said_out_loud(self):
+        """A source that does not answer is never hidden."""
+        run = self.run_plan(self.answers([], ["openalex"]))
+        self.assertEqual(len(run.results()), 1)
+        self.assertIn("Not everything", run.note())
+        run = self.run_plan(self.answers([], ["http"]))
+        with self.assertRaises(NetError):
+            run.check_reached()
+
+    def test_terms_beat_loose_words(self):
+        """Plant number scale is one thing, not three words."""
+        subjects, aspects = tp.parse("Plant Number Scale")
+        self.assertEqual(
+            review.as_phrase(subjects),
+            ("plant number scale", [["plant number scale"]]),
+        )
+        self.assertEqual(review.as_phrase(RHINO[0])[0], "")
+        good = [
+            "THE PLANT NUMBER SCALE: AN IMPROVED METHOD",
+            "Cover determination using the Plant Number Scale classes",
+        ]
+        odd = "The effect of the number of wind turbines in a micro-scale power plant"
+
+        def papers(titles):
+            """Make papers with these titles."""
+            return [
+                review.scored(
+                    {**WORK, "id": t, "display_name": t}, subjects, aspects
+                )
+                for t in titles
+            ]
+
+        inside = {
+            **papers(["Belt transects using BECVOL-3"])[0],
+            "inside": True,
+        }
+        got = review.ordered(
+            papers([odd] + good) + [inside], "plant number scale"
+        )
+        self.assertEqual(
+            [p["group"] for p in got],
+            ["direct", "direct", "indirect", "indirect"],
+        )
+        self.assertEqual(
+            (got[2]["title"], got[2]["percent"]), (inside["title"], 45)
+        )
+
+    def test_zenodo_record(self):
+        """An upload without a journal is labelled."""
+        p = review.basic_paper(zenodo.to_work(self.ZEN))
+        self.assertEqual(
+            (p["authors"], p["abstract"], p["year"], p["first"], p["status"]),
+            (["Andrew P. Stringer"], "", 2017, "1", ""),
+        )
+        own = {
+            **self.ZEN,
+            "metadata": {
+                **self.ZEN["metadata"],
+                "doi": "10.5281/zenodo.7",
+                "journal": None,
+                "access_right": "restricted",
+            },
+        }
+        q = review.basic_paper(zenodo.to_work(own))
+        self.assertEqual(
+            (q["status"], q["pdfs"], q["free"]), ("own_upload", [], False)
+        )
+
+    def test_download(self):
+        """Blocked sites and web pages are not saved as papers."""
+        work = {
+            **WORK,
+            "authorships": [{"author": {"display_name": "J. O'Brien"}}],
+        }
+        p = {
+            **review.basic_paper(work),
+            "free": True,
+            "pdfs": [
+                "https://doi.org/blocked",
+                "https://doi.org/page",
+                "https://doi.org/good",
+            ],
+        }
+
+        def get(url, email=""):
+            """Answer like three different websites."""
+            if "blocked" in url:
+                raise NetError("403")
+            return (
+                b"<html>log in</html>"
+                if "page" in url
+                else b"%PDF-1.4 not real"
+            )
+
+        with tempfile.TemporaryDirectory() as d:
+            path, outcome, _ = download.fetch(p, d, Sources(), get)
+            self.assertEqual(
+                (Path(path).name, outcome),
+                ("OBrien 2017 A lion paper.pdf", "scan"),
+            )
+            for pdfs, free, want in (
+                (["https://doi.org/page"], True, "refused"),
+                ([], True, "no_pdf"),
+                ([], False, "not_free"),
+            ):
+                q = {**p, "pdfs": pdfs, "free": free, "title": "Other"}
+                self.assertEqual(
+                    download.fetch(q, d, Sources(), get)[:2], ("", want)
+                )
+            self.assertEqual(len(list(Path(d).iterdir())), 1)
+
+    def test_passages(self):
+        """Sentences are copied word for word, with their page."""
+        text = (
+            "Title page about black rhinos.\n\fBlack rhinos in the reserve preferred browse of 12 species (Smith et al. 2004) in their dry-season habi-\ntat. "
+            "The weather was fine and nothing else of note happened there.\n\fReferences\nBlack rhinoceros habitat was found to be selected by density in 1999 by several others."
+        )
+        self.assertEqual(
+            passages.pick(text, *RHINO),
+            [
+                (
+                    2,
+                    "Black rhinos in the reserve preferred browse of 12 species (Smith et al. 2004) in their dry-season habitat.",
+                )
+            ],
+        )
+
+
+class Safe(unittest.TestCase):
+    """Only science websites, and only articles and theses."""
+
+    def test_websites(self):
+        """Look-alikes and lapsed names are refused."""
+        for good in (
+            "https://onlinelibrary.wiley.com/doi/x",
+            "https://repository.up.ac.za/h/1",
+            "http://hdl.handle.net/1/2",
+            "https://doi.org/10.1/x",
+            "https://www.tandfonline.com/x",
+            "https://www.uni-bonn.de/x",
+            "https://library.colostate.edu",
+        ):
+            self.assertTrue(websites.known(good), good)
+        for bad in (
+            "https://profiles.eewoww.com/KetoBreads/",
+            "https://notwiley.com",
+            "https://wiley.com.evil.ru/x",
+            "https://edu.evil.com",
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "",
+            "https://wiley.com@evil.com/",
+            "https://google.com",
+            "https://foo.ac",
+        ):
+            self.assertFalse(websites.known(bad), bad)
+        websites.trust("https://www.mine.co.za/a\nkoedoe2.org")
+        self.assertTrue(websites.known("https://mine.co.za/b"))
+        websites.trust("")
+        self.assertFalse(websites.known("https://mine.co.za/b"))
+
+    def test_what_counts(self):
+        """Preprints, data, copies of journals and loose web pages do not."""
+        place = WORK["primary_location"]
+
+        def work(**more):
+            """Return a work that differs in some parts."""
+            return {**WORK, **more}
+
+        def source(**more):
+            """Return a work in another place."""
+            return work(
+                primary_location={
+                    **place,
+                    "source": {**place["source"], **more},
+                }
+            )
+
+        self.assertTrue(review.accepted(WORK))
+        self.assertTrue(review.accepted(source(type="conference")))
+        self.assertTrue(
+            review.accepted(work(type="dissertation", primary_location=None))
+        )
+        bad = [
+            work(type=t)
+            for t in (
+                "preprint",
+                "dataset",
+                "report",
+                "book",
+                "other",
+                "paratext",
+            )
+        ]
+        bad += [source(type="repository"), source(is_suspected_hijacked=True)]
+        bad.append(
+            work(
+                doi=None,
+                primary_location={
+                    **place,
+                    "landing_page_url": "https://profiles.eewoww.com/1",
+                },
+            )
+        )
+        for w in bad:
+            self.assertFalse(review.accepted(w), w)
+
+
+class Library(unittest.TestCase):
+    """What the app remembers."""
+
+    def test_checking_does_not_fill_the_library(self):
+        """Only the person puts papers in the library."""
+        with tempfile.TemporaryDirectory() as d:
+            s, p = Store(d), review.basic_paper(WORK)
+            s.save_report(p, checker.check(fake()[0], "10.1/x"), "text")
+            self.assertEqual(
+                (s.library(), s.full_text("10.1/x")), ([], "text")
+            )
+            s.keep(p)
+            s.save_judgement("10.1/x", {"decision": "Use"})
+            (e,) = s.library()
+            self.assertEqual(
+                (e.paper["title"], e.judgement["decision"], e.report.verdict),
+                ("A lion paper", "Use", say("verdict.clean")),
+            )
+            s.take_out("10.1/x")
+            self.assertEqual(s.library(), [])
+            self.assertEqual(s.entry("10.1/x").judgement["decision"], "Use")
+            s.save_settings(email="a@b.c")
+            self.assertEqual(Store(d).settings["email"], "a@b.c")
+            self.assertEqual(s.settings_file.stat().st_mode & 0o777, 0o600)
+
+    def test_old_library_opens_and_asks(self):
+        """A library of an older version keeps its papers until asked."""
+        with tempfile.TemporaryDirectory() as d:
+            db = sqlite3.connect(Path(d) / "library.db")
+            db.execute(
+                "CREATE TABLE papers (key TEXT PRIMARY KEY, checked TEXT, report TEXT, appraisal TEXT DEFAULT '{}', full_text TEXT DEFAULT '', pdf TEXT DEFAULT '')"
+            )
+            db.execute(
+                'INSERT INTO papers(key, report) VALUES(\'k\', \'{"title": "Old", "authors": "A, B", "findings": []}\')'
+            )
+            db.commit()
+            db.close()
+            s = Store(d)
+            self.assertEqual(
+                (s.old_count(), s.library()[0].paper["authors"]),
+                (1, ["A", "B"]),
+            )
+            s.settle_old(False)
+            self.assertEqual(
+                (s.old_count(), s.library(), s.entry("k").paper["title"]),
+                (0, [], "Old"),
+            )
+
+
+PAPER = """Bush clearing and grass
+Abstract
+Bush encroachment is a problem in savanna. We aimed to test whether bush clearing increases grass cover on a game ranch.
+Methods
+We measured grass cover in 24 plots on cleared and uncleared land during three seasons in Limpopo.
+\fResults
+Grass cover was 41.5 % on cleared plots and 28 % on uncleared plots, and this difference was significant.
+There was no effect of clearing on the number of grass species that we recorded in the plots.
+Discussion
+Our results suggest that clearing increases grass cover, but the study lasted only three years.
+We recommend follow-up control, because the bushes started to grow back after two seasons.
+References
+Smith found that grass cover increased on all of the cleared plots in 1999.
+"""
+
+
+class Liar:
+    """A model that says some true things and makes some up."""
+
+    points = [
+        {
+            "text": "Cleared plots had 41.5 % grass cover, against 28 % on uncleared plots.",
+            "sentences": [3],
+        },
+        {"text": "Grass cover was 65 % on cleared plots.", "sentences": [3]},
+        {
+            "text": "Elephants destroyed most marula trees near water.",
+            "sentences": [3],
+        },
+        {
+            "text": "Grass cover was higher on cleared plots.",
+            "sentences": [99],
+        },
+    ]
+
+    def ask(self, rules, task, shape):
+        """Answer the way the engine does."""
+        if "explanation" in shape["properties"]:
+            return json.dumps({"explanation": "It  compares two groups."})
+        return json.dumps({"points": self.points})
+
+
+class Summary(unittest.TestCase):
+    """The summary and the explanations."""
+
+    def test_quick_is_word_for_word(self):
+        """Every key sentence stands in the paper, in the right place."""
+        found = summary.sentences(PAPER)
+        got = summary.quick(found)
+        flat = " ".join(PAPER.split())
+        for part in summary.PARTS:
+            self.assertTrue(got[part], part)
+            self.assertTrue(all(p.text in flat for p in got[part]))
+        self.assertIn("We aimed", got["about"][0].text)
+        self.assertIn("24 plots", got["did"][0].text)
+        self.assertIn("41.5", got["found"][0].text)
+        self.assertEqual(got["found"][0].sources[0].page, 2)
+        self.assertNotIn("1999", " ".join(s.text for s in found))
+        text = "Introduction\nGrass cover increased significantly after fire in Kruger (Smith 2004), as many expected."
+        self.assertEqual(summary.quick(summary.sentences(text))["found"], [])
+
+    def test_lies_are_caught(self):
+        """A wrong number, another topic and a missing source are dropped."""
+        found = summary.sentences(PAPER)
+        n = next(s.number for s in found if "41.5" in s.text)
+        points = [
+            {**p, "sentences": [n if x == 3 else x for x in p["sentences"]]}
+            for p in Liar.points
+        ]
+        liar = Liar()
+        liar.points = points
+        good, dropped = summary.plain(liar, found, "found")
+        self.assertEqual(
+            ([p.text for p in good], dropped), ([points[0]["text"]], 3)
+        )
+
+    def test_questions(self):
+        """Without a model the closest sentences are given."""
+        found = summary.sentences(PAPER)
+        points, _ = summary.answer(
+            None, found, "How many plots were measured?"
+        )
+        self.assertIn("24 plots", " ".join(p.text for p in points))
+        self.assertEqual(summary.answer(None, found, "zzz")[0], [])
+
+    def test_explaining(self):
+        """Terms are found as words of their own."""
+
+        def titles(text):
+            """Return the titles of what was found."""
+            return [e["title"].split(" (")[0] for e in explain.lookup(text)]
+
+        self.assertEqual(
+            titles("a one-way ANOVA (F = 4.1, p = 0.02)")[:2],
+            ["ANOVA", "p-value"],
+        )
+        self.assertEqual(
+            titles("GLMMs with lion as a random effect"), ["Mixed model"]
+        )
+        self.assertEqual(titles("mean 4.2, SE 0.3"), ["Standard error"])
+        self.assertEqual(titles("se vir hom, the grass is green"), [])
+        self.assertEqual(titles("the t\u2013test"), ["t-test"])
+        self.assertEqual(
+            explain.ask(Liar(), "t-test", "", "T"), "It compares two groups."
+        )
+
+
+class Guided(unittest.TestCase):
+    """The guided review, from the question to the report."""
+
+    def setUp(self):
+        """Start a review with 100 papers."""
+        self.store = GuidedStore(sqlite3.connect(":memory:"))
+        self.id = self.store.create("Bush <clearing>")
+        self.data = self.store.load(self.id)
+        papers = [
+            review.basic_paper(
+                {
+                    **WORK,
+                    "id": f"W{i}",
+                    "doi": f"10.1/{i}",
+                    "display_name": f"Paper {i}",
+                }
+            )
+            for i in range(100)
+        ]
+        self.assertEqual(self.store.add(self.id, papers), 100)
+        self.assertEqual(self.store.add(self.id, papers[:5]), 0)
+
+    def test_steps_open_one_by_one(self):
+        """A step opens only when the ones before it are complete."""
+        d, r = self.data, []
+        self.assertEqual(guided.open_step(d, r), "question")
+        self.assertFalse(guided.reachable(d, r, "rules"))
+        d["question"] = {
+            "who": "savanna grass",
+            "what": "bush clearing",
+            "versus": "no clearing",
+            "measure": "the cover",
+        }
+        self.assertEqual(
+            guided.question_text(d["question"]),
+            "What effect does bush clearing have on the cover of savanna grass, compared with no clearing?",
+        )
+        self.assertEqual(guided.open_step(d, r), "rules")
+        before = guided.fingerprint(d)
+        d["include"] = "field studies"
+        self.assertNotEqual(before, guided.fingerprint(d))
+
+    def test_whole_review(self):
+        """The numbers in the report add up, and nothing is claimed falsely."""
+        d, s = self.data, self.store
+        d.update(
+            plan={"when": "now", "code": "abc"},
+            known_skip="none",
+            include="x",
+            search={
+                "when": "now",
+                "query": "(a)",
+                "n": 100,
+                "counts": {"OpenAlex": 90, "Zenodo": 20},
+                "known_found": 0,
+            },
+        )
+        for i, r in enumerate(s.records(self.id)):
+            s.decide(
+                self.id,
+                r["key"],
+                first="keep" if i < 6 else "unsure" if i < 10 else "out",
+            )
+        d["sample"], d["sample_by"] = (
+            guided.sample_keys(s.records(self.id), 1),
+            "self",
+        )
+        self.assertEqual(len(d["sample"]), 50)
+        self.assertEqual(
+            guided.sample_keys(s.records(self.id), 1), d["sample"]
+        )
+        for r in s.records(self.id):
+            if r["key"] in d["sample"]:
+                s.decide(
+                    self.id,
+                    r["key"],
+                    second="out" if r["key"] == d["sample"][0] else r["first"],
+                )
+        kept = guided.kept(s.records(self.id))
+        for i, r in enumerate(kept):
+            final = (
+                ("in", "")
+                if i < 3
+                else ("no_copy", "") if i == 3 else ("out", "Wrong place")
+            )
+            s.decide(self.id, r["key"], final=final[0], final_reason=final[1])
+        for r in guided.included(s.records(self.id)):
+            s.decide(
+                self.id,
+                r["key"],
+                judge={"overall": "strong", "choice": "good"},
+                notes={"result": "=40 %", "page": "7"},
+            )
+        records = s.records(self.id)
+        n = guided.flow(d, records)
+        self.assertEqual(n["found"] - n["doubles"], n["sorted"])
+        self.assertEqual(n["sorted"] - n["out_first"], n["wanted"])
+        self.assertEqual(n["wanted"] - n["no_copy"], n["read"])
+        self.assertEqual(n["read"] - n["out_read"], n["included"])
+        self.assertEqual((n["included"], n["why"]), (3, {"Wrong place": 6}))
+        page = guided_report.report(d, records, s.read_log(self.id))
+        self.assertIn("not a full systematic review", page)
+        self.assertIn("does not replace a second reviewer", page)
+        self.assertIn("Bush &lt;clearing&gt;", page)
+        with tempfile.TemporaryDirectory() as folder:
+            guided_report.write_tables(folder, d, records, s.read_log(self.id))
+            self.assertEqual(len(list(Path(folder).iterdir())), 5)
+            self.assertIn(
+                "'=40 %",
+                (Path(folder) / "papers-in-the-review.csv").read_text(
+                    "utf-8-sig"
+                ),
+            )
+
+    def test_kappa(self):
+        """A worked example: 20 both keep, 15 both out, 5 and 10 differ."""
+        rows = (
+            [("keep", "keep")] * 20
+            + [("keep", "out")] * 5
+            + [("out", "keep")] * 10
+            + [("out", "out")] * 15
+        )
+        records = [
+            {"key": str(i), "first": a, "check": b}
+            for i, (a, b) in enumerate(rows)
+        ]
+        n, percent, kappa, differ = guided.agreement(records)
+        self.assertEqual(
+            (n, percent, round(kappa, 2), len(differ)), (50, 70, 0.4, 15)
+        )
+        self.assertIsNone(
+            guided.agreement([{"key": "1", "first": "out", "check": "out"}])[2]
+        )
+
+
+class Standard(unittest.TestCase):
+    """The coding standard and the words."""
+
+    def test_standard(self):
+        """The checker finds nothing."""
+        self.assertEqual(check_standard.run(), [])
+
+    def test_all_words_can_be_filled_in(self):
+        """No {name} in the words is written wrongly."""
+
+        def texts(place):
+            """Give every text in the language file."""
+            values = place.values() if isinstance(place, dict) else place
+            for v in values:
+                if isinstance(v, str):
+                    yield v
+                else:
+                    yield from texts(v)
+
+        class Any(dict):
+            """Has a value for every name."""
+
+            def __missing__(self, key):
+                """Return something for any name."""
+                return 1
+
+        for t in texts(
+            {k: v for k, v in words.load().items() if k != "judge"}
+        ):
+            t.format_map(Any())
+
+    def test_course(self):
+        """Every lesson has one right answer and a source."""
+        for lesson in course.lessons():
+            self.assertEqual(sum(right for _, right in lesson["answers"]), 1)
+            self.assertIn("https://", lesson["source"])
+        for step in guided.STEPS:
+            self.assertTrue(0 <= course.for_step(step) < course.size())
+
+
+if __name__ == "__main__":
+    unittest.main()

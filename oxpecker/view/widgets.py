@@ -1,0 +1,582 @@
+"""VIEW: the building blocks that every page uses.
+
+Pages never style themselves. They put these blocks together, and the style
+file decides how a "title", a "card" or a "main" button looks.
+"""
+
+from PyQt6.QtCore import QRect, QSize, Qt, pyqtSignal
+from PyQt6.QtWidgets import (
+    QBoxLayout,
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
+    QPlainTextEdit,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ..model.words import say
+from . import theme
+
+# Labels that carry a message: they are not shown while there is none
+MESSAGES = ("good", "warn", "danger")
+CARD_WIDTH, MOST_COLUMNS = 540, 4  # pixels a card needs; columns
+SHOW = 24  # cards shown at a time, so that long lists stay quick
+SHORT = 24  # letters; a text this short never needs a second line
+
+
+class Text(QLabel):
+    """A piece of text that knows how high it is."""
+
+    def heightForWidth(self, width):
+        """Return the height at a width (called by Qt).
+
+        Arguments:
+        width -- in pixels. A layout can offer more than the label may
+            use, and the height would then be too small for all the lines.
+        """
+        return super().heightForWidth(min(width, self.maximumWidth()))
+
+    def setText(self, text):
+        """Change the text, and hide a message that is empty.
+
+        Arguments:
+        text -- the new text
+        """
+        super().setText(text)
+        if self.textFormat() == Qt.TextFormat.PlainText:
+            self.setWordWrap(len(text) > SHORT)
+        if self.property("role") in MESSAGES:
+            self.setVisible(bool(text))
+
+
+def label(text, role="", wide=False):
+    """Make a piece of text.
+
+    Arguments:
+    text -- plain text
+    role -- how it looks: "title", "heading", "strong", "soft", ...
+    wide -- True to let a line run over the whole width
+
+    Returns:
+    A QLabel that wraps and whose text can be copied.
+    """
+    out = Text(text)
+    out.setTextFormat(Qt.TextFormat.PlainText)
+    out.setWordWrap(len(text) > SHORT or not text)
+    out.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    out.setProperty("role", role)
+    if not wide and role not in ("title", "heading"):
+        out.setMaximumWidth(theme.LINE + 160)
+    if role in MESSAGES and not text:
+        out.hide()
+    return out
+
+
+def rich_label(html):
+    """Make a piece of text with bold words and links.
+
+    Arguments:
+    html -- safe HTML
+
+    Returns:
+    A QLabel. Links open in the web browser.
+    """
+    out = Text(html)
+    out.setTextFormat(Qt.TextFormat.RichText)
+    out.setWordWrap(True)
+    out.setOpenExternalLinks(True)
+    out.setMaximumWidth(theme.LINE + 160)
+    return out
+
+
+def badge(text, tone=""):
+    """Make a small tag.
+
+    Arguments:
+    text -- one to four words
+    tone -- "", "warn", "danger" or "soft"
+
+    Returns:
+    A QLabel.
+    """
+    out = QLabel(text)
+    out.setProperty("role", f"badge_{tone}" if tone else "badge")
+    out.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Maximum)
+    return out
+
+
+def button(text, action, role="", icon=""):
+    """Make a button.
+
+    Arguments:
+    text -- what it does, in one to four words
+    action -- the function to call, without arguments
+    role -- "", "main", "link", "chip", "step" or "title"
+    icon -- the name of an icon, or an empty text
+
+    Returns:
+    A QPushButton.
+    """
+    out = QPushButton(text)
+    out.setProperty("role", role)
+    out.setCursor(Qt.CursorShape.PointingHandCursor)
+    if icon:
+        tone = "on_accent" if role == "main" else "accent"
+        out.setProperty("sign", (icon, tone))
+        out.setIcon(theme.icon(icon, tone))
+        out.setIconSize(theme.ICON_SIZE)
+    # A click also sends True or False, which the action does not need.
+    out.clicked.connect(lambda *_: action())
+    return out
+
+
+def set_role(widget, role):
+    """Change how a block looks.
+
+    Arguments:
+    widget -- the block
+    role -- its new role
+    """
+    widget.setProperty("role", role)
+    # Qt only reads the property again when the style is put on again.
+    widget.style().unpolish(widget)
+    widget.style().polish(widget)
+
+
+def fill(layout, *items):
+    """Put things in a layout.
+
+    Arguments:
+    layout -- the layout to fill
+    items -- widgets, layouts, None for a stretch, or a number of pixels
+
+    Returns:
+    The layout.
+    """
+    for item in items:
+        if item is None:
+            layout.addStretch(1)
+        elif isinstance(item, int):
+            layout.addSpacing(item)
+        elif isinstance(item, QLayout):
+            layout.addLayout(item)
+        else:
+            layout.addWidget(item)
+    return layout
+
+
+def row(*items):
+    """Put things next to each other.
+
+    Arguments:
+    items -- as in fill()
+
+    Returns:
+    A QHBoxLayout.
+    """
+    out = QHBoxLayout()
+    out.setSpacing(10)
+    return fill(out, *items)
+
+
+def column(*items):
+    """Put things below each other.
+
+    Arguments:
+    items -- as in fill()
+
+    Returns:
+    A QVBoxLayout.
+    """
+    out = QVBoxLayout()
+    out.setSpacing(8)
+    return fill(out, *items)
+
+
+def clear(layout):
+    """Take everything out of a layout.
+
+    Arguments:
+    layout -- the layout to empty
+    """
+    while layout.count():
+        item = layout.takeAt(0)
+        if item.widget():
+            item.widget().hide()
+            item.widget().deleteLater()
+        elif item.layout():
+            clear(item.layout())
+
+
+class Card(QFrame):
+    """A white block with a border. Its colour can carry a message."""
+
+    def __init__(self, *items, role="card"):
+        """Make a card.
+
+        Arguments:
+        items -- what is in it, below each other
+        role -- "card", "good", "warn" or "danger"
+        """
+        super().__init__()
+        self.setProperty("role", role)
+        self.box = QVBoxLayout(self)
+        self.box.setContentsMargins(18, 14, 18, 14)
+        self.box.setSpacing(8)
+        fill(self.box, *items)
+
+
+class Flow(QLayout):
+    """A row that goes on to the next line when it is full.
+
+    This is what keeps buttons and tags readable in a narrow window.
+    """
+
+    def __init__(self, *widgets):
+        """Make the row.
+
+        Arguments:
+        widgets -- what is in it
+        """
+        super().__init__()
+        self.items = []
+        self.setSpacing(8)
+        for w in widgets:
+            self.addWidget(w)
+
+    def addItem(self, item):
+        """Add an item (called by Qt).
+
+        Arguments:
+        item -- the QLayoutItem
+        """
+        self.items.append(item)
+
+    def count(self):
+        """Return how many items there are (called by Qt)."""
+        return len(self.items)
+
+    def itemAt(self, i):
+        """Return an item, or None (called by Qt).
+
+        Arguments:
+        i -- its place, from 0
+        """
+        return self.items[i] if 0 <= i < len(self.items) else None
+
+    def takeAt(self, i):
+        """Take an item out and return it, or None (called by Qt).
+
+        Arguments:
+        i -- its place, from 0
+        """
+        return self.items.pop(i) if 0 <= i < len(self.items) else None
+
+    def hasHeightForWidth(self):
+        """Return True: a narrow row is a high one (called by Qt)."""
+        return True
+
+    def heightForWidth(self, width):
+        """Return the height at a width (called by Qt).
+
+        Arguments:
+        width -- in pixels
+        """
+        return self._place(QRect(0, 0, width, 0), False)
+
+    def setGeometry(self, rect):
+        """Put every item in its place (called by Qt).
+
+        Arguments:
+        rect -- the room there is
+        """
+        super().setGeometry(rect)
+        self._place(rect, True)
+
+    def sizeHint(self):
+        """Return the size on one line (called by Qt)."""
+        sizes = [i.sizeHint() for i in self.items if not i.isEmpty()]
+        width = sum(s.width() + self.spacing() for s in sizes)
+        return QSize(width, max((s.height() for s in sizes), default=0))
+
+    def minimumSize(self):
+        """Return the size of the largest item (called by Qt)."""
+        size = QSize()
+        for i in self.items:
+            size = size.expandedTo(i.minimumSize())
+        return size
+
+    def _place(self, rect, move):
+        """Work out the lines.
+
+        Arguments:
+        rect -- the room there is
+        move -- True to also move the items
+
+        Returns:
+        The height that is needed.
+        """
+        x, y, high = rect.x(), rect.y(), 0
+        for item in self.items:
+            if item.isEmpty():
+                continue
+            size = item.sizeHint()
+            if x > rect.x() and x + size.width() > rect.right() + 1:
+                x, y, high = rect.x(), y + high + self.spacing(), 0
+            if move:
+                item.setGeometry(QRect(x, y, size.width(), size.height()))
+            x += size.width() + self.spacing()
+            high = max(high, size.height())
+        return y + high - rect.y()
+
+
+class Page(QScrollArea):
+    """A page that scrolls and uses the room there is."""
+
+    def __init__(self, width=0):
+        """Make an empty page.
+
+        Arguments:
+        width -- the widest the content may be, in pixels, for pages with
+            text or a form; 0 to use the whole window
+        """
+        super().__init__()
+        self.setWidgetResizable(True)
+        self.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        )
+        body = QWidget()
+        body.setObjectName("pageBody")
+        inner = QWidget()
+        if width:
+            inner.setMaximumWidth(width)
+        self.box = QVBoxLayout(inner)
+        self.box.setContentsMargins(28, 24, 28, 28)
+        self.box.setSpacing(14)
+        outer = QHBoxLayout(body)
+        outer.setContentsMargins(0, 0, 0, 0)
+        # The stretches put narrow content in the middle of a wide screen.
+        outer.addStretch(1)
+        outer.addWidget(inner, 1000)
+        outer.addStretch(1)
+        self.setWidget(body)
+
+    def top(self):
+        """Scroll to the start."""
+        self.verticalScrollBar().setValue(0)
+
+
+class Cards(QWidget):
+    """Cards in as many columns as fit in the window."""
+
+    def __init__(self, cards):
+        """Make the columns.
+
+        Arguments:
+        cards -- the widgets to show
+        """
+        super().__init__()
+        self.cards, self.columns = list(cards), 0
+        self.grid = QGridLayout(self)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        self.grid.setSpacing(12)
+        self._place(1)
+
+    def _place(self, columns):
+        """Put the cards in columns.
+
+        Arguments:
+        columns -- how many
+        """
+        if columns == self.columns:
+            return
+        for i in range(max(columns, self.columns)):
+            self.grid.setColumnStretch(i, int(i < columns))
+        self.columns = columns
+        for i, card in enumerate(self.cards):
+            self.grid.addWidget(card, i // columns, i % columns)
+
+    def resizeEvent(self, event):
+        """Fit the columns to the window (called by Qt).
+
+        Arguments:
+        event -- the new size
+        """
+        super().resizeEvent(event)
+        self._place(max(1, min(MOST_COLUMNS, self.width() // CARD_WIDTH)))
+
+
+class Meter(QProgressBar):
+    """A bar that shows how much of something there is."""
+
+    def __init__(self, value, most=100, width=120):
+        """Make the bar.
+
+        Arguments:
+        value -- how much
+        most -- what a full bar means
+        width -- in pixels, or 0 for all the room there is
+        """
+        super().__init__()
+        self.setTextVisible(False)
+        self.setRange(0, max(1, most))
+        self.setValue(value)
+        if width:
+            self.setFixedWidth(width)
+
+
+class Fold(QWidget):
+    """A button that shows or hides what is below it."""
+
+    def __init__(self, more, less, *items):
+        """Make it, closed.
+
+        Arguments:
+        more -- the words on the button while it is closed
+        less -- the words while it is open
+        items -- what to show and hide
+        """
+        super().__init__()
+        self.more, self.less = more, less
+        self.switch = button(more, self.toggle, "link")
+        self.inside = QWidget()
+        self.inside.setLayout(column(*items))
+        self.inside.layout().setContentsMargins(0, 0, 0, 0)
+        self.inside.hide()
+        box = column(self.switch, self.inside)
+        box.setContentsMargins(0, 0, 0, 0)
+        self.setLayout(box)
+
+    def toggle(self):
+        """Open it if it is closed, and the other way round."""
+        # isHidden and not isVisible: the page itself may not be shown yet
+        opened = self.inside.isHidden()
+        self.inside.setVisible(opened)
+        self.switch.setText(self.less if opened else self.more)
+
+
+class Chips(QWidget):
+    """Buttons of which one is chosen, such as a filter."""
+
+    changed = pyqtSignal(str)
+
+    def __init__(self, choices, start):
+        """Make the buttons.
+
+        Arguments:
+        choices -- (name, words) pairs
+        start -- the name that is chosen first
+        """
+        super().__init__()
+        self.value = start
+        self.buttons = {}
+        flow = Flow()
+        for name, words in choices:
+            one = QPushButton(words)
+            one.setProperty("role", "chip")
+            one.setCheckable(True)
+            one.setCursor(Qt.CursorShape.PointingHandCursor)
+            one.clicked.connect(lambda _, n=name: self.choose(n))
+            self.buttons[name] = one
+            flow.addWidget(one)
+        flow.setContentsMargins(0, 0, 0, 0)
+        self.setLayout(flow)
+        self._show()
+
+    def _show(self):
+        """Mark the button that is chosen."""
+        for name, one in self.buttons.items():
+            one.setChecked(name == self.value)
+
+    def choose(self, name):
+        """Choose a button and tell the page.
+
+        Arguments:
+        name -- its name
+        """
+        self.value = name
+        self._show()
+        self.changed.emit(name)
+
+    def words(self, name, text):
+        """Change the words on a button.
+
+        Arguments:
+        name -- its name
+        text -- the new words
+        """
+        self.buttons[name].setText(text)
+
+
+class Note(QPlainTextEdit):
+    """A box for a few lines of text that grows with them."""
+
+    def __init__(self, text="", hint="", lines=3):
+        """Make the box.
+
+        Arguments:
+        text -- what is in it
+        hint -- grey text while it is empty
+        lines -- its smallest height in lines
+        """
+        super().__init__(text)
+        self.setPlaceholderText(hint)
+        self.setTabChangesFocus(True)
+        self.setMaximumWidth(theme.LINE + 160)
+        self.lines = lines
+        self.textChanged.connect(self._fit)
+        self._fit()
+
+    def _fit(self):
+        """Make the box as high as its text, up to twelve lines."""
+        count = min(12, max(self.lines, self.document().blockCount() + 1))
+        self.setFixedHeight(count * self.fontMetrics().lineSpacing() + 28)
+
+
+def empty(title, text, *buttons):
+    """Make the message for a page with nothing on it yet.
+
+    Arguments:
+    title -- what is missing
+    text -- what to do about it
+    buttons -- the next step
+
+    Returns:
+    A Card.
+    """
+    return Card(
+        label(title, "heading"),
+        label(text, "soft"),
+        *([row(*buttons, None)] if buttons else []),
+    )
+
+
+def turn(layout, narrow):
+    """Put a row below each other in a narrow window.
+
+    Arguments:
+    layout -- a QBoxLayout
+    narrow -- True for below each other, False for next to each other
+    """
+    way = QBoxLayout.Direction
+    layout.setDirection(way.TopToBottom if narrow else way.LeftToRight)
+
+
+def more_button(left, action):
+    """Make the button that shows more of a long list.
+
+    Arguments:
+    left -- how many are not shown yet
+    action -- the function to call
+
+    Returns:
+    A QPushButton.
+    """
+    return button(say("word.more", n=min(left, SHOW)), action)

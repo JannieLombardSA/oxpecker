@@ -1,0 +1,399 @@
+{
+ "about": "Names used to widen a search. same: everyday name -> other names. also: other spelling -> everyday name. other: the same word used for another animal (words before it, words after it). sides: general word -> what it covers. sides_also: other form -> general word.",
+ "same": {
+  "black rhino": [
+   "black rhinoceros",
+   "Diceros bicornis"
+  ],
+  "white rhino": [
+   "white rhinoceros",
+   "Ceratotherium simum"
+  ],
+  "rhino": [
+   "rhinoceros",
+   "Diceros bicornis",
+   "Ceratotherium simum"
+  ],
+  "lion": [
+   "Panthera leo"
+  ],
+  "leopard": [
+   "Panthera pardus"
+  ],
+  "cheetah": [
+   "Acinonyx jubatus"
+  ],
+  "wild dog": [
+   "painted dog",
+   "Lycaon pictus"
+  ],
+  "spotted hyena": [
+   "spotted hyaena",
+   "Crocuta crocuta"
+  ],
+  "brown hyena": [
+   "brown hyaena",
+   "Parahyaena brunnea",
+   "Hyaena brunnea"
+  ],
+  "hyena": [
+   "hyaena",
+   "Crocuta crocuta",
+   "Parahyaena brunnea"
+  ],
+  "elephant": [
+   "Loxodonta africana"
+  ],
+  "buffalo": [
+   "Syncerus caffer"
+  ],
+  "giraffe": [
+   "Giraffa camelopardalis"
+  ],
+  "zebra": [
+   "Equus quagga",
+   "Equus burchelli"
+  ],
+  "impala": [
+   "Aepyceros melampus"
+  ],
+  "kudu": [
+   "Tragelaphus strepsiceros"
+  ],
+  "eland": [
+   "Tragelaphus oryx",
+   "Taurotragus oryx"
+  ],
+  "blue wildebeest": [
+   "Connochaetes taurinus"
+  ],
+  "wildebeest": [
+   "Connochaetes"
+  ],
+  "waterbuck": [
+   "Kobus ellipsiprymnus"
+  ],
+  "bushbuck": [
+   "Tragelaphus scriptus",
+   "Tragelaphus sylvaticus"
+  ],
+  "warthog": [
+   "Phacochoerus africanus"
+  ],
+  "hippo": [
+   "hippopotamus",
+   "Hippopotamus amphibius"
+  ],
+  "crocodile": [
+   "Crocodylus niloticus"
+  ],
+  "steenbok": [
+   "Raphicerus campestris"
+  ],
+  "duiker": [
+   "Sylvicapra grimmia"
+  ],
+  "klipspringer": [
+   "Oreotragus oreotragus"
+  ],
+  "gemsbok": [
+   "Oryx gazella"
+  ],
+  "sable": [
+   "Hippotragus niger"
+  ],
+  "roan": [
+   "Hippotragus equinus"
+  ],
+  "tsessebe": [
+   "Damaliscus lunatus"
+  ],
+  "black-backed jackal": [
+   "Canis mesomelas",
+   "Lupulella mesomelas"
+  ],
+  "caracal": [
+   "Caracal caracal"
+  ],
+  "serval": [
+   "Leptailurus serval"
+  ],
+  "aardvark": [
+   "Orycteropus afer"
+  ],
+  "pangolin": [
+   "Smutsia temminckii",
+   "Manis temminckii"
+  ],
+  "ostrich": [
+   "Struthio camelus"
+  ],
+  "baobab": [
+   "Adansonia digitata"
+  ],
+  "mopane": [
+   "Colophospermum mopane"
+  ],
+  "marula": [
+   "Sclerocarya birrea"
+  ],
+  "bush encroachment": [
+   "woody encroachment",
+   "shrub encroachment",
+   "woody plant encroachment",
+   "bush thickening"
+  ],
+  "camera trap": [
+   "camera-trap",
+   "camera trapping"
+  ],
+  "fence": [
+   "fencing"
+  ],
+  "predation": [
+   "prey",
+   "predator"
+  ],
+  "grass": [
+   "grassland",
+   "herbaceous"
+  ]
+ },
+ "also": {
+  "rhinoceros": "rhino",
+  "rhinos": "rhino",
+  "hyaena": "hyena",
+  "hippopotamus": "hippo",
+  "wild dogs": "wild dog",
+  "african wild dog": "wild dog",
+  "painted dog": "wild dog",
+  "african elephant": "elephant",
+  "african lion": "lion",
+  "cape buffalo": "buffalo",
+  "african buffalo": "buffalo",
+  "plains zebra": "zebra",
+  "greater kudu": "kudu",
+  "nile crocodile": "crocodile",
+  "sable antelope": "sable",
+  "roan antelope": "roan",
+  "fenced": "fence",
+  "fences": "fence"
+ },
+ "other": {
+  "lion": [
+   [
+    "mountain",
+    "sea",
+    "ant",
+    "asiatic"
+   ],
+   [
+    "tamarin",
+    "fish"
+   ]
+  ],
+  "leopard": [
+   [
+    "snow",
+    "clouded",
+    "amur"
+   ],
+   [
+    "seal",
+    "frog",
+    "gecko",
+    "tortoise",
+    "shark"
+   ]
+  ],
+  "elephant": [
+   [
+    "asian",
+    "forest"
+   ],
+   [
+    "seal",
+    "shrew",
+    "grass"
+   ]
+  ],
+  "buffalo": [
+   [
+    "water"
+   ],
+   [
+    "grass",
+    "new york"
+   ]
+  ],
+  "sable": [
+   [],
+   [
+    "fish",
+    "island"
+   ]
+  ],
+  "eland": [
+   [],
+   []
+  ],
+  "zebra": [
+   [
+    "grevy's",
+    "mountain"
+   ],
+   [
+    "fish",
+    "finch",
+    "mussel"
+   ]
+  ]
+ },
+ "sides": {
+  "ecology": [
+   "ecology",
+   "habitat",
+   "diet",
+   "browse",
+   "forage",
+   "home range",
+   "population",
+   "density",
+   "behaviour",
+   "behavior",
+   "demography",
+   "distribution",
+   "movement",
+   "carrying capacity"
+  ],
+  "biology": [
+   "biology",
+   "physiology",
+   "reproduction",
+   "growth",
+   "life history",
+   "behaviour",
+   "behavior"
+  ],
+  "behaviour": [
+   "behaviour",
+   "behavior",
+   "activity pattern",
+   "social",
+   "movement"
+  ],
+  "diet": [
+   "diet",
+   "feeding",
+   "forage",
+   "browse",
+   "food",
+   "nutrition"
+  ],
+  "habitat": [
+   "habitat",
+   "vegetation",
+   "space use",
+   "resource selection"
+  ],
+  "conservation": [
+   "conservation",
+   "threat",
+   "poaching",
+   "protected area",
+   "reintroduction",
+   "translocation"
+  ],
+  "management": [
+   "management",
+   "carrying capacity",
+   "stocking",
+   "translocation",
+   "fence",
+   "monitoring"
+  ],
+  "population": [
+   "population",
+   "density",
+   "abundance",
+   "demography",
+   "survival",
+   "recruitment"
+  ],
+  "movement": [
+   "movement",
+   "home range",
+   "space use",
+   "dispersal",
+   "ranging"
+  ],
+  "genetics": [
+   "genetic",
+   "DNA",
+   "inbreeding",
+   "gene flow"
+  ],
+  "disease": [
+   "disease",
+   "pathogen",
+   "parasite",
+   "infection",
+   "mortality"
+  ]
+ },
+ "sides_also": {
+  "behavior": "behaviour",
+  "feeding": "diet",
+  "foraging": "diet",
+  "nutrition": "diet",
+  "populations": "population",
+  "movements": "movement",
+  "ranging": "movement",
+  "diseases": "disease",
+  "ecological": "ecology",
+  "genetic": "genetics",
+  "habitats": "habitat",
+  "dynamics": "population"
+ },
+ "skip": [
+  "a",
+  "about",
+  "an",
+  "and",
+  "are",
+  "article",
+  "articles",
+  "at",
+  "by",
+  "effect",
+  "effects",
+  "for",
+  "from",
+  "how",
+  "impact",
+  "impacts",
+  "in",
+  "into",
+  "is",
+  "it",
+  "its",
+  "literature",
+  "of",
+  "on",
+  "or",
+  "paper",
+  "papers",
+  "research",
+  "review",
+  "role",
+  "s",
+  "studies",
+  "study",
+  "the",
+  "their",
+  "to",
+  "what",
+  "which",
+  "with"
+ ]
+}

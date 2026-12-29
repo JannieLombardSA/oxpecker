@@ -1,0 +1,22 @@
+# Changes
+
+## 1.2.0
+
+- Reading: papers open as they were printed. Easy reading now keeps headings, bold and italic text, lists, figures and tables.
+- Projects keep papers, notes, quotes and summaries together.
+- Statements show what supports and contradicts them, and warn when they are weak.
+- References in more than 2,000 styles, and an outline to save for Word or LibreOffice.
+- A model that is already in Ollama is used, so nothing has to be downloaded again.
+- Settings has a button to update the app.
+
+## 1.1.0
+
+- Only journal articles, conference papers and theses are found.
+- The app opens only science websites that it knows, and blocks all others.
+- A built-in browser for papers that only a person can download.
+- Many papers can be taken out of the library at once, with Undo.
+- Summaries and explanations in plain words, with a set-up of one button.
+
+## 1.0.0
+
+- A new design, a short course, and a guided review in nine steps.
