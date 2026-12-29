@@ -18,7 +18,7 @@ if os.geteuid() == 0:  # Chromium refuses to run as root without this
 
 from PyQt6.QtCore import QEventLoop, Qt, QTimer
 from PyQt6.QtGui import QImage, QPainter
-from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PyQt6.QtWidgets import QApplication, QFileDialog, QLabel, QMessageBox
 
 from oxpecker.model import (
     assistant,
@@ -670,6 +670,15 @@ class Windows(unittest.TestCase):
         self.wait(lambda: reader.panel.helper)
         self.assertIsInstance(reader.panel.helper, ollama.Helper)
         self.wait(lambda: len(reader.panel.plain) == 4)
+        reader.panel.question.setText("Can I use this or not?")
+        reader.panel._ask()
+        self.wait(lambda: "qwen3:4b" in self.words(reader.panel))
+        self.shot("32-answer")
+
+    @staticmethod
+    def words(widget):
+        """Return all words in a part of the window as one text."""
+        return " ".join(x.text() for x in widget.findChildren(QLabel))
 
     def test_reading(self):
         """Both ways of reading work, and a quote goes into a project."""

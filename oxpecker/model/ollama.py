@@ -17,7 +17,7 @@ from .net import NetError
 from .words import say
 
 HOME = "http://127.0.0.1:11434"  # where Ollama always listens
-CONTEXT = 8192  # room for the question and the answer, in tokens
+CONTEXT = 12288  # room for the question and the answer, in tokens
 ANSWER_WAIT = 900  # seconds; without a graphics card it can take minutes
 # Families that write well enough, best first. The number after the colon is
 # the size: "qwen3.5:4b" has 4 billion parameters.

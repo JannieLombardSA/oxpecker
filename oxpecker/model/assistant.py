@@ -42,7 +42,7 @@ CHECKSUM = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
 SPARE = 1_000_000_000  # bytes to leave free on the disk
 CHUNK = 1 << 20  # bytes read at a time
 # Room for the question and the answer, in tokens (about 3/4 of a word)
-CONTEXT = 8192
+CONTEXT = 12288
 LONGEST_ANSWER = 1200  # tokens; stops a model that repeats itself
 START_WAIT = 180  # seconds; an old disk needs a while for 3 GB
 ANSWER_WAIT = 900  # seconds; without a graphics card it can take minutes
@@ -133,6 +133,8 @@ def _free_port():
 
 class Helper:
     """The engine with the model. It starts when it is first asked."""
+
+    name = "Qwen 3.5 4B"  # for the person
 
     def __init__(self, folder):
         """Note where the model is.

@@ -42,7 +42,9 @@ _CUES = {
     r"|higher|lower|greater|prefer\w+|avoid\w+|differ\w+|significant\w*"
     r"|no (?:effect|difference|evidence))\b",
     "said": r"\b(?:suggest\w*|conclud\w*|recommend\w*|impl(?:y|ies)\w*"
-    r"|indicat\w+|therefore|should|management|we propose|highlight\w*)\b",
+    r"|indicat\w+|therefore|should|management|we propose|highlight\w*"
+    r"|arguabl[ey]|may (?:be|offer|lead)|realistic\w*|vulnerable"
+    r"|(?:dis)?advantage\w*|limitation\w*|future research)\b",
 }
 # "We aimed to test whether clearing increases grass": an aim, not a finding
 _AIM = re.compile(
@@ -54,6 +56,7 @@ _OTHERS = re.compile(
     r"\bet al\b|\([^()]*\b[A-Z][a-z]+[^()]*\b(?:19|20)\d\d[a-z]?\b[^()]*\)"
 )
 _WORD = re.compile(r"[a-z\u00c0-\u024f]{4,}")  # words of 4 letters or more
+_SHORT = re.compile(r"\b[A-Z]{2,}\d*(?=s?\b)")  # "VBT", also in "VBTs"
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")  # "14", "2.25", "1,204"
 # Words too common to show that two texts are about the same thing
 _COMMON = set(
@@ -61,6 +64,24 @@ _COMMON = set(
     "then they also when where while into such between both more most other "
     "each during using used study paper authors found results showed".split()
 )
+# What a question asks for, and the part of the paper that answers it
+_ASKS = {
+    "found": r"\b(?:f(?:i|ou)nd\w*|result\w*|differ\w*|show\w*|effect\w*"
+    r"|better|worse|more|less|best)\b",
+    "said": r"\b(?:use|using|should|can|recommend\w*|conclu\w*|mean\w*"
+    r"|better|best|worth|trust|limit\w*|weak\w*|why|so what)\b",
+    "did": r"\b(?:how|where|when|method\w*|many|measure\w*|sampl\w*"
+    r"|site\w*|stud\w+)\b",
+    "about": r"\b(?:about|aim\w*|purpose|topic|question)\b",
+}
+# Parts after the paper itself: "Data availability \u2015 Supporting data can"
+_AFTER = re.compile(
+    r"(?:Acknowledge?ments?|Data availability|Competing interests"
+    r"|Conflicts? of interest|Author contributions|Funding)\b"
+)
+# "p < 0.001", "AIC = 1 889": the results have started
+_STATISTIC = re.compile(r"\b[pP]\s*[<=>]\s*0?\.\d|\bAIC\w*\s*=|\bF\(\d")
+READ_LETTERS = 28000  # what the model reads for a question; most papers fit
 READ_MOST = 40  # sentences given to the model for each part
 START = 30  # how much of a paper counts as its start, in per cent
 # Plain wording shares fewer words with the paper than a copy does. Below
@@ -80,6 +101,10 @@ _NO_EFFECT = re.compile(
     r"|\bnot (?:significant|differ|affect)\w*",
     re.I,
 )
+# Other ways to say that there was no difference
+_SAME = re.compile(
+    r"\b(?:same|similar\w*|equal\w*|alike|comparable|agreed?)\b", re.I
+)
 
 
 @dataclass
@@ -88,7 +113,7 @@ class Sentence:
 
     number: int  # counted from 1 through the whole paper
     page: int  # page of the PDF, from 1
-    part: str  # one of PARTS
+    part: str  # one of PARTS, or empty for what follows the paper
     text: str
 
 
@@ -148,7 +173,48 @@ def sentences(text):
                 if real and s[-1] in ".!?" and s not in seen:
                     seen.add(s)
                     out.append(Sentence(len(out) + 1, page, name, s))
-    return out
+    return _divided(out)
+
+
+def _divided(found):
+    """Give sentences their part if the paper has no headings for it.
+
+    Arguments:
+    found -- all Sentence objects
+
+    Returns:
+    The same list. Short papers often run on without headings. Then the
+    place in the paper is the best guide: it opens with what it is about,
+    the first statistics open the results, and the end says what they mean.
+    What follows the paper, such as the thanks, belongs to no part.
+    """
+    last = len(found)
+    for i, s in enumerate(found):
+        if i > last * 0.7 and _AFTER.match(s.text):
+            for after in found[i:]:
+                after.part = ""
+            last = i
+            break
+    paper = found[:last]
+    if last < 20 or {s.part for s in paper} != {"about"}:
+        return found
+    opened = next(
+        (
+            i
+            for i, s in enumerate(paper)
+            if i > last * 0.3 and _STATISTIC.search(s.text)
+        ),
+        last // 2,
+    )
+    closing = max(opened + 1, round(last * 0.76))
+    for i, s in enumerate(paper):
+        if i >= closing:
+            s.part = "said"
+        elif i >= opened:
+            s.part = "found"
+        elif i >= last * 0.2:
+            s.part = "did"
+    return found
 
 
 def _best(found, part, most):
@@ -166,12 +232,16 @@ def _best(found, part, most):
     cue = re.compile(_CUES[part], re.I)
     ranked = []
     for s in found:
+        if not s.part:
+            continue
         if part == "found" and (_AIM.search(s.text) or _OTHERS.search(s.text)):
             continue
         cues = len({m.lower() for m in cue.findall(s.text)})
         points = 3 * (s.part == part) + 2 * min(cues, 3)
         if part == "found":
             points += bool(_NUMBER.search(s.text))
+            # The same finding often stands elsewhere without its statistics.
+            points -= 5 * bool(_STATISTIC.search(s.text))
         if part == "said" and s.part == "said":
             points += s.number / len(found)  # conclusions come last
         if cues:
@@ -211,10 +281,13 @@ def _content(text):
     text -- any text
 
     Returns:
-    A set, so that "browsing" and "browsed" are the same word.
+    A set, so that "browsing" and "browsed" are the same word. Short names
+    in capitals, such as "VBT", are telling words too.
     """
     words = _WORD.findall(text.lower())
-    return {w[:5] for w in words if w not in _COMMON}
+    return {w[:5] for w in words if w not in _COMMON} | set(
+        _SHORT.findall(text)
+    )
 
 
 def _numbers(text):
@@ -227,6 +300,25 @@ def _numbers(text):
     A set of texts. "1,204" and "1204" are the same number.
     """
     return {n.replace(",", "").rstrip(".") for n in _NUMBER.findall(text)}
+
+
+def _swapped(text, backing):
+    """Tell whether a comparison is written the other way round.
+
+    Arguments:
+    text -- "The FBT gave higher values than the VBT"
+    backing -- "The VBT gave lower values than the FBT"
+
+    Returns:
+    True if what comes first in one comes last in the other. Then "higher"
+    and "lower" mean the same.
+    """
+    mine, _, other = text.partition(" than ")
+    first, _, second = backing.partition(" than ")
+    if not other or not second:
+        return False
+    mine, first, second = _content(mine), _content(first), _content(second)
+    return len(mine & (second - first)) > len(mine & (first - second))
 
 
 def _turned_round(text, backing):
@@ -242,11 +334,15 @@ def _turned_round(text, backing):
     """
     up, down = _UP.search(text), _DOWN.search(text)
     was_up, was_down = _UP.search(backing), _DOWN.search(backing)
+    if _swapped(text, backing):
+        was_up, was_down = was_down, was_up
     if up and not down and was_down and not was_up:
         return True
     if down and not up and was_up and not was_down:
         return True
-    return bool(_NO_EFFECT.search(backing)) and not _NOT.search(text)
+    if not _NO_EFFECT.search(backing):
+        return False
+    return not _NOT.search(text) and not _SAME.search(text)
 
 
 def check_point(text, numbers, found):
@@ -303,7 +399,7 @@ _SHAPE = {
 }
 
 
-def _ask(helper, task, chosen, found):
+def _ask(helper, task, chosen, found, rules="prompt.rules"):
     """Put one task to the model and check every point it returns.
 
     Arguments:
@@ -311,12 +407,13 @@ def _ask(helper, task, chosen, found):
     task -- what to do, in words
     chosen -- the sentences to work from
     found -- all sentences of the paper
+    rules -- the words that tell the model how to behave
 
     Returns:
     (points, dropped): the points that passed, and how many did not.
     """
     listed = "\n".join(f"[{s.number}] {s.text}" for s in chosen)
-    answer = helper.ask(say("prompt.rules"), f"{task}\n\n{listed}", _SHAPE)
+    answer = helper.ask(say(rules), f"{task}\n\n{listed}", _SHAPE)
     try:
         raw = json.loads(answer)["points"]
     except (ValueError, KeyError, TypeError):
@@ -346,28 +443,81 @@ def plain(helper, found, part):
     return _ask(helper, say(f"prompt.{part}"), chosen, found)
 
 
-def closest(question, found, most=14):
-    """Find the sentences that are most likely to answer a question.
+def _match(question, found):
+    """Work out how well each sentence fits a question.
 
     Arguments:
     question -- what the person asked
     found -- the Sentence objects of the paper
-    most -- how many to return
 
     Returns:
-    A list of Sentence objects in reading order. Rare words count more than
-    common ones.
+    For each sentence, a number. Rare words count more than common ones.
     """
     texts = [_content(s.text) for s in found]
     seen = Counter(w for t in texts for w in t)
-    asked = _content(question)
-    ranked = []
-    for s, words in zip(found, texts):
-        points = sum(log(1 + len(found) / seen[w]) for w in asked & words)
-        if points:
-            ranked.append((points, s))
+    # "vbt" is how people type "VBT".
+    typed = {w.upper() for w in re.findall(r"\w+", question)}  # any word
+    asked = _content(question) | (typed & {w for w in seen if w.isupper()})
+    return [
+        sum(log(1 + len(found) / seen[w]) for w in asked & words)
+        for words in texts
+    ]
+
+
+def closest(question, found, most=14):
+    """Find the sentences that share the most words with a text.
+
+    Arguments:
+    question -- the text
+    found -- the Sentence objects of the paper
+    most -- how many to return
+
+    Returns:
+    A list of Sentence objects in reading order.
+    """
+    ranked = [(m, s) for m, s in zip(_match(question, found), found) if m]
     ranked.sort(key=lambda r: (-r[0], r[1].number))
     return sorted((s for _, s in ranked[:most]), key=lambda s: s.number)
+
+
+def _wanted(question):
+    """Work out which parts of a paper a question is about.
+
+    Arguments:
+    question -- what the person asked
+
+    Returns:
+    A list of names from PARTS. "Can I use it?" is about "said".
+    """
+    # Each pattern in _ASKS is a list of whole words.
+    return [
+        part
+        for part, words in _ASKS.items()
+        if re.search(words, question, re.I)
+    ]
+
+
+def likely(question, found):
+    """Put the sentences in order of how likely they answer a question.
+
+    Arguments:
+    question -- what the person asked
+    found -- the Sentence objects of the paper
+
+    Returns:
+    A list of (points, Sentence), best first. "What did they find?" shares
+    no word with the results, so what is asked for counts too.
+    """
+    wanted, ranked = _wanted(question), []
+    for match, s in zip(_match(question, found), found):
+        points = match - 2 * bool(_STATISTIC.search(s.text))
+        for part in wanted:
+            cues = {m.lower() for m in re.findall(_CUES[part], s.text, re.I)}
+            if s.part and cues:
+                points += min(len(cues), 3) + 2 * (s.part == part)
+        ranked.append((points, s))
+    ranked.sort(key=lambda r: (-r[0], r[1].number))
+    return ranked
 
 
 def answer(helper, found, question):
@@ -379,13 +529,28 @@ def answer(helper, found, question):
     question -- what the person asked
 
     Returns:
-    (points, dropped), as in _ask(). No points means the paper does not
-    seem to say.
+    (points, dropped, near): the first two as in _ask(), and the paper's own
+    sentences that come closest, also as points. Those are for when there is
+    no model, or when it gives no answer that the paper backs.
     """
-    chosen = closest(question, found)
+    ranked = likely(question, found)
+    fits = [s for points, s in ranked if points > 0]
+    # The best of all, and the best of each part that is asked for
+    best = fits[:3]
+    for part in _wanted(question):
+        best += [s for s in fits if s.part == part and s not in best][:2]
+    best.sort(key=lambda s: s.number)
+    near = [Point(s.text, [s]) for s in best]
     if helper is None:
-        return [Point(s.text, [s]) for s in chosen[:5]], 0
-    if not chosen:
-        return [], 0
+        return [], 0, near
+    # The model gets the whole paper, or as much of the best as fits.
+    chosen, room = [], READ_LETTERS
+    for _, s in ranked:
+        room -= len(s.text)
+        if room < 0:
+            break
+        chosen.append(s)
+    chosen.sort(key=lambda s: s.number)
     task = say("prompt.question", question=question)
-    return _ask(helper, task, chosen, found)
+    points, dropped = _ask(helper, task, chosen, found, "prompt.answer_rules")
+    return points, dropped, near

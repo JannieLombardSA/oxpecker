@@ -60,7 +60,7 @@ class AppViewModel(QObject):
     summarised = pyqtSignal(
         str, str, object, int
     )  # PDF, part, points, dropped
-    answered = pyqtSignal(object, int)  # points, dropped
+    answered = pyqtSignal(object, int, object)  # points, dropped, closest
     explained = pyqtSignal(str, str)  # the text, what the model says
     laid_out = pyqtSignal(str, list, object)  # PDF, blocks, folder
     update_found = pyqtSignal(object, bool)  # a Release or None, was asked

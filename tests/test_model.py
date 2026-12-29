@@ -1023,11 +1023,59 @@ class Summary(unittest.TestCase):
     def test_questions(self):
         """Without a model the closest sentences are given."""
         found = summary.sentences(PAPER)
-        points, _ = summary.answer(
+        _, _, points = summary.answer(
             None, found, "How many plots were measured?"
         )
         self.assertIn("24 plots", " ".join(p.text for p in points))
-        self.assertEqual(summary.answer(None, found, "zzz")[0], [])
+        self.assertEqual(summary.answer(None, found, "zzz")[2], [])
+
+    def test_practical_question(self):
+        """A question in everyday words reaches the model with the paper."""
+        lines = [
+            "We compared the fixed transect (FBT) with the variable one (VBT).",
+            "The VBT gave lower estimates of density than the FBT did.",
+            "There was no difference between the two in plant volume at all.",
+            "The VBT arguably gives a more realistic density in open savanna.",
+        ]
+        found = [
+            summary.Sentence(i, 1, part, text)
+            for i, (part, text) in enumerate(
+                zip(("about", "found", "found", "said"), lines), 1
+            )
+        ]
+        read = []
+
+        class Honest:
+            """Answers from the paper, in other words than the paper's."""
+
+            def ask(self, rules, task, shape):
+                """Return four points. The last one is not in the paper."""
+                read.append(task)
+                said = [
+                    (
+                        "Yes, the VBT is arguably more realistic in open savanna",
+                        4,
+                    ),
+                    (
+                        "The FBT gave higher estimates of density than the VBT",
+                        2,
+                    ),
+                    ("Both gave the same plant volume", 3),
+                    (
+                        "The FBT gave lower estimates of density than the VBT",
+                        2,
+                    ),
+                ]
+                points = [{"text": t, "sentences": [n]} for t, n in said]
+                return json.dumps({"points": points})
+
+        points, dropped, near = summary.answer(
+            Honest(), found, "So what did they find. Can I use the vbt or not?"
+        )
+        for line in lines:
+            self.assertIn(line, read[0])
+        self.assertEqual((len(points), dropped), (3, 1))
+        self.assertIn(lines[3], [p.text for p in near])
 
     def test_explaining(self):
         """Terms are found as words of their own."""

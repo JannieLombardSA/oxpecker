@@ -365,20 +365,30 @@ class SummaryPanel(Page):
             self.answers.addWidget(label(say("summary.working"), "soft"))
             self.app.ask(self.helper, self.found, question)
 
-    def _answered(self, points, dropped):
+    def _answered(self, points, dropped, near):
         """Show the answer.
 
         Arguments:
         points -- a list of Point
         dropped -- how many points did not pass the check
+        near -- the paper's own sentences that come closest, as points
         """
         clear(self.answers)
-        if not points:
-            self.answers.addWidget(label(say("summary.no_answer"), "strong"))
-        elif not self.helper:
-            self.answers.addWidget(label(say("summary.closest"), "soft"))
         if points:
             self.answers.addWidget(self._text(points))
+            by = say("summary.by", name=self.helper.name)
+            self.answers.addWidget(label(by, "soft"))
+        elif not near:
+            self.answers.addWidget(label(say("summary.no_answer"), "strong"))
+        else:
+            if self.helper:
+                self.answers.addWidget(
+                    label(say("summary.no_clear"), "strong")
+                )
+            self.answers.addWidget(label(say("summary.closest"), "soft"))
+            self.answers.addWidget(self._text(near))
+        if not self.helper:
+            self.answers.addWidget(label(say("summary.no_model"), "soft"))
         if dropped:
             text = count("summary.dropped", dropped)
             self.answers.addWidget(label(text, "soft"))

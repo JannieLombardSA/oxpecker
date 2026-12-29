@@ -1,5 +1,14 @@
 # Changes
 
+## 1.2.1
+
+- Questions about a paper: the model now reads the whole paper, or the most fitting parts of a long one, instead of a few sentences, and answers directly before it gives the reasons.
+- Short names such as VBT count when the app looks for an answer.
+- Correct answers in other words than the paper's are no longer thrown away.
+- If there is no clear answer, the app shows the sentences that come closest.
+- The app says which model answered.
+- Better summaries of short papers without section headings.
+
 ## 1.2.0
 
 - Reading: papers open as they were printed. Easy reading now keeps headings, bold and italic text, lists, figures and tables.
