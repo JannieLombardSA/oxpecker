@@ -13,6 +13,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+if sys.platform == "win32":
+    # Without this the invisible screen has no letters at all.
+    os.environ.setdefault("QT_QPA_FONTDIR", "C:/Windows/Fonts")
 # Chromium refuses to run as root without this
 if sys.platform != "win32" and os.geteuid() == 0:
     os.environ["QTWEBENGINE_DISABLE_SANDBOX"] = "1"
