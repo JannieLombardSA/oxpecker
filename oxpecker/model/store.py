@@ -78,6 +78,10 @@ class Store:
     def _prepare(self):
         """Make the tables, or bring an older library up to date."""
         self.db.execute(
+            "CREATE TABLE IF NOT EXISTS talks "
+            "(key TEXT PRIMARY KEY, data TEXT)"
+        )
+        self.db.execute(
             "CREATE TABLE IF NOT EXISTS papers (key TEXT PRIMARY KEY, "
             "checked TEXT, report TEXT, appraisal TEXT DEFAULT '{}', "
             "full_text TEXT DEFAULT '')"
@@ -272,6 +276,29 @@ class Store:
         return Entry(key, known, checked, own, there, saved > 0, added)
 
     # ---- earlier searches and reading ----
+    def talk(self, key):
+        """Return the questions and answers about a paper.
+
+        Arguments:
+        key -- the paper's key
+        """
+        q = "SELECT data FROM talks WHERE key = ?"
+        row = self.db.execute(q, (key,)).fetchone()
+        return json.loads(row[0]) if row else []
+
+    def save_talk(self, key, entries):
+        """Remember the questions and answers about a paper.
+
+        Arguments:
+        key -- the paper's key
+        entries -- the list from talk_panel.py
+        """
+        self.db.execute(
+            "INSERT OR REPLACE INTO talks VALUES(?, ?)",
+            (key, json.dumps(entries)),
+        )
+        self.db.commit()
+
     def save_search(self, topic, data):
         """Remember a search.
 

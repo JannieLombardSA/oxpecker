@@ -62,7 +62,8 @@ class AppViewModel(QObject):
     summarised = pyqtSignal(
         str, str, object, int
     )  # PDF, part, points, dropped
-    answered = pyqtSignal(object, int, object)  # points, dropped, closest
+    # ticket, points, how many were dropped, the closest or what went wrong
+    answered = pyqtSignal(object, object, int, object)
     explained = pyqtSignal(str, str)  # the text, what the model says
     laid_out = pyqtSignal(str, list, object)  # PDF, blocks, folder
     update_found = pyqtSignal(object, bool)  # a Release or None, was asked
@@ -806,18 +807,34 @@ class AppViewModel(QObject):
             "helper", work, lambda got: self.summarised.emit(path, *got)
         )
 
-    def ask(self, helper, found, question):
+    def ask(self, helper, found, question, before, ticket):
         """Answer a question about the paper.
 
         Arguments:
         helper -- the local model, or None for the paper's own sentences
         found -- the sentences of the paper
         question -- what the person asked
+        before -- (question, answer) pairs from earlier
+        ticket -- comes back with the answer, to know where it belongs
         """
+
+        def work(_job):
+            """Answer it.
+
+            Arguments:
+            _job -- the running Job, which is not needed
+
+            Returns:
+            A generator of one answer.
+            """
+            try:
+                yield summary.answer(helper, found, question, before)
+            except NetError as e:
+                yield [], 0, str(e)
+
+        # A lane of its own, so that it need not wait for the whole summary
         self.jobs.start(
-            "helper",
-            lambda job: iter([summary.answer(helper, found, question)]),
-            lambda got: self.answered.emit(*got),
+            "talk", work, lambda got: self.answered.emit(ticket, *got)
         )
 
     def explain(self, helper, text, around, title):

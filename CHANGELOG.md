@@ -1,5 +1,14 @@
 # Changes
 
+## 1.3.0
+
+- Asking about a paper is now a conversation. The question appears at once, the box is ready for the next one, you see how long it takes, and it scrolls to the answer. You can ask further about an answer, and the conversation is kept with the paper.
+- Summaries and answers are written in paragraphs, in a normal letter size, and say things directly instead of "the authors say".
+- Explanations of highlighted text are part of the same conversation.
+- Copy an answer, or add it to a project.
+- Fewer correct sentences are left out: "0,1" and "0.1", "1 350" and "1350", and "five" and "5" now count as the same number.
+- Oxpecker for Windows 10 and 11, with one installer that has everything in it.
+
 ## 1.2.3
 
 - Search by author looks up the person first and then gets everything he or she wrote, newest first. Before, only the first 100 papers by people with that surname were looked at.

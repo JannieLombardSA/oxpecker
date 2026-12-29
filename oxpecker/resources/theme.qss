@@ -26,6 +26,8 @@ QFrame[role="card"][chosen="true"] {{ border: 2px solid {accent}; }}
 QFrame[role="good"] {{ background: {tint}; border: 1px solid {accent}; border-radius: {radius}; }}
 QFrame[role="warn"] {{ background: {warn_tint}; border: 1px solid {warn}; border-radius: {radius}; }}
 QFrame[role="danger"] {{ background: {danger_tint}; border: 1px solid {danger}; border-radius: {radius}; }}
+QFrame[role="mine"] {{ background: {tint}; border: none; border-radius: {radius}; }}
+QLineEdit[role="ask"] {{ padding: 11px; }}
 QFrame[role="bar"] {{ background: {card}; border-top: 1px solid {line}; }}
 QFrame[role="message"] {{ background: {side}; border: none; border-radius: {radius}; }}
 QFrame[role="message"] QLabel {{ color: {side_ink}; }}

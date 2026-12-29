@@ -1079,16 +1079,16 @@ class Liar:
     points = [
         {
             "text": "Cleared plots had 41.5 % grass cover, against 28 % on uncleared plots.",
-            "sentences": [3],
+            "from": [3],
         },
-        {"text": "Grass cover was 65 % on cleared plots.", "sentences": [3]},
+        {"text": "Grass cover was 65 % on cleared plots.", "from": [3]},
         {
             "text": "Elephants destroyed most marula trees near water.",
-            "sentences": [3],
+            "from": [3],
         },
         {
             "text": "Grass cover was higher on cleared plots.",
-            "sentences": [99],
+            "from": [99],
         },
     ]
 
@@ -1096,7 +1096,7 @@ class Liar:
         """Answer the way the engine does."""
         if "explanation" in shape["properties"]:
             return json.dumps({"explanation": "It  compares two groups."})
-        return json.dumps({"points": self.points})
+        return json.dumps({"paragraphs": [self.points]})
 
 
 class Summary(unittest.TestCase):
@@ -1123,7 +1123,7 @@ class Summary(unittest.TestCase):
         found = summary.sentences(PAPER)
         n = next(s.number for s in found if "41.5" in s.text)
         points = [
-            {**p, "sentences": [n if x == 3 else x for x in p["sentences"]]}
+            {**p, "from": [n if x == 3 else x for x in p["from"]]}
             for p in Liar.points
         ]
         liar = Liar()
@@ -1141,6 +1141,36 @@ class Summary(unittest.TestCase):
         )
         self.assertIn("24 plots", " ".join(p.text for p in points))
         self.assertEqual(summary.answer(None, found, "zzz")[2], [])
+
+    def test_answers_read_well(self):
+        """Attribution and a needless "Yes" go, and numbers are understood."""
+        for text, question, want in (
+            ("The authors say that grass grew.", "", "Grass grew."),
+            ("According to the study, grass grew.", "", "Grass grew."),
+            (
+                "Yes, the length is 30D.",
+                "How long is it?",
+                "The length is 30D.",
+            ),
+            ("Yes, you can.", "Can I use it?", "Yes, you can."),
+            ("The authors suggest more.", "", "The authors suggest more."),
+        ):
+            self.assertEqual(summary.direct(text, question), want)
+        found = [
+            summary.Sentence(1, 1, "did", "Cover below 0,1 % was left out."),
+            summary.Sentence(2, 1, "did", "Five stands had 1 350 trees."),
+        ]
+        for text in (
+            "Cover below 0.1 % was left out.",
+            "5 stands had 1350 trees.",
+        ):
+            # The model names the wrong sentence, and the right one is found.
+            point = summary.check_point(text, [1], found)
+            self.assertIsNotNone(point, text)
+        self.assertEqual(point.sources[0].number, 2)
+        self.assertIsNone(
+            summary.check_point("6 stands had trees.", [2], found)
+        )
 
     def test_practical_question(self):
         """A question in everyday words reaches the model with the paper."""
@@ -1179,8 +1209,8 @@ class Summary(unittest.TestCase):
                         2,
                     ),
                 ]
-                points = [{"text": t, "sentences": [n]} for t, n in said]
-                return json.dumps({"points": points})
+                points = [{"text": t, "from": [n]} for t, n in said]
+                return json.dumps({"paragraphs": [points[:2], points[2:]]})
 
         points, dropped, near = summary.answer(
             Honest(), found, "So what did they find. Can I use the vbt or not?"

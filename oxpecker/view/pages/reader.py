@@ -30,7 +30,7 @@ from ...model import projects, reflow
 from ...model.review import paper_key
 from ...model.words import say
 from ..widgets import Chips, Flow, button, column, empty, label
-from .summary_panel import SummaryPanel
+from .assistant_panel import AssistantPanel
 
 try:
     from ..printed import PrintedPages
@@ -78,7 +78,7 @@ class ReaderPage(QWidget):
         if PrintedPages:
             self._make_pages()
         app.laid_out.connect(self._laid_out)
-        self.panel = SummaryPanel(app, nav, self.show_sentence)
+        self.panel = AssistantPanel(app, nav, self.show_sentence)
         self.panel.hide()
         self.refit = QTimer(self, singleShot=True, interval=250)
         self.refit.timeout.connect(self._refit)

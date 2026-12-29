@@ -1,16 +1,14 @@
-"""VIEW: the summary beside the paper, and questions about it."""
+"""VIEW: the summary beside the paper."""
 
-from html import escape
-
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QLineEdit, QMenu, QPushButton, QVBoxLayout
+from PyQt6.QtWidgets import QMenu, QPushButton, QVBoxLayout
 
-from ...model import explain, projects, summary
+from ...model import projects, summary
 from ...model.review import paper_key
 from ...model.system import WINDOWS
 from ...model.words import count, say
-from .. import theme
+from ..prose import as_text, prose
 from ..widgets import (
     Card,
     Chips,
@@ -20,23 +18,18 @@ from ..widgets import (
     button,
     clear,
     label,
-    rich_label,
     row,
 )
 
 # On Windows the engine comes with the app.
 NEED = "summary.need_size_windows" if WINDOWS else "summary.need_size"
 QUICK, PLAIN = "quick", "plain"
-# Text that can be highlighted, with links that can be clicked
-READABLE = (
-    Qt.TextInteractionFlag.TextSelectableByMouse
-    | Qt.TextInteractionFlag.LinksAccessibleByMouse
-)
-SMALLEST, LARGEST = 13, 18  # letter size of a summary, in points
 
 
 class SummaryPanel(Page):
     """What is it about, what did they do, find and say."""
+
+    ready = pyqtSignal()  # the sentences of the paper are there
 
     def __init__(self, app, nav, go_to):
         """Make the panel.
@@ -59,16 +52,10 @@ class SummaryPanel(Page):
         self.help = label("", "soft")
         self.parts = QVBoxLayout()
         self.parts.setSpacing(12)
-        self.question = QLineEdit(placeholderText=say("summary.ask_hint"))
-        self.ask_button = button(say("summary.ask_button"), self._ask, "main")
         self.to_project = QPushButton(say("project.add"))
         self.to_project.setMenu(QMenu(self))
         self.to_project.menu().aboutToShow.connect(self._fill_menu)
-        self.answers = QVBoxLayout()
-        self.told = QVBoxLayout()  # the explanation, if one was asked for
         self.box.setContentsMargins(18, 6, 12, 18)
-        self.box.addLayout(self.told)
-        self.box.addWidget(label(say("summary.title"), "heading"))
         self.setup = QVBoxLayout()  # how to get plain words, if needed
         self.box.addLayout(self.setup)
         self.box.addWidget(self.kind)
@@ -81,19 +68,11 @@ class SummaryPanel(Page):
                 self.to_project,
             )
         )
-        self.box.addWidget(label(say("explain.tip"), "soft"))
-        self.box.addWidget(label(say("summary.ask"), "heading"))
-        self.box.addLayout(row(self.question, self.ask_button))
-        self.box.addLayout(self.answers)
         self.box.addStretch(1)
         self.kind.changed.connect(self.draw)
-        self.question.returnPressed.connect(self._ask)
         app.laid_out.connect(self._laid_out)
         app.summarised.connect(self._part_ready)
-        app.explained.connect(self._explained)
-        app.answered.connect(self._answered)
         app.helper_news.connect(self._news)
-        app.jobs.busy.connect(self._busy)
 
     def open(self, paper, path):
         """Prepare for another paper.
@@ -105,8 +84,6 @@ class SummaryPanel(Page):
         self.paper, self.path, self.found = paper, path, None
         self.plain, self.dropped = {}, 0
         self.begun = False  # True once the model was asked for this paper
-        clear(self.answers)
-        clear(self.told)
         # A summary of the paper before this one may still be running. The
         # set-up may too, but that must go on.
         if self.helper:
@@ -124,6 +101,7 @@ class SummaryPanel(Page):
                 return
             self.found = self.app.sentences(self.path)
             self.helper = self.app.helper()
+            self.ready.emit()
         self.draw()
 
     def _laid_out(self, path, *_):
@@ -174,98 +152,7 @@ class SummaryPanel(Page):
         elif not points:
             self.parts.addWidget(label(say("summary.nothing"), "soft"))
         else:
-            self.parts.addWidget(self._text(points))
-
-    def _text(self, points):
-        """Show points as text that reads easily, with links to the pages.
-
-        Arguments:
-        points -- a list of Point
-
-        Returns:
-        A label. The letters follow the size the person chose for reading.
-        """
-        size = self.app.store.settings["reader_size"]
-        size = max(SMALLEST, min(LARGEST, size))
-        by_number, lines = {}, []
-        for p in points:
-            links = []
-            for s in p.sources:
-                by_number[str(s.number)] = s
-                words = escape(say("summary.page", n=s.page))
-                words = words.replace(" ", "&nbsp;")
-                links.append(
-                    f"<a href='{s.number}' style='color:"
-                    f"{theme.colour('accent')}'>{words}</a>"
-                )
-            # Two sentences on one page need one link.
-            unique = {x.split(">", 1)[1]: x for x in links}
-            where = ", ".join(unique.values())
-            lines.append(
-                f"<p style='line-height:145%; margin:0 0 10px 0'>"
-                f"<span style='font-size:{size}pt'>{escape(p.text)}</span> "
-                f"<small>({where})</small></p>"
-            )
-        out = rich_label("".join(lines))
-        out.setOpenExternalLinks(False)
-        out.setTextInteractionFlags(READABLE)
-        out.linkActivated.connect(
-            lambda n: self.go_to(by_number[n].text, by_number[n].page)
-        )
-        return out
-
-    # ---- explaining ----
-    def explain(self, text, around):
-        """Explain a text that was highlighted in the paper.
-
-        Arguments:
-        text -- what was highlighted
-        around -- the paragraph it stands in
-        """
-        clear(self.told)
-        self.asked = text
-        short = text if len(text) <= 120 else text[:120] + "\u2026"
-        self.told.addWidget(label(say("explain.title"), "heading"))
-        self.told.addWidget(label(say("explain.about", text=short), "soft"))
-        entries = explain.lookup(text)
-        for e in entries:
-            card = Card(
-                label(e["title"], "strong"),
-                label(e["text"], "reading"),
-                role="good",
-            )
-            if e["watch"]:
-                card.box.addWidget(label(say("explain.watch") + e["watch"]))
-            card.box.addWidget(label(say("explain.glossary"), "soft"))
-            self.told.addWidget(card)
-        self.reply = label(say("explain.working"), "reading")
-        if self.helper:
-            self.told.addWidget(
-                Card(
-                    label(say("explain.plain"), "strong"),
-                    self.reply,
-                    label(say("explain.plain_help"), "soft"),
-                )
-            )
-            title = self.paper["title"]
-            self.app.explain(self.helper, text, around, title)
-        elif not entries:
-            self.told.addWidget(label(say("explain.nothing"), "warn"))
-        close = button(
-            say("explain.close"), lambda: clear(self.told), "link", "out"
-        )
-        self.told.addLayout(row(close, None))
-        self.top()
-
-    def _explained(self, asked, text):
-        """Show what the model says about the highlighted text.
-
-        Arguments:
-        asked -- the highlighted text the answer is about
-        text -- the explanation, or an empty text if there is none
-        """
-        if self.told.count() and asked == self.asked:
-            self.reply.setText(text or say("explain.failed"))
+            self.parts.addWidget(prose(points, self.go_to))
 
     # ---- plain words ----
     def _set_up(self):
@@ -359,53 +246,6 @@ class SummaryPanel(Page):
             text = count("summary.dropped", self.dropped)
             self.parts.addWidget(label(text, "soft"))
 
-    # ---- questions ----
-    def _ask(self):
-        """Ask the question that was typed."""
-        question = self.question.text().strip()
-        if question and self.found:
-            clear(self.answers)
-            self.answers.addWidget(label(say("summary.working"), "soft"))
-            self.app.ask(self.helper, self.found, question)
-
-    def _answered(self, points, dropped, near):
-        """Show the answer.
-
-        Arguments:
-        points -- a list of Point
-        dropped -- how many points did not pass the check
-        near -- the paper's own sentences that come closest, as points
-        """
-        clear(self.answers)
-        if points:
-            self.answers.addWidget(self._text(points))
-            by = say("summary.by", name=self.helper.name)
-            self.answers.addWidget(label(by, "soft"))
-        elif not near:
-            self.answers.addWidget(label(say("summary.no_answer"), "strong"))
-        else:
-            if self.helper:
-                self.answers.addWidget(
-                    label(say("summary.no_clear"), "strong")
-                )
-            self.answers.addWidget(label(say("summary.closest"), "soft"))
-            self.answers.addWidget(self._text(near))
-        if not self.helper:
-            self.answers.addWidget(label(say("summary.no_model"), "soft"))
-        if dropped:
-            text = count("summary.dropped", dropped)
-            self.answers.addWidget(label(text, "soft"))
-
-    def _busy(self, lane, on):
-        """Block the Ask button while the model is busy.
-
-        Arguments:
-        lane -- which lane started or stopped
-        on -- True if it started
-        """
-        if lane == "helper":
-            self.ask_button.setEnabled(not on)
-
     # ---- keeping it ----
     def _as_text(self):
         """Return the summary as plain text with page numbers."""
@@ -415,10 +255,7 @@ class SummaryPanel(Page):
         for part in summary.PARTS:
             if parts.get(part):
                 lines += ["", say(f"summary.{part}")]
-            for p in parts.get(part) or []:
-                pages = sorted({s.page for s in p.sources})
-                where = ", ".join(say("summary.page", n=n) for n in pages)
-                lines.append(f"\u2022 {p.text} ({where})")
+                lines.append(as_text(parts[part]))
         return "\n".join(lines)
 
     def _copy(self):

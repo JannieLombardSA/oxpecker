@@ -87,6 +87,9 @@ START = 30  # how much of a paper counts as its start, in per cent
 # Plain wording shares fewer words with the paper than a copy does. Below
 # this share the point is most likely about something else.
 SHARED = 0.25
+_SPELT = (
+    "zero one two three four five six seven eight nine ten eleven twelve"
+).split()
 # Words for which the opposite is easily written by mistake
 _UP = re.compile(
     r"\b(?:increas|higher|more|greater|larger|rose|grew)\w*", re.I
@@ -119,10 +122,11 @@ class Sentence:
 
 @dataclass
 class Point:
-    """One line of a summary, with the sentences that back it."""
+    """One sentence of an answer, with the sentences that back it."""
 
     text: str
     sources: list = field(default_factory=list)  # Sentence objects
+    opens: bool = False  # True if a new paragraph starts here
 
 
 def _part_of(line):
@@ -297,9 +301,31 @@ def _numbers(text):
     text -- any text
 
     Returns:
-    A set of texts. "1,204" and "1204" are the same number.
+    A set of texts. "1,204" and "1204" are the same number, and so are
+    "0,1" and "0.1", which older papers from South Africa use.
     """
-    return {n.replace(",", "").rstrip(".") for n in _NUMBER.findall(text)}
+    # A comma before exactly three digits only makes a number easier to read.
+    text = re.sub(r"(?<=[1-9])(\d*),(?=\d{3}(?!\d))", r"\1", text)
+    found = _NUMBER.findall(text)
+    return {n.replace(",", ".").rstrip(".") for n in found}
+
+
+def _numbers_given(text):
+    """Return every number that sentences of the paper back.
+
+    Arguments:
+    text -- the sentences
+
+    Returns:
+    A set as from _numbers(). It has "1350" for "1 350" and "5" for "five".
+    """
+    # "1 350 mm" -> "1350 mm"
+    joined = re.sub(
+        r"(?<!\d)(\d{1,3})[ \u00a0\u2009](?=\d{3}(?!\d))", r"\1", text
+    )
+    words = text.lower().split()
+    spelt = {str(n) for n, w in enumerate(_SPELT) if w in words}
+    return _numbers(text) | _numbers(joined) | spelt
 
 
 def _swapped(text, backing):
@@ -345,61 +371,109 @@ def _turned_round(text, backing):
     return not _NOT.search(text) and not _SAME.search(text)
 
 
-def check_point(text, numbers, found):
-    """Check whether the paper backs a point the model wrote.
+def _backs(text, sources, shared=SHARED):
+    """Return True if sentences of the paper back what the model wrote.
 
     Arguments:
-    text -- the point
-    numbers -- the sentence numbers the model says it used
+    text -- what the model wrote
+    sources -- Sentence objects
+    shared -- the part of its words that must be in them
+
+    False for a number that is not in them, too few shared words, no telling
+    words at all, or the opposite of what they say.
+    """
+    if not sources:
+        return False
+    backing = " ".join(s.text for s in sources)
+    if not _numbers(text) <= _numbers_given(backing):
+        return False
+    words = _content(text)
+    if not words:
+        return False  # it says nothing
+    if len(words & _content(backing)) < shared * len(words):
+        return False
+    return not _turned_round(text, backing)
+
+
+def check_point(text, numbers, found):
+    """Check whether the paper backs a sentence the model wrote.
+
+    Arguments:
+    text -- the sentence
+    numbers -- the numbers of the sentences the model says it used
     found -- the Sentence objects of the paper
 
     Returns:
-    A Point, or None if the paper does not back it: a source that does not
-    exist, a number that is not in the sources, too few shared words,
-    no telling words at all, or the opposite of what the paper says.
+    A Point, or None if the paper does not back it. A model often names the
+    sentence next to the right one, so the closest ones are tried too.
     """
     by_number = {s.number: s for s in found}
-    sources = [by_number[n] for n in numbers if n in by_number]
     text = " ".join(text.split())
-    if not text or not sources:
+    named = [by_number[n] for n in dict.fromkeys(numbers) if n in by_number]
+    if not text or not named:
         return None
-    backing = " ".join(s.text for s in sources)
-    if not _numbers(text) <= _numbers(backing):
-        return None
-    words = _content(text)
-    if not words:
-        return None  # it says nothing
-    if len(words & _content(backing)) < SHARED * len(words):
-        return None
-    if _turned_round(text, backing):
-        return None
-    return Point(text, sources)
+    if _backs(text, named):
+        return Point(text, named)
+    if _turned_round(text, " ".join(s.text for s in named)):
+        return None  # it says the opposite, so no other sentence will do
+    near = closest(text, found, 4)
+    for sources in [[s] for s in near] + [near]:
+        if _backs(text, sources, 2 * SHARED):
+            return Point(text, sources)
+    return None
 
 
-# What the model must answer with
+# "The authors say that ..." is no way to talk. What follows can stand alone.
+_SAID = re.compile(
+    r"^(?:the|these) (?:authors?|researchers?|writers?|paper|study|results?)"
+    r"(?: also| then)? (?:say|state|report|find|found|show|note|explain"
+    r"|mention|conclude|describe)(?:s|d|ed)? that\s+"
+    r"|^according to the (?:authors?|researchers?|paper|study),?\s+",
+    re.I,
+)
+# "Yes, transect length is 30D" does not answer "How do you calculate it?"
+_OPEN = re.compile(r"^\W*(?:how|what|why|where|when|which|who)\b", re.I)
+_YES = re.compile(r"^(?:yes|no)[,.:;]\s+", re.I)
+
+
+def direct(text, question=""):
+    """Take away words that only stand in the way.
+
+    Arguments:
+    text -- a sentence of the model
+    question -- what the person asked, if anything
+
+    Returns:
+    The sentence. "The authors suggest" stays, because without it a
+    suggestion would look like a fact.
+    """
+    short = _SAID.sub("", text)
+    if _OPEN.search(question):
+        short = _YES.sub("", short)
+    return short[:1].upper() + short[1:]
+
+
+# What the model must answer with: paragraphs of sentences, and for each
+# sentence the numbers of the sentences in the paper that it comes from
+_SENTENCES = {
+    "type": "array",
+    "items": {
+        "type": "object",
+        "properties": {
+            "text": {"type": "string"},
+            "from": {"type": "array", "items": {"type": "integer"}},
+        },
+        "required": ["text", "from"],
+    },
+}
 _SHAPE = {
     "type": "object",
-    "properties": {
-        "points": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "text": {"type": "string"},
-                    "sentences": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                    },
-                },
-                "required": ["text", "sentences"],
-            },
-        }
-    },
-    "required": ["points"],
+    "properties": {"paragraphs": {"type": "array", "items": _SENTENCES}},
+    "required": ["paragraphs"],
 }
 
 
-def _ask(helper, task, chosen, found, rules="prompt.rules"):
+def _ask(helper, task, chosen, found, question=""):
     """Put one task to the model and check every point it returns.
 
     Arguments:
@@ -407,23 +481,30 @@ def _ask(helper, task, chosen, found, rules="prompt.rules"):
     task -- what to do, in words
     chosen -- the sentences to work from
     found -- all sentences of the paper
-    rules -- the words that tell the model how to behave
+    question -- what the person asked, or an empty text for a summary
 
     Returns:
     (points, dropped): the points that passed, and how many did not.
     """
     listed = "\n".join(f"[{s.number}] {s.text}" for s in chosen)
-    answer = helper.ask(say(rules), f"{task}\n\n{listed}", _SHAPE)
+    kind = "prompt.answer_rules" if question else "prompt.rules"
+    rules = f"{say(kind)} {say('prompt.style')}"
+    answer = helper.ask(rules, f"{task}\n\n{listed}", _SHAPE)
     try:
-        raw = json.loads(answer)["points"]
+        raw = [p for p in json.loads(answer)["paragraphs"] if p]
+        asked = [
+            (i, s["text"], s["from"]) for i, p in enumerate(raw) for s in p
+        ]
     except (ValueError, KeyError, TypeError):
         return [], 1  # not in the asked form, so nothing can be checked
-    points = []
-    for item in raw:
-        point = check_point(item["text"], item["sentences"], found)
-        if point:
+    points, last, seen = [], None, set()
+    for i, text, numbers in asked:
+        point = check_point(direct(text, question), numbers, found)
+        if point and point.text not in seen:
+            seen.add(point.text)  # a small model can repeat itself
+            point.opens, last = i != last, i
             points.append(point)
-    return points, len(raw) - len(points)
+    return points, len(asked) - len(points)
 
 
 def plain(helper, found, part):
@@ -520,24 +601,28 @@ def likely(question, found):
     return ranked
 
 
-def answer(helper, found, question):
+def answer(helper, found, question, before=()):
     """Answer a question about the paper.
 
     Arguments:
     helper -- the local model, or None to get the paper's own sentences
     found -- the Sentence objects of the paper
     question -- what the person asked
+    before -- (question, answer) pairs from earlier in the conversation
 
     Returns:
     (points, dropped, near): the first two as in _ask(), and the paper's own
     sentences that come closest, also as points. Those are for when there is
     no model, or when it gives no answer that the paper backs.
     """
-    ranked = likely(question, found)
+    words = question
+    if before and len(_content(question)) < 3:
+        words = f"{before[-1][0]} {question}"  # "And why is that?"
+    ranked = likely(words, found)
     fits = [s for points, s in ranked if points > 0]
     # The best of all, and the best of each part that is asked for
     best = fits[:3]
-    for part in _wanted(question):
+    for part in _wanted(words):
         best += [s for s in fits if s.part == part and s not in best][:2]
     best.sort(key=lambda s: s.number)
     near = [Point(s.text, [s]) for s in best]
@@ -551,6 +636,9 @@ def answer(helper, found, question):
             break
         chosen.append(s)
     chosen.sort(key=lambda s: s.number)
-    task = say("prompt.question", question=question)
-    points, dropped = _ask(helper, task, chosen, found, "prompt.answer_rules")
+    earlier = "".join(
+        say("prompt.earlier", question=q, answer=a) for q, a in before[-2:]
+    )
+    task = earlier + say("prompt.question", question=question)
+    points, dropped = _ask(helper, task, chosen, found, question)
     return points, dropped, near

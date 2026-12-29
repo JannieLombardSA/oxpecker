@@ -99,6 +99,7 @@ class Handler(BaseHTTPRequestHandler):
 
     pdf = b""
     ollama = False  # True to act as Ollama too
+    asked = []  # what the model was asked
     bad = []  # visits to the bad website; there must be none
 
     def log_message(self, *_):
@@ -141,10 +142,11 @@ class Handler(BaseHTTPRequestHandler):
         if "think" in body:
             self._give(b"{}", 400)
             return
+        Handler.asked.append(body["messages"][-1]["content"])
         line = body["messages"][-1]["content"].splitlines()[-1]
         n, text = line[1:].split("] ", 1)
-        point = {"text": text, "sentences": [int(n)]}
-        content = json.dumps({"points": [point]})
+        point = {"text": text, "from": [int(n)]}
+        content = json.dumps({"paragraphs": [[point]]})
         self._give(json.dumps({"message": {"content": content}}).encode())
 
 
@@ -172,7 +174,7 @@ class H(BaseHTTPRequestHandler):
         else:
             line = body["messages"][-1]["content"].splitlines()[-1]
             n, text = line[1:].split("] ", 1)
-            a = {{"points": [{{"text": text, "sentences": [int(n)]}}, {{"text": "Lions killed 87 rhinos.", "sentences": [int(n)]}}]}}
+            a = {{"paragraphs": [[{{"text": text, "from": [int(n)]}}, {{"text": "Lions killed 87 rhinos.", "from": [int(n)]}}]]}}
         self.give({{"choices": [{{"message": {{"content": json.dumps(a)}}}}]}})
 HTTPServer(("127.0.0.1", port), H).serve_forever()
 """
@@ -415,7 +417,7 @@ class Windows(unittest.TestCase):
         reader = self.w.pages["reader"]
         reader._toggle_summary()
         self.shot("08-summary-quick")
-        panel = reader.panel
+        panel = reader.panel.summary
         panel.kind.choose("plain")
         panel.draw()
         self.wait(lambda: len(panel.plain) == 4)
@@ -428,12 +430,12 @@ class Windows(unittest.TestCase):
             "generalised linear mixed model",
             "We analysed the counts with a generalised linear mixed model.",
         )
-        self.settle(400)
+        self.wait(lambda: len(reader.panel.talk.entries) == 1)
         self.shot("10-explain")
         reader.explain(
             "Jacobs' index", "Selection was estimated with Jacobs' index."
         )
-        self.settle(400)
+        self.wait(lambda: len(reader.panel.talk.entries) == 2)
         self.shot("11-explain-unknown")
         self.w.resize(640, 760)
         self.shot("12-narrow-reader")
@@ -567,7 +569,7 @@ class Windows(unittest.TestCase):
         reader = self.w.pages["reader"]
         reader._toggle_summary()
         self.shot("37-set-up")
-        self.assertIsNone(reader.panel.helper)
+        self.assertIsNone(reader.panel.summary.helper)
         self.app.helper_news.emit((700, 2740))
         self.shot("38-set-up-going")
 
@@ -671,13 +673,28 @@ class Windows(unittest.TestCase):
         self.w.read(paper)
         reader = self.w.pages["reader"]
         reader._toggle_summary()
-        self.wait(lambda: reader.panel.helper)
-        self.assertIsInstance(reader.panel.helper, ollama.Helper)
-        self.wait(lambda: len(reader.panel.plain) == 4)
-        reader.panel.question.setText("Can I use this or not?")
-        reader.panel._ask()
-        self.wait(lambda: "qwen3:4b" in self.words(reader.panel))
-        self.shot("32-answer")
+        self.wait(lambda: reader.panel.summary.helper)
+        self.assertIsInstance(reader.panel.summary.helper, ollama.Helper)
+        self.wait(lambda: len(reader.panel.summary.plain) == 4)
+        talk = reader.panel.talk
+        reader.panel.tabs.choose("ask")
+        self.shot("32-ask-start")
+        talk.question.setText("Can I use this or not?")
+        talk._send()
+        self.assertEqual(talk.question.text(), "")  # ready for the next one
+        self.shot("33-ask-waiting")
+        self.wait(lambda: len(talk.entries) == 1)
+        self.assertIn("qwen3:4b", self.words(talk))
+        talk.ask("And why is that?")
+        self.wait(lambda: len(talk.entries) == 2)
+        self.assertIn("Can I use this or not?", Handler.asked[-1])
+        self.shot("34-ask-answers")
+        self.w.resize(640, 800)
+        self.shot("35-ask-narrow")
+        # The conversation is still there when the paper is opened again.
+        self.w.go("library")
+        self.w.read(paper)
+        self.assertEqual(len(talk.entries), 2)
 
     @staticmethod
     def words(widget):
