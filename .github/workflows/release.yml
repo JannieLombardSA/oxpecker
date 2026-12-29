@@ -10,7 +10,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ["oxpecker/__init__.py", ".github/**", "tools/windows/**"]
+    paths: ["oxpecker/__init__.py", ".github/**", "tools/windows/**", "tests/**"]
   workflow_dispatch:
 
 permissions:

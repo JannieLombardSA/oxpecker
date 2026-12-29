@@ -38,6 +38,7 @@ from oxpecker.model.guided_store import GuidedStore
 from oxpecker.model.net import NetError, NotFound
 from oxpecker.model.sources import Sources
 from oxpecker.model.store import Store
+from oxpecker.model.system import WINDOWS
 from oxpecker.model.words import say
 from tools import check_standard
 
@@ -437,7 +438,7 @@ class Docs(unittest.TestCase):
         def answer(tag, address):
             """Return a stand-in for GitHub."""
             part = {
-                "name": "oxpecker.deb",
+                "name": "oxpecker" + update.KIND,
                 "browser_download_url": address,
                 "digest": "sha256:ab",
             }
@@ -1031,7 +1032,9 @@ class Library(unittest.TestCase):
             self.assertEqual(s.entry("10.1/x").judgement["decision"], "Use")
             s.save_settings(email="a@b.c")
             self.assertEqual(Store(d).settings["email"], "a@b.c")
-            self.assertEqual(s.settings_file.stat().st_mode & 0o777, 0o600)
+            if not WINDOWS:  # which has no such permissions
+            mode = s.settings_file.stat().st_mode
+            self.assertEqual(mode & 0o777, 0o600)
 
     def test_old_library_opens_and_asks(self):
         """A library of an older version keeps its papers until asked."""
