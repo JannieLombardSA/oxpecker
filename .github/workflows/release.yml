@@ -10,7 +10,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ["oxpecker/__init__.py"]
+    paths: ["oxpecker/__init__.py", ".github/**", "tools/windows/**"]
   workflow_dispatch:
 
 permissions:
@@ -77,6 +77,7 @@ jobs:
   windows:
     needs: release  # it takes longer, so it is added when it is ready
     runs-on: windows-2022
+    timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
       GH_TOKEN: ${{ github.token }}
@@ -98,7 +99,11 @@ jobs:
         shell: pwsh
         run: |
           $Setup = (Get-Item dist/*.exe).FullName
-          Start-Process $Setup "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          # Not -Wait: that also waits for the app, which the installer opens.
+          $Run = Start-Process $Setup "/VERYSILENT /SUPPRESSMSGBOXES" -PassThru
+          $Run.WaitForExit()
+          Start-Sleep 10
+          Get-Process Oxpecker -ErrorAction SilentlyContinue | Stop-Process -Force
           $App = "$env:LOCALAPPDATA/Programs/Oxpecker/Oxpecker.exe"
           $Test = Start-Process $App "--selftest `"$PWD/installed.txt`"" -PassThru -Wait
           Get-Content installed.txt
@@ -107,7 +112,7 @@ jobs:
           $Open = Start-Process $App -PassThru
           Start-Sleep 15
           if ($Open.HasExited) { Write-Error "The app closed by itself."; exit 1 }
-          Stop-Process $Open
+          Stop-Process $Open -Force
 
       - name: Run the tests
         shell: pwsh
