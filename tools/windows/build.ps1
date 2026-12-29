@@ -2,6 +2,7 @@
 # It needs Python, Git, Inno Setup 6 and the GitHub command "gh".
 $ErrorActionPreference = "Stop"
 $PSNativeCommandUseErrorActionPreference = $true
+$Here = (Get-Location).Path
 $Version = python -c "import oxpecker; print(oxpecker.__version__)"
 
 # The other programs, always the same versions
@@ -24,12 +25,12 @@ Copy-Item build/get/locales/locales-en-*.xml build/tools/csl/locales
 
 python tools/windows/make_icon.py build/oxpecker.ico
 python -m PyInstaller --noconfirm --clean --log-level WARN `
-    --name Oxpecker --windowed --icon build/oxpecker.ico `
+    --name Oxpecker --windowed --icon "$Here/build/oxpecker.ico" `
     --paths . --python-option "X utf8_mode=1" `
-    --add-data "oxpecker/lang;oxpecker/lang" `
-    --add-data "oxpecker/data;oxpecker/data" `
-    --add-data "oxpecker/resources;oxpecker/resources" `
-    --add-data "build/tools;tools" `
+    --add-data "$Here/oxpecker/lang;oxpecker/lang" `
+    --add-data "$Here/oxpecker/data;oxpecker/data" `
+    --add-data "$Here/oxpecker/resources;oxpecker/resources" `
+    --add-data "$Here/build/tools;tools" `
     --distpath build/app --workpath build/work --specpath build `
     tools/windows/start.py
 

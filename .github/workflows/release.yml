@@ -3,8 +3,8 @@
 #   2. Describe it in CHANGELOG.md
 #   3. Commit and push to main
 # This workflow then checks the coding standard, runs the tests, builds the
-# packages for Linux and Windows and publishes a release with both. Installed
-# copies see it and offer it. If one of them fails, nothing is published.
+# package and publishes a release. Installed copies see it and offer it. The
+# installer for Windows is added a few minutes later, if it passes its tests.
 name: Release
 
 on:
@@ -48,7 +48,34 @@ jobs:
           name: linux
           path: dist/*
 
+  release:
+    needs: linux
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish
+        run: |
+          VERSION=$(python3 -c "import oxpecker; print(oxpecker.__version__)")
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            echo "Version $VERSION is published already."
+            exit 0
+          fi
+          # The part of the change log about this version
+          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' \
+            CHANGELOG.md > notes.md
+          gh release create "v$VERSION" dist/* --title "Oxpecker $VERSION" \
+            --notes-file notes.md
+
   windows:
+    needs: release  # it takes longer, so it is added when it is ready
     runs-on: windows-2022
     env:
       PYTHONUTF8: "1"
@@ -88,33 +115,8 @@ jobs:
           $env:PATH = "$PWD/build/tools/poppler;$env:PATH"
           python -m unittest -v
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: dist/*
-
-  release:
-    needs: [linux, windows]
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-
-      - name: Publish
+      - name: Add the installer to the release
+        shell: pwsh
         run: |
-          VERSION=$(python3 -c "import oxpecker; print(oxpecker.__version__)")
-          if gh release view "v$VERSION" > /dev/null 2>&1; then
-            echo "Version $VERSION is published already."
-            exit 0
-          fi
-          # The part of the change log about this version
-          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' \
-            CHANGELOG.md > notes.md
-          gh release create "v$VERSION" dist/* --title "Oxpecker $VERSION" \
-            --notes-file notes.md
+          $Version = python -c "import oxpecker; print(oxpecker.__version__)"
+          gh release upload "v$Version" (Get-Item dist/*.exe).FullName --clobber

@@ -1,8 +1,9 @@
 # Changes
 
-## 1.3.0
+## 1.2.3
 
-- Oxpecker for Windows 10 and 11, with one installer that has everything in it.
+- Search by author looks up the person first and then gets everything he or she wrote, newest first. Before, only the first 100 papers by people with that surname were looked at.
+- The app says which person it found, and where he or she works.
 
 ## 1.2.2
 

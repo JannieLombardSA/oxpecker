@@ -769,8 +769,16 @@ class Review(unittest.TestCase):
             asked.append(url)
             if "zenodo" in url:
                 return {"hits": {"total": 0, "hits": []}}
+            if "/authors" in url:
+                names = ("R. H. Westfall", "Robert D. Westfall")
+                return {
+                    "results": [
+                        {"id": f"https://openalex.org/A{i}", "display_name": n}
+                        for i, n in enumerate(names)
+                    ]
+                }
             found = [record(1, his, "R. H. Westfall")]
-            if "raw_author_name" in url:
+            if "author" in url.split("select")[0]:
                 found.append(record(4, junk, "Robert D. Westfall"))
             else:
                 found += [
@@ -792,7 +800,8 @@ class Review(unittest.TestCase):
         self.assertEqual(got[0]["title"], his)
         self.assertEqual((got[0]["percent"], got[0]["group"]), (100, "direct"))
         self.assertLess(got[1]["percent"], 61)
-        self.assertIn("raw_author_name.search:Westfall", asked[0])
+        self.assertIn("authorships.author.id:A0&", asked[1])
+        self.assertIn("This is R. H. Westfall.", run.note())
         self.assertIn("1 is by R.H. Westfall", run.note())
         run = review.Search(Sources(fetch=fetch), *tp.parse(rest), 1950)
         for step in run.quick_plan(1):

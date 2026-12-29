@@ -30,6 +30,8 @@ OPENALEX_PAGE = 100  # the most records OpenAlex gives in one answer
 # in title, side words in summary. Without side words: 65 and 35.
 _WITH = (35, 15, 25, 25)
 _WITHOUT = (65, 35, 0, 0)
+AUTHOR_PAGES = 5  # of 100 papers; hardly anybody has written more
+MOST_PEOPLE = 50  # OpenAlex takes no more in one question
 AUTHOR = 40  # points for the right author, if one was asked for
 NEAR = 5  # other words that may stand between the words of a topic
 ENOUGH = 5  # with this many good matches, loose words are left out
@@ -446,6 +448,8 @@ def _by_author(papers, phrase, has, by):
             if whole:
                 p["group"] = DIRECT
             first = say("score.author", name=str(by), top=AUTHOR)
+            if not p["reasons"]:  # no topic, so the newest come first
+                p["depth"] = int(p["year"] or 0)
         elif term or (phrase and p.get("inside")):
             p["percent"] = round((100 - AUTHOR) * p["percent"] / 100)
             first = say("score.other_author", name=str(by))
@@ -500,6 +504,7 @@ class Search:
         self.missed = []  # sources that gave no answer
         self.done = set()  # searches with no more answers
         self.left_out = set()  # results that are not articles or theses
+        self.people = None  # who the author can be, once looked up
         self.loose = 0  # results with the words far apart
 
     def author_plan(self):
@@ -510,16 +515,61 @@ class Search:
         full text finds papers whose summary is missing.
         """
         topic = tp.query(self.subjects) if self.subjects else ""
-        plan = [("by_title" if topic else "by_all", topic, 1)]
+        pages = range(1, AUTHOR_PAGES + 1)
+        plan = [("by_all", topic, n) for n in pages]
         if topic:
-            plan.append(("by_all", topic, 1))
-        plan.append(("by_zenodo", topic, 1))
+            plan = [("by_title", topic, n) for n in pages] + plan
+        # Some papers are not linked to a person, only to a printed name.
+        plan += [("by_name", topic, 1), ("by_zenodo", topic, 1)]
         if topic:
             exact = tp.query(self.joined)
-            plan += [("title", exact, 1)]
+            plan.append(("title", exact, 1))
             if self.phrase:
                 plan.append(("inside", exact, 1))
         return plan
+
+    def _people(self):
+        """Look up who the author is. This is asked only once.
+
+        Returns:
+        The records of the people in OpenAlex who can have this name. There
+        are thousands of papers by a Myburgh, but one W.J. Myburgh.
+        """
+        if self.people is None:
+            self.people = [
+                p
+                for p in self.sources.people(str(self.by))
+                if self.by.wrote([p.get("display_name") or ""])
+            ][:MOST_PEOPLE]
+        return self.people
+
+    def _author_filter(self, where):
+        """Return the filter of OpenAlex for the papers of the author.
+
+        Arguments:
+        where -- "by_name" for the printed name, or else for the person
+
+        Returns:
+        The filter, or an empty text if nobody has the name.
+        """
+        if where == "by_name":
+            name = " ".join([*self.by.initials, self.by.surname])
+            return f"raw_author_name.search:{name}"
+        ids = [p["id"].rsplit("/", 1)[-1] for p in self._people()]
+        return f"authorships.author.id:{'|'.join(ids)}" if ids else ""
+
+    def _is_by(self, work):
+        """Return True if a record is by the author.
+
+        Arguments:
+        work -- an OpenAlex work, or a Zenodo record in the same shape
+        """
+        ids = {p["id"] for p in self.people or []}
+        linked = {
+            (a.get("author") or {}).get("id")
+            for a in work.get("authorships") or []
+        }
+        return bool(ids & linked) or self.by.wrote(_all_names(work))
 
     def found_author(self):
         """Return True if there are papers by the author."""
@@ -585,15 +635,15 @@ class Search:
         if not full:
             self.done.add((where, query))
         for work in works:
+            by = bool(self.by) and self._is_by(work)
+            if where.startswith("by_") and not by:
+                continue  # somebody else with this surname
             if not accepted(work):
                 self.left_out.add(work.get("id"))
                 continue
             paper = scored(work, self.subjects, self.aspects)
             paper["inside"] = where == "inside"
-            if self.by:
-                paper["by"] = self.by.wrote(_all_names(work))
-                if where.startswith("by_") and not paper["by"]:
-                    continue  # another Westfall
+            paper["by"] = by
             self.pile.add(paper)
 
     def _fetch(self, where, query, page):
@@ -612,6 +662,10 @@ class Search:
             got, total = zenodo.search(*args)
             works = [w for w in map(zenodo.to_work, got) if w]
             return works, total, len(got) == zenodo.PAGE
+        if by:
+            by = self._author_filter(where)
+            if not by:
+                return [], 0, False
         place = "title" if where in ("title", "by_title") else "all"
         answer = self.sources.topic_search(
             query, place, self.year_from, page, FIELDS, by
@@ -638,6 +692,7 @@ class Search:
         if self.by and self.found_author():
             mine = sum(bool(p.get("by")) for p in self.pile.papers.values())
             text += " " + count("find.by", mine, name=str(self.by))
+            text += " " + self._who()
         elif self.by:
             text = say("find.by_none", name=str(self.by)) + " " + text
         if self.loose:
@@ -652,6 +707,18 @@ class Search:
             why = "; ".join(dict.fromkeys(self.missed))
             text += " " + say("find.incomplete", why=why)
         return text
+
+    def _who(self):
+        """Return a sentence that says which people these papers are by."""
+        names = []
+        for p in self.people or []:
+            places = p.get("last_known_institutions") or [{}]
+            place = places[0].get("display_name")
+            names.append(p["display_name"] + (f" ({place})" if place else ""))
+        if not names:
+            return ""
+        shown = "; ".join(names[:4]) + ("; \u2026" if names[4:] else "")
+        return count("find.who", len(names), names=shown)
 
     def check_reached(self):
         """Raise NetError if no source answered at all."""

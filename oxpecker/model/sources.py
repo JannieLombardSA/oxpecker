@@ -6,6 +6,7 @@ from .net import get_json
 
 CROSSREF = "https://api.crossref.org/v1/works/"
 OPENALEX = "https://api.openalex.org/works"
+PEOPLE = "https://api.openalex.org/authors"
 UNPAYWALL = "https://api.unpaywall.org/v2/"
 _TYPES = "type:article|review|preprint|dissertation"  # to check one paper
 # To find papers: articles in journals, papers of conferences and theses
@@ -26,18 +27,19 @@ class Sources:
         self.email, self.key, self._fetch = email, key, fetch
         self.log = []  # every address asked, so a check can be repeated
 
-    def _openalex(self, path="", **params):
+    def _openalex(self, path="", start=OPENALEX, **params):
         """Ask OpenAlex a question.
 
         Arguments:
         path -- what comes after the address, for one work
+        start -- the address, for works or for people
         params -- the parts of the question
 
         Returns:
         The answer.
         """
         url = (
-            OPENALEX
+            start
             + path
             + ("?" + urlencode(params, safe=":|,") if params else "")
         )
@@ -79,6 +81,22 @@ class Sources:
             "results"
         ]
 
+    def people(self, name):
+        """Find people who write papers.
+
+        Arguments:
+        name -- for example "W.J. Myburgh"
+
+        Returns:
+        A list of records with "id" and "display_name", closest first.
+        """
+        return self._openalex(
+            start=PEOPLE,
+            search=name,
+            per_page=100,
+            select="id,display_name,works_count,last_known_institutions",
+        )["results"]
+
     def topic_search(self, query, where, year_from, page, fields, by=""):
         """Return one part of the answer to a search on a topic.
 
@@ -88,7 +106,7 @@ class Sources:
         year_from -- the earliest year, or None
         page -- which part of the answer, from 1
         fields -- the parts of each record to return
-        by -- the surname of an author, or an empty text for everybody
+        by -- a filter for the author, or an empty text for everybody
 
         Returns:
         The answer, with "meta" and "results".
@@ -100,9 +118,7 @@ class Sources:
             else ""
         )
         if by:
-            # A comma or | would start another filter.
-            by = " ".join(by.replace(",", " ").replace("|", " ").split())
-            filters += f",raw_author_name.search:{by}"
+            filters += f",{by}"
         return self._openalex(
             **({name: query} if query else {}),
             **{
