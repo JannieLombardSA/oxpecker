@@ -46,6 +46,10 @@ _SO = re.compile(
     r"(.+?)[.]?$",
     re.I,
 )
+# "in the presence of elephant", "where elephants were present"
+_WITH = re.compile(r"\bpresen(?:ce|t)\b", re.I)
+# "in the absence of elephant", "without elephants"
+_WITHOUT = re.compile(r"\b(?:absen(?:ce|t)|without)\b", re.I)
 # "The paper does not mention any costs" is an answer, but not a sentence
 # that can be found in the paper.
 _ABSENT = re.compile(
@@ -140,6 +144,36 @@ def _sums(numbers):
     return {str(a + b) for i, a in enumerate(whole) for b in whole[i + 1 :]}
 
 
+def misplaced(text, evidence, before=""):
+    """Tell whether numbers were given to the wrong side of a comparison.
+
+    Arguments:
+    text -- a sentence the model wrote
+    evidence -- the Sentence objects that it wrote from
+    before -- the sentence it wrote before this one
+
+    Returns:
+    True for "with elephants, 58.9 % shrubs" where the paper has that number
+    for the place without elephants, and the other way round.
+    """
+    # "With elephants ... This was 58.9 %": the side can be a sentence back.
+    said = text if _WITH.search(text) or _WITHOUT.search(text) else before
+    with_it, without = _WITH.search(said), _WITHOUT.search(said)
+    if bool(with_it) == bool(without):
+        return False  # it names no side, or both
+    here = {n for n in numbers_in(text) if len(n) > 2}
+    sources = [s.text for s in evidence if len(here & numbers_in([s])) > 1]
+    if not sources:
+        return False
+    for source in sources:
+        wrong, right = _WITHOUT.search(source), _WITH.search(source)
+        if without:
+            wrong, right = right, wrong
+        if right or not wrong:
+            return False
+    return True
+
+
 def trace(text, evidence, before=""):
     """Find the sentence of the paper behind a sentence of the answer.
 
@@ -157,6 +191,8 @@ def trace(text, evidence, before=""):
     known = numbers_in(evidence, True)
     nearby = numbers_in(f"{before} {text}", True) & known
     if not numbers_in(text) <= known | _sums(nearby):
+        return None
+    if misplaced(text, evidence, before):
         return None
     if _ABSENT.search(text):
         return []
