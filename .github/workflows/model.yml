@@ -8,6 +8,11 @@ on:
     paths: ["tools/model/**", "oxpecker/model/writing.py", ".github/workflows/model.yml"]
   workflow_dispatch:
 
+# A newer version makes the answers of an older one pointless.
+concurrency:
+  group: model
+  cancel-in-progress: true
+
 jobs:
   ask:
     runs-on: ubuntu-latest

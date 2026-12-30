@@ -20,13 +20,16 @@ from .summary import (
     direct,
     likely,
     numbers_in,
+    same_way,
     shared,
     turned_round,
 )
 from .words import say
 
 ROOM = 8000  # letters of the paper that the model reads for one answer
+OPENING = 1800  # letters at the start, about the length of an abstract
 SURE = 0.5  # with this part of its words in the paper, a sentence is backed
+LIKELY = 0.6  # a conclusion must be this close to one in the paper
 GROUND = 0.4  # with less of its words anywhere in the paper it was made up
 NONE = "NOT IN THE PAPER"  # what the model says if there is no answer
 # The end of a sentence: a full stop, a space and then a capital or number
@@ -35,6 +38,13 @@ _END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\u201c\"'(])")
 # in a full stop but not the sentence.
 _SHORT = re.compile(
     r"\b(?:vs|e\.g|i\.e|cf|ca|approx|al|figs?|spp?|no|dr|prof|st)\.$", re.I
+)
+# ", meaning the treatment worked": the model likes to add a conclusion.
+_SO = re.compile(
+    r",\s+(?:and )?(?:thus |thereby |therefore )?(?:meaning|which means"
+    r"|which shows|suggesting|showing|indicating|ensuring|proving)\b"
+    r"(.+?)[.]?$",
+    re.I,
 )
 # What the model may put before a line although it was told not to:
 # "- ", "2. " or "### "
@@ -60,13 +70,20 @@ def _fit(paper, ranked):
     ranked -- the same ones, the most useful first
 
     Returns:
-    Sentence objects in reading order. Each useful sentence brings the ones
+    Sentence objects in reading order. The opening is always there, because
+    the abstract says what matters most. Each useful sentence brings the ones
     around it, which often say what "it" or "this" is.
     """
     if _size(paper) <= ROOM:
         return paper
     place = {s.number: i for i, s in enumerate(paper)}
     kept, room = set(), ROOM
+    for s in paper:
+        room -= len(s.text) + 1
+        if room < ROOM - OPENING:
+            room += len(s.text) + 1
+            break
+        kept.add(s.number)
     for s in ranked:
         i = place[s.number]
         for near in paper[max(0, i - 1) : i + 2]:
@@ -146,11 +163,41 @@ def trace(text, evidence, before=""):
     )
     # The sentence that is most like it decides whether it says the opposite.
     if near and shared(text, near[:1]) >= SURE:
-        return None if turned_round(text, near[0].text) else near[:1]
+        if not turned_round(text, near[0].text):
+            return near[:1]
+        # "Untreated plots had more" is no reason to drop "treated plots had
+        # less", as long as another sentence says so.
+        for s in near[1:]:
+            if (
+                shared(text, [s]) >= GROUND
+                and same_way(text, s.text)
+                and not turned_round(text, s.text)
+            ):
+                return [s]
+        return None
     for sources in (near[:2], near[:3]):
         if shared(text, sources) >= SURE:
             return None if turned_round(text, near[0].text) else sources
     return []
+
+
+def sober(text, evidence):
+    """Take away a conclusion that the model hung on to a sentence.
+
+    Arguments:
+    text -- a sentence the model wrote
+    evidence -- the Sentence objects that it wrote from
+
+    Returns:
+    The sentence. It stays whole if the paper draws that conclusion too.
+    """
+    extra = _SO.search(text)
+    if not extra:
+        return text
+    near = closest(extra[1], evidence, 6)
+    if any(shared(extra[1], [s]) >= LIKELY for s in near):
+        return text
+    return text[: extra.start()] + "."
 
 
 def write(helper, task, evidence, question=""):
@@ -176,7 +223,7 @@ def write(helper, task, evidence, question=""):
     before = ""
     for sentence, first in split(text):
         opens = opens or first
-        sentence = direct(sentence, question)
+        sentence = sober(direct(sentence, question), evidence)
         if sentence in seen:
             continue
         seen.add(sentence)
@@ -203,7 +250,9 @@ def summarise(helper, found, part):
     """
     assert part in PARTS
     paper = [s for s in found if s.part]
-    evidence = _fit(paper, best_of(found, part))
+    # After the best sentences come the others from that side of the paper.
+    same = [s for s in paper if s.part == part]
+    evidence = _fit(paper, best_of(found, part) + same + paper)
     if not evidence:
         return [], 0
     return write(helper, say(f"prompt.{part}"), evidence)

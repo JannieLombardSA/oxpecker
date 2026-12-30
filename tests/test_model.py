@@ -1149,6 +1149,33 @@ class Summary(unittest.TestCase):
             "Rhinos ate more shrubs (58.9 % vs. 48.5 %) without elephants.",
         )
 
+    def test_conclusions_are_the_papers(self):
+        """The model may not add its own, and true findings stay."""
+        found = summary.sentences(
+            "Results\n\nControl plots had greater tree height and a greater "
+            "canopy area of shrubs than thinned plots. Thinning gave a "
+            "significant reduction in tree height and canopy area. The "
+            "number of black-thorn shrubs was greater by 21.7 % in plots "
+            "with aftercare."
+        )
+        model = Writer(
+            "Thinned plots had lower tree height and smaller canopy area. "
+            "Black-thorn shrubs increased by 21.7 % with aftercare, meaning "
+            "the treatment successfully stopped regrowth everywhere."
+        )
+        points, dropped, _ = writing.answer(model, found, "Does it work?")
+        self.assertEqual(
+            ([p.text for p in points], dropped),
+            (
+                [
+                    "Thinned plots had lower tree height and smaller canopy "
+                    "area.",
+                    "Black-thorn shrubs increased by 21.7 % with aftercare.",
+                ],
+                0,
+            ),
+        )
+
     def test_long_paper(self):
         """Of a long paper the model reads the parts that matter."""
         filler = "The plots were visited every month by the same two people."

@@ -91,7 +91,7 @@ _UP = re.compile(
     r"\b(?:increas|higher|more|greater|larger|rose|grew)\w*", re.I
 )
 _DOWN = re.compile(
-    r"\b(?:decreas|lower|less|fewer|smaller|declin|fell)\w*", re.I
+    r"\b(?:decreas|reduc|lower|less|fewer|smaller|declin|fell)\w*", re.I
 )
 # "no effect of", "did not differ", "without"
 _NOT = re.compile(r"\b(?:no|not|none|never|neither|nor|without)\b|n't\b", re.I)
@@ -365,6 +365,20 @@ def turned_round(text, backing):
     if not _NO_EFFECT.search(backing):
         return False
     return not _NOT.search(text) and not _SAME.search(text)
+
+
+def same_way(text, backing):
+    """Tell whether two sentences both speak of more, or both of less.
+
+    Arguments:
+    text, backing -- the sentences
+
+    Returns:
+    True if they share a direction.
+    """
+    return any(
+        way.search(text) and way.search(backing) for way in (_UP, _DOWN)
+    )
 
 
 def shared(text, sources):
