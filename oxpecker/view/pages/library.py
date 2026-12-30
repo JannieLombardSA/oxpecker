@@ -135,6 +135,10 @@ class LibraryPage(QWidget):
         wide = event.size().width() >= BAR_WIDTH
         self.chosen.setVisible(wide)
         self.all.setText(say("library.choose_all") if wide else "")
+        size = "wide" if wide else "narrow"
+        self.move.setText(say(f"library.bar.{size}.move"))
+        self.project.setText(say(f"library.bar.{size}.project"))
+        self.remove.setText(say(f"library.bar.{size}.take_out"))
         self.bar.layout().setStretch(1, int(wide))
 
     # ---- choosing many ----

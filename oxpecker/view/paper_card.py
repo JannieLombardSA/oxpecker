@@ -346,9 +346,9 @@ class PaperStrip(PaperCard):
         gone = not state.saved
         self.box.setContentsMargins(14, 8, 12, 8)
         self.box.setSpacing(6)
-        title = label(p["title"], "gone" if gone else "strong")
+        title = label(p["title"], "gone" if gone else "strong", True)
         about = " \u00b7 ".join((short_authors(p["authors"]), byline(p)))
-        left = column(title, label(about, "soft"))
+        left = column(title, label(about, "soft", True))
         left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(2)
         line = row()

@@ -39,12 +39,11 @@ PAPERS = {
         "What are the weak points of this?",
         "What did the work cost?",
     ),
-    "bush": (  # a review without experiments
-        "https://journals.ufs.ac.za/index.php/as/article/download/2000/"
-        "1964/3848",
-        "Should I clear all the bush or only thin it?",
-        "Why does bush encroachment happen?",
+    "bush": (
+        "https://www.nature.com/articles/s41598-022-26639-4.pdf",
+        "Does it help to thin the bush?",
         "Will it come back after I have thinned it?",
+        "How did they choose what to cut?",
         "How many elephants were counted?",
     ),
     "sleep": (  # a medical trial

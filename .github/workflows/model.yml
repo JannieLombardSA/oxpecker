@@ -30,6 +30,7 @@ jobs:
 
       - name: Ask
         run: |
+          set -o pipefail
           curl -s http://127.0.0.1:11434 || (ollama serve > /dev/null 2>&1 &)
           sleep 3
           python3 -u tools/model/try_model.py qwen3:4b ${{ matrix.paper }} \
