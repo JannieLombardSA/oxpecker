@@ -22,6 +22,7 @@ from ..model import (
     summary,
     update,
     websites,
+    writing,
 )
 from ..model import topic as tp
 from ..model.findings import Level
@@ -801,7 +802,7 @@ class AppViewModel(QObject):
             for part in summary.PARTS:
                 if job.stop:
                     return
-                yield (part, *summary.plain(helper, found, part))
+                yield (part, *writing.summarise(helper, found, part))
 
         self.jobs.start(
             "helper", work, lambda got: self.summarised.emit(path, *got)
@@ -828,7 +829,7 @@ class AppViewModel(QObject):
             A generator of one answer.
             """
             try:
-                yield summary.answer(helper, found, question, before)
+                yield writing.answer(helper, found, question, before)
             except NetError as e:
                 yield [], 0, str(e)
 

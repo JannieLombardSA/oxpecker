@@ -17,7 +17,7 @@ from .system import QUIET, program
 from .words import say
 
 HOME = "http://127.0.0.1:11434"  # where Ollama always listens
-CONTEXT = 12288  # room for the question and the answer, in tokens
+CONTEXT = 5120  # room for the question and the answer, in tokens
 ANSWER_WAIT = 900  # seconds; without a graphics card it can take minutes
 # Families that write well enough, best first. The number after the colon is
 # the size: "qwen3.5:4b" has 4 billion parameters.
@@ -114,13 +114,14 @@ class Helper:
         """
         self.name = name
 
-    def ask(self, rules, task, shape):
+    def ask(self, rules, task, shape=None):
         """Give the model a task.
 
         Arguments:
         rules -- how it must behave
         task -- what to do, with the sentences to work from
-        shape -- the JSON schema its answer must follow
+        shape -- the JSON schema its answer must follow, or None for
+            ordinary text
 
         Returns:
         The answer as text.
@@ -131,11 +132,12 @@ class Helper:
                 {"role": "system", "content": rules},
                 {"role": "user", "content": task},
             ],
-            "format": shape,
             "stream": False,
             "think": False,  # thinking aloud would take minutes
             "options": {"temperature": 0, "num_ctx": CONTEXT},
         }
+        if shape:
+            body["format"] = shape
         try:
             return self._send(body)
         except urllib.error.HTTPError as e:

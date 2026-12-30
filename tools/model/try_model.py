@@ -4,7 +4,7 @@ GitHub runs this (see .github/workflows/model.yml), because the ordinary
 tests only use a stand-in that always behaves. It prints the answers, so
 that a person can read them.
 
-Use: python3 tools/model/try_model.py qwen3:4b
+Use: python3 tools/model/try_model.py qwen3:4b rhino
 """
 
 import os
@@ -17,23 +17,50 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from oxpecker.model import layout, ollama, reflow, summary
+from oxpecker.model import layout, ollama, reflow, summary, writing
 
-# Papers with a free licence (CC BY), and what a researcher would ask
+# Free papers of different kinds, and what a researcher would ask. The last
+# question of each one is not answered in the paper.
 PAPERS = {
-    "https://journals.abcjournal.aosis.co.za/index.php/abc/article/"
-    "download/1051/1002": (
+    "scan": (  # an old scan with formulas
+        "https://journals.abcjournal.aosis.co.za/index.php/abc/article/"
+        "download/1051/1002",
         "How do you calculate transect length",
         "How do I work out the transect width?",
         "Is this better than the Domin-Krajina scale?",
         "How many quadrats did they use?",
         "What was the rainfall at the site?",
     ),
-    "https://journals.plos.org/plosone/article/file"
-    "?id=10.1371/journal.pone.0153639&type=printable": (
-        "So what did they find?",
-        "How did they collect the data?",
-        "What are the weak points?",
+    "rhino": (
+        "https://journals.plos.org/plosone/article/file"
+        "?id=10.1371/journal.pone.0069771&type=printable",
+        "So what did they find? Do elephants affect rhinos or not?",
+        "How did they work out what the animals ate?",
+        "What are the weak points of this?",
+        "What did the work cost?",
+    ),
+    "bush": (  # a review without experiments
+        "https://journals.ufs.ac.za/index.php/as/article/download/2000/"
+        "1964/3848",
+        "Should I clear all the bush or only thin it?",
+        "Why does bush encroachment happen?",
+        "Will it come back after I have thinned it?",
+        "How many elephants were counted?",
+    ),
+    "sleep": (  # a medical trial
+        "https://journals.plos.org/plosone/article/file"
+        "?id=10.1371/journal.pone.0244717&type=printable",
+        "Did the app work?",
+        "How many people took part and how many dropped out?",
+        "Can I trust this result?",
+        "Which blood tests were done?",
+    ),
+    "cameras": (  # full of terms from computing
+        "https://arxiv.org/pdf/2408.14348v3",
+        "How accurate must the model be before I can use it?",
+        "How many pictures do you need to train it?",
+        "What does this mean for my own camera traps?",
+        "What did the cameras cost?",
     ),
 }
 
@@ -78,28 +105,23 @@ class Loud(ollama.Helper):
         rules, task, shape -- as in Helper.ask()
         """
         said = super().ask(rules, task, shape)
-        print(f"  raw: {said}")
+        print("  raw:", said.replace("\n", "\n       "))
         return said
 
 
 def main():
-    """Ask everything and print it."""
+    """Ask everything about one paper and print it."""
     helper = Loud(sys.argv[1])
-    for address, questions in PAPERS.items():
-        print(f"\n\n========== {address}")
-        try:
-            found = fetch(address)
-        except OSError as e:
-            print("not downloaded:", e)
-            continue
-        print(len(found), "sentences", sum(len(s.text) for s in found))
-        for question in questions:
-            start = time.time()
-            points, dropped, _ = summary.answer(helper, found, question)
-            show(question, points, dropped, start)
-        for part in summary.PARTS:
-            start = time.time()
-            show(part, *summary.plain(helper, found, part), start)
+    address, *questions = PAPERS[sys.argv[2]]
+    found = fetch(address)
+    print(len(found), "sentences", sum(len(s.text) for s in found), "letters")
+    for question in questions:
+        start = time.time()
+        points, dropped, _ = writing.answer(helper, found, question)
+        show(question, points, dropped, start)
+    for part in summary.PARTS:
+        start = time.time()
+        show(part, *writing.summarise(helper, found, part), start)
 
 
 main()

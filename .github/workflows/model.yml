@@ -5,13 +5,17 @@ name: Real model
 on:
   push:
     branches: [main]
-    paths: ["tools/model/**", ".github/workflows/model.yml"]
+    paths: ["tools/model/**", "oxpecker/model/writing.py"]
   workflow_dispatch:
 
 jobs:
   ask:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        paper: [scan, rhino, bush, sleep, cameras]
     steps:
       - uses: actions/checkout@v4
 
@@ -23,4 +27,4 @@ jobs:
           ollama pull qwen3:4b
 
       - name: Ask
-        run: python3 -u tools/model/try_model.py qwen3:4b
+        run: python3 -u tools/model/try_model.py qwen3:4b ${{ matrix.paper }}
