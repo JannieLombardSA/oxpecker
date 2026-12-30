@@ -422,23 +422,22 @@ class Windows(unittest.TestCase):
         self.shot("08-summary-quick")
         panel = reader.panel.summary
         panel.kind.choose("plain")
-        panel.draw()
-        self.wait(lambda: len(panel.plain) == 4)
-        self.assertEqual(panel.dropped, 4)
+        self.wait(lambda: len(panel.vm.plain) == 4)
+        self.assertEqual(panel.vm.dropped, 4)
         self.assertNotIn(
-            "87", " ".join(p.text for v in panel.plain.values() for p in v)
+            "87", " ".join(p.text for v in panel.vm.plain.values() for p in v)
         )
         self.shot("09-summary-plain")
         reader.explain(
             "generalised linear mixed model",
             "We analysed the counts with a generalised linear mixed model.",
         )
-        self.wait(lambda: len(reader.panel.talk.entries) == 1)
+        self.wait(lambda: len(reader.panel.talk.vm.entries) == 1)
         self.shot("10-explain")
         reader.explain(
             "Jacobs' index", "Selection was estimated with Jacobs' index."
         )
-        self.wait(lambda: len(reader.panel.talk.entries) == 2)
+        self.wait(lambda: len(reader.panel.talk.vm.entries) == 2)
         self.shot("11-explain-unknown")
         self.w.resize(640, 760)
         self.shot("12-narrow-reader")
@@ -595,7 +594,7 @@ class Windows(unittest.TestCase):
         reader = self.w.pages["reader"]
         reader._toggle_summary()
         self.shot("37-set-up")
-        self.assertIsNone(reader.panel.summary.helper)
+        self.assertIsNone(reader.panel.summary.vm.helper)
         self.app.helper_news.emit((700, 2740))
         self.shot("38-set-up-going")
 
@@ -699,9 +698,9 @@ class Windows(unittest.TestCase):
         self.w.read(paper)
         reader = self.w.pages["reader"]
         reader._toggle_summary()
-        self.wait(lambda: reader.panel.summary.helper)
-        self.assertIsInstance(reader.panel.summary.helper, ollama.Helper)
-        self.wait(lambda: len(reader.panel.summary.plain) == 4)
+        self.wait(lambda: reader.panel.summary.vm.helper)
+        self.assertIsInstance(reader.panel.summary.vm.helper, ollama.Helper)
+        self.wait(lambda: len(reader.panel.summary.vm.plain) == 4)
         talk = reader.panel.talk
         reader.panel.tabs.choose("ask")
         self.shot("32-ask-start")
@@ -709,10 +708,10 @@ class Windows(unittest.TestCase):
         talk._send()
         self.assertEqual(talk.question.text(), "")  # ready for the next one
         self.shot("33-ask-waiting")
-        self.wait(lambda: len(talk.entries) == 1)
+        self.wait(lambda: len(talk.vm.entries) == 1)
         self.assertIn("qwen3:4b", self.words(talk))
-        talk.ask("And why is that?")
-        self.wait(lambda: len(talk.entries) == 2)
+        talk.vm.ask("And why is that?")
+        self.wait(lambda: len(talk.vm.entries) == 2)
         self.assertIn("Can I use this or not?", Handler.asked[-1])
         self.shot("34-ask-answers")
         self.w.resize(640, 800)
@@ -720,7 +719,7 @@ class Windows(unittest.TestCase):
         # The conversation is still there when the paper is opened again.
         self.w.go("library")
         self.w.read(paper)
-        self.assertEqual(len(talk.entries), 2)
+        self.assertEqual(len(talk.vm.entries), 2)
 
     @staticmethod
     def words(widget):
@@ -732,12 +731,12 @@ class Windows(unittest.TestCase):
         paper = self.in_library()
         self.w.read(paper)
         reader = self.w.pages["reader"]
-        self.wait(lambda: reader.blocks)
+        self.wait(lambda: reader.vm.blocks)
         self.assertEqual(reader.mode.value, "pages")
         self.shot("30-as-printed")
         n = self.w.projects.create("Chapter 2: diet")
         self._highlight(reader.view)
-        reader._quote(n, "Black rhinos took 64 %", 1)
+        reader.vm.quote(n, "Black rhinos took 64 %", 1)
         reader.mode.choose("book")
         self.assertIn("Methods", reader.book.toPlainText())
         self.shot("31-easy-reading")

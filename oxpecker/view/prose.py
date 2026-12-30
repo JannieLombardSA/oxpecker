@@ -5,6 +5,7 @@ from html import escape
 from PyQt6.QtCore import Qt
 
 from ..model.words import say
+from ..viewmodel.answers import runs
 from . import theme
 from .widgets import rich_label
 
@@ -13,30 +14,6 @@ READABLE = (
     Qt.TextInteractionFlag.TextSelectableByMouse
     | Qt.TextInteractionFlag.LinksAccessibleByMouse
 )
-
-
-def _runs(points):
-    """Join sentences that come from the same page.
-
-    Arguments:
-    points -- a list of Point
-
-    Returns:
-    A list of (text, sentence, opens). The sentence is None if the place in
-    the paper is not known. Five sentences from page 3 need one
-    link to page 3, and not five.
-    """
-    out = []
-    for p in points:
-        source = p.sources[0] if p.sources else None
-        last = out[-1][1] if out else None
-        same = last and source and last.page == source.page
-        if out and not p.opens and (same or not (source or last)):
-            text, first, opens = out[-1]
-            out[-1] = (f"{text} {p.text}", first, opens)
-        else:
-            out.append((p.text, source, p.opens))
-    return out
 
 
 def prose(points, go_to):
@@ -49,8 +26,8 @@ def prose(points, go_to):
     Returns:
     A label.
     """
-    runs, paragraphs = _runs(points), []
-    for i, (text, source, opens) in enumerate(runs):
+    parts, paragraphs = runs(points), []
+    for i, (text, source, opens) in enumerate(parts):
         link = escape(text)
         if source:
             words = escape(say("summary.page", n=source.page))
@@ -75,19 +52,6 @@ def prose(points, go_to):
     out.setOpenExternalLinks(False)
     out.setTextInteractionFlags(READABLE)
     out.linkActivated.connect(
-        lambda n: go_to(runs[int(n)][1].text, runs[int(n)][1].page)
+        lambda n: go_to(parts[int(n)][1].text, parts[int(n)][1].page)
     )
     return out
-
-
-def as_text(points):
-    """Return points as plain text with page numbers.
-
-    Arguments:
-    points -- a list of Point
-    """
-    out = ""
-    for text, source, opens in _runs(points):
-        page = f" ({say('summary.page', n=source.page)})" if source else ""
-        out += ("\n\n" if opens else " ") + text + page
-    return out.strip()

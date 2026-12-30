@@ -13,17 +13,18 @@ SUMMARY, ASK = "summary", "ask"
 class AssistantPanel(QWidget):
     """Shows either the summary or the conversation."""
 
-    def __init__(self, app, nav, go_to):
+    def __init__(self, summary, talk, nav, go_to):
         """Make the panel.
 
         Arguments:
-        app -- the AppViewModel
+        summary -- the SummaryViewModel
+        talk -- the TalkViewModel
         nav -- the main window
         go_to -- shows a sentence in the paper
         """
         super().__init__()
-        self.summary = SummaryPanel(app, nav, go_to)
-        self.talk = TalkPanel(app, nav, self.summary, go_to)
+        self.summary = SummaryPanel(summary, nav, go_to)
+        self.talk = TalkPanel(talk, nav, go_to)
         self.tabs = Chips(
             [(n, say(f"talk.{n}")) for n in (SUMMARY, ASK)], SUMMARY
         )
@@ -47,6 +48,7 @@ class AssistantPanel(QWidget):
         self.stack.setCurrentIndex(int(name == ASK))
         if name == ASK:
             self.talk.question.setFocus()
+        self.start()
 
     def open(self, paper, path):
         """Prepare for another paper.
@@ -55,14 +57,20 @@ class AssistantPanel(QWidget):
         paper -- the paper dictionary
         path -- its PDF
         """
-        self.talk.open(paper)
-        self.summary.open(paper, path)
+        self.talk.vm.open(paper)
+        self.summary.vm.open(paper, path)
         if not self.isHidden():
-            self.summary.start()
+            self.start()
 
     def start(self):
-        """Read the paper and show the summary."""
-        self.summary.start()
+        """Read the paper, and summarise it if that is what is shown.
+
+        A question gets its answer sooner without a summary before it.
+        """
+        if self.tabs.value == SUMMARY:
+            self.summary.vm.start()
+        else:
+            self.summary.vm.read()
 
     def explain(self, text, around):
         """Explain a text that was highlighted in the paper.
@@ -72,4 +80,4 @@ class AssistantPanel(QWidget):
         around -- the paragraph it stands in
         """
         self.tabs.choose(ASK)
-        self.talk.explain(text, around)
+        self.talk.vm.explain(text, around)

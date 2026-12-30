@@ -12,7 +12,6 @@ from PyQt6.QtGui import QColor, QKeySequence, QPainter
 from PyQt6.QtPdf import QPdfDocument, QPdfPageRenderer, QPdfSearchModel
 from PyQt6.QtWidgets import QAbstractScrollArea, QApplication
 
-from ..model.marking import Marking
 from . import theme
 
 GAP = 12  # pixels between pages
@@ -29,8 +28,12 @@ class PrintedPages(QAbstractScrollArea):
     turned = pyqtSignal(int)  # the page in view, from 0
     found = pyqtSignal(int)  # how often the words were found
 
-    def __init__(self):
-        """Make the view, without a document."""
+    def __init__(self, marking):
+        """Make the view, without a document.
+
+        Arguments:
+        marking -- the Marking, which knows the words
+        """
         super().__init__()
         self.doc = QPdfDocument(self)
         self.search = QPdfSearchModel(self)
@@ -46,7 +49,7 @@ class PrintedPages(QAbstractScrollArea):
         # Kept here: asking the PDF has to wait while a page is being drawn.
         self.sizes = []  # of each page, in points
         self.places = []  # the place of each page, before scrolling
-        self.marking = Marking()  # the words, and what is highlighted
+        self.marking = marking  # the words, and what is highlighted
         self.began = None  # the word where the mouse was pressed
         self.pressed = self.mouse = QPointF()
         self.scroller = QTimer(self)
@@ -56,18 +59,19 @@ class PrintedPages(QAbstractScrollArea):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     # ---- the document ----
-    def open(self, path):
+    def open(self, path, marking):
         """Load a PDF.
 
         Arguments:
         path -- the file
+        marking -- its Marking, which has no words yet
 
         Returns:
         How many pages it has.
         """
         self.drawn.clear()
         self.asked.clear()
-        self.marking, self.began = Marking(), None
+        self.marking, self.began = marking, None
         self.hit, self.now = -1, 0
         self.search.setSearchString("")
         self.doc.load(str(path))
@@ -244,13 +248,13 @@ class PrintedPages(QAbstractScrollArea):
         painter.restore()
 
     # ---- highlighting ----
-    def set_words(self, pages):
-        """Take the places of the words. Until then nothing can be chosen.
+    def set_marking(self, marking):
+        """Take the words. Until then nothing can be highlighted.
 
         Arguments:
-        pages -- for each page, its words
+        marking -- the Marking with the words of the paper
         """
-        self.marking = Marking(pages)
+        self.marking, self.began = marking, None
         self.viewport().update()
 
     def _word(self, position):

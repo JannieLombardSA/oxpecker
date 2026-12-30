@@ -1,0 +1,244 @@
+"""VIEW-MODEL: a conversation about the paper that is open."""
+
+import time
+
+from PyQt6.QtCore import QObject, pyqtSignal
+
+from ..model import explain, projects
+from ..model.review import paper_key
+from ..model.words import count, say
+from .answers import as_text, pack, unpack
+
+SHORT = 120  # letters of a highlighted text that are repeated
+
+
+class TalkViewModel(QObject):
+    """The questions and answers. They are kept with the paper.
+
+    An entry is a dictionary with "question" and, once there is an answer,
+    any of "points", "said", "terms", "note" and "small".
+    """
+
+    changed = pyqtSignal()  # draw the conversation again
+    asked = pyqtSignal()  # a question was added
+    replied = pyqtSignal()  # its answer was added
+
+    def __init__(self, app, summary, projects_vm):
+        """Start without a paper.
+
+        Arguments:
+        app -- the AppViewModel
+        summary -- the SummaryViewModel, which reads the paper
+        projects_vm -- the ProjectsViewModel
+        """
+        super().__init__()
+        self.app, self.summary, self.projects = app, summary, projects_vm
+        self.key, self.entries = "", []
+        self.pending = None  # the entry that waits for its answer
+        self.asked_at = 0.0
+        summary.ready.connect(self._go_on)
+        app.answered.connect(self._answered)
+        app.explained.connect(self._explained)
+
+    def open(self, paper):
+        """Take the conversation about another paper.
+
+        Arguments:
+        paper -- the paper dictionary
+        """
+        self.key = paper_key(paper)
+        self.entries = self.app.store.talk(self.key)
+        self.pending = None
+        self.changed.emit()
+
+    def clear(self):
+        """Start again with an empty conversation."""
+        self.entries = []
+        self.app.store.save_talk(self.key, [])
+        self.changed.emit()
+
+    def waited(self):
+        """Return how long the model has been busy, in words."""
+        n = round(time.monotonic() - self.asked_at)
+        return say("talk.thinking", n=n)
+
+    # ---- asking ----
+    def ask(self, question):
+        """Ask a question.
+
+        Arguments:
+        question -- the question
+
+        Returns:
+        False if it is empty, or if another one waits for its answer.
+        """
+        question = question.strip()
+        return bool(question) and self._wait_for({"question": question})
+
+    def explain(self, text, around):
+        """Explain a text that was highlighted in the paper.
+
+        Arguments:
+        text -- what was highlighted
+        around -- the paragraph it stands in
+        """
+        short = text if len(text) <= SHORT else text[:SHORT] + "\u2026"
+        self._wait_for(
+            {
+                "question": say("talk.explain", text=short),
+                "text": text,
+                "around": around,
+                "terms": explain.lookup(text),
+            }
+        )
+
+    def _wait_for(self, entry):
+        """Take a question, and get its answer.
+
+        Arguments:
+        entry -- the question
+
+        Returns:
+        False if another one waits for its answer.
+        """
+        if self.pending:
+            return False
+        self.pending = entry
+        self.asked_at = time.monotonic()
+        self.changed.emit()
+        self.asked.emit()
+        if self.summary.found is None:
+            self.summary.read()  # _go_on() follows when it is ready
+        else:
+            self._go_on()
+        return True
+
+    def _go_on(self):
+        """Give the question to the model, now that the paper was read."""
+        entry, helper = self.pending, self.summary.helper
+        if not entry or entry.get("sent"):
+            return
+        entry["sent"] = True
+        if "text" not in entry:
+            before = [
+                (e["question"], self.as_text(e, False))
+                for e in self.entries
+                if e.get("points") and not e.get("near")
+            ]
+            found = self.summary.found
+            self.app.ask(helper, found, entry["question"], before, entry)
+        elif helper:
+            title = self.summary.paper["title"]
+            text, around = entry["text"], entry["around"]
+            self.app.explain(helper, text, around, title)
+        else:
+            if not entry["terms"]:
+                entry["note"] = say("explain.nothing")
+            self._done(entry)
+
+    def stop(self):
+        """Do not wait any longer."""
+        entry = self.pending
+        if entry:
+            entry.update(note=say("talk.stopped"), terms=[])
+            self._done(entry)
+
+    def _answered(self, entry, points, dropped, near):
+        """Keep the answer to a question.
+
+        Arguments:
+        entry -- the question
+        points -- a list of Point
+        dropped -- how many sentences did not pass the check
+        near -- the paper's own sentences that come closest, as points, or
+            words that say what went wrong
+        """
+        if entry is not self.pending:
+            return  # stopped, or another paper was opened
+        helper, small = self.summary.helper, []
+        if isinstance(near, str):
+            entry["note"], near = near, []
+        elif not points:
+            key = "no_answer" if not near else "no_clear" if helper else ""
+            entry["note"] = say(f"summary.{key or 'closest'}")
+            if key == "no_clear":
+                entry["note"] += " " + say("summary.closest")
+            for p in near:
+                p.opens = True
+        entry["near"] = not points
+        entry["points"] = pack(points or near)
+        if dropped:
+            small.append(count("summary.dropped", dropped))
+        if any(not p.sources for p in points):
+            small.append(say("summary.no_page"))
+        if points:
+            small.append(say("talk.by", name=helper.name))
+        elif not helper:
+            small.append(say("summary.no_model"))
+        entry["small"] = small
+        self._done(entry)
+
+    def _explained(self, asked, text):
+        """Keep what the model says about the highlighted text.
+
+        Arguments:
+        asked -- the highlighted text the answer is about
+        text -- the explanation, or an empty text if there is none
+        """
+        entry = self.pending
+        if entry and entry.get("text") == asked:
+            entry["said"] = text
+            if text:
+                entry["small"] = [say("explain.plain_help")]
+            else:
+                entry["note"] = say("explain.failed")
+            self._done(entry)
+
+    def _done(self, entry):
+        """Keep an answer.
+
+        Arguments:
+        entry -- the question with its answer
+        """
+        for name in ("sent", "around"):
+            entry.pop(name, None)
+        self.pending = None
+        self.entries.append(entry)
+        self.app.store.save_talk(self.key, self.entries)
+        self.changed.emit()
+        self.replied.emit()
+
+    # ---- keeping it ----
+    @staticmethod
+    def points(entry):
+        """Return the sentences of an answer as a list of Point.
+
+        Arguments:
+        entry -- the question with its answer
+        """
+        return unpack(entry.get("points", []))
+
+    def as_text(self, entry, with_question=True):
+        """Return an answer as plain text.
+
+        Arguments:
+        entry -- the question with its answer
+        with_question -- True to put the question above it
+        """
+        parts = [entry["question"]] if with_question else []
+        parts += [f"{t['title']}: {t['text']}" for t in entry.get("terms", [])]
+        parts.append(as_text(self.points(entry)))
+        parts.append(entry.get("said", ""))
+        return "\n\n".join(p for p in parts if p)
+
+    def add_to(self, number, entry):
+        """Put an answer in a project.
+
+        Arguments:
+        number -- the project
+        entry -- the question with its answer
+        """
+        kind = projects.PAPER if entry.get("near") else projects.AI
+        text, paper = self.as_text(entry), self.summary.paper
+        self.projects.add_note(kind, text, paper, 0, number)
+        self.app.told.emit(say("talk.added"))

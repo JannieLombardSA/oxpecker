@@ -1,7 +1,5 @@
 """VIEW: read a paper, and get a summary of it beside the text."""
 
-from pathlib import Path
-
 from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import (
     QImage,
@@ -26,9 +24,10 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ...model import projects, reflow
-from ...model.review import paper_key
 from ...model.words import say
+from ...viewmodel.reader_vm import ReaderViewModel
+from ...viewmodel.summary_vm import SummaryViewModel
+from ...viewmodel.talk_vm import TalkViewModel
 from ..widgets import Chips, Flow, button, column, empty, label
 from .assistant_panel import AssistantPanel
 
@@ -46,7 +45,6 @@ LOOKS = {
     "dark": ("#1e1f22", "#d6d6d6"),
 }
 NARROW = 760  # pixels; below this the summary goes under the text
-SMALLEST, LARGEST = 9, 28  # letter size in points
 
 
 class ReaderPage(QWidget):
@@ -61,11 +59,11 @@ class ReaderPage(QWidget):
         """
         super().__init__()
         self.setObjectName("page")
-        self.app, self.nav, self.store = app, nav, app.store
-        self.paper, self.path = None, ""
-        self.blocks, self.pictures = None, {}  # for easy reading
+        self.nav, self.vm = nav, ReaderViewModel(app, nav.projects)
+        summary = SummaryViewModel(app, nav.projects)
+        talk = TalkViewModel(app, summary, nav.projects)
+        self.pictures = {}  # for easy reading
         self.room = 0  # the width that the pictures were made for
-        self.spot = 0.0  # where easy reading goes on, once it is ready
         self.title = label("", "strong", wide=True)
         self.book = QTextBrowser()
         self.book.setOpenLinks(False)
@@ -77,9 +75,9 @@ class ReaderPage(QWidget):
         self._make_bar()
         if PrintedPages:
             self._make_pages()
-        app.laid_out.connect(self._laid_out)
-        app.words_read.connect(self._words_read)
-        self.panel = AssistantPanel(app, nav, self.show_sentence)
+        self.vm.book_ready.connect(self._book_ready)
+        self.vm.words_ready.connect(self._words_ready)
+        self.panel = AssistantPanel(summary, talk, nav, self.show_sentence)
         self.panel.hide()
         self.refit = QTimer(self, singleShot=True, interval=250)
         self.refit.timeout.connect(self._refit)
@@ -109,11 +107,10 @@ class ReaderPage(QWidget):
 
     def _make_bar(self):
         """Make the row of controls above the text."""
-        s = self.store.settings
         modes = [(BOOK, say("reader.book"))]
         if PrintedPages:
             modes.insert(0, (PAGES, say("reader.pages")))
-        start = s["reader_view"] if s["reader_view"] in dict(modes) else BOOK
+        start = self.vm.way if self.vm.way in dict(modes) else BOOK
         self.mode = Chips(modes, start)
         self.mode.changed.connect(self._set_mode)
         smaller = button(say("reader.smaller"), lambda: self._resize(-1))
@@ -121,9 +118,7 @@ class ReaderPage(QWidget):
         self.look = QComboBox()
         for name in LOOKS:
             self.look.addItem(say(f"reader.looks.{name}"), name)
-        self.look.setCurrentIndex(
-            max(0, self.look.findData(s["reader_theme"].lower()))
-        )
+        self.look.setCurrentIndex(max(0, self.look.findData(self.vm.look)))
         self.look.currentIndexChanged.connect(self._set_look)
         self.page = QSpinBox()
         self.page.setPrefix(say("reader.page"))
@@ -154,7 +149,7 @@ class ReaderPage(QWidget):
 
     def _make_pages(self):
         """Make the view with the printed pages."""
-        self.view = PrintedPages()
+        self.view = PrintedPages(self.vm.marking)
         self.view.turned.connect(self._page_turned)
         self.view.found.connect(self._show_hits)
         self.page.valueChanged.connect(self._go_to)
@@ -173,20 +168,18 @@ class ReaderPage(QWidget):
         Returns:
         True, or False if the PDF is gone.
         """
-        if not Path(path).is_file():
-            return False
         self.remember()
-        self.paper, self.path = paper, str(path)
+        if not self.vm.open(paper, path):
+            return False
         self.title.setText(paper["title"])
         self.find.clear()
         self.nothing.hide()
         self.whole.show()
-        self.blocks, self.pictures = None, {}
-        self.book.setHtml(f"<p>{say('reader.working')}</p>")
-        page, self.spot = self.store.spot(self.path)
+        self.pictures = {}
+        self._write_book(0)
+        page = self.vm.page
         if PrintedPages:
-            n = self.view.open(path)
-            self.app.read_words(self.path)
+            n = self.view.open(path, self.vm.marking)
             self.page.blockSignals(True)
             self.page.setRange(1, max(1, n))
             self.page.setSuffix(say("reader.of", n=n))
@@ -194,39 +187,20 @@ class ReaderPage(QWidget):
             self.page.blockSignals(False)
             self.view.go_to(page)
         self._show_mode()
-        self.app.lay_out(self.path)
-        self.panel.open(paper, self.path)
-        self.store.save_settings(last_read=paper_key(paper))
+        self.vm.load()
+        self.panel.open(paper, self.vm.path)
         return True
 
-    def _words_read(self, path, pages):
-        """Let the person highlight text, once its places are known.
-
-        Arguments:
-        path -- the PDF it is about
-        pages -- the words of each page
-        """
-        if path == self.path and PrintedPages:
-            self.view.set_words(pages)
+    def _words_ready(self):
+        """Let the person highlight text, now that its places are known."""
+        if PrintedPages:
+            self.view.set_marking(self.vm.marking)
 
     # ---- easy reading ----
-    def _laid_out(self, path, blocks, folder):
-        """Show the paper for easy reading, once it is worked out.
-
-        Arguments:
-        path -- the PDF it is about
-        blocks -- the parts of the paper
-        folder -- where their pictures are
-        """
-        if path != self.path:
-            return  # the person has opened another paper since
-        self.blocks = blocks
-        self.pictures = {
-            i: QImage(str(folder / f"{i}.png"))
-            for i, b in enumerate(blocks)
-            if b.kind == "picture"
-        }
-        self._write_book(self.spot)
+    def _book_ready(self):
+        """Show the paper for easy reading, now that it is worked out."""
+        self.pictures = {i: QImage(f) for i, f in self.vm.pictures.items()}
+        self._write_book(self.vm.spot)
 
     def _write_book(self, spot):
         """Put the paper in the easy-reading view.
@@ -234,20 +208,15 @@ class ReaderPage(QWidget):
         Arguments:
         spot -- where to go on reading, from 0 to 1
         """
-        if not self.blocks:
-            if self.blocks is not None:
-                self.book.setHtml(f"<p>{say('reader.is_scan')}</p>")
-            return
         document = self.book.document()
         kind = QTextDocument.ResourceType.ImageResource
         document.clear()
         for i, picture in self.pictures.items():
             document.addResource(kind, QUrl(f"picture:{i}"), picture)
         sizes = {i: (p.width(), p.height()) for i, p in self.pictures.items()}
-        note = f"<p class='small'>{say('reader.from_pdf')}</p>"
         room = max(200, self.book.viewport().width() - 30)
         self.room = room
-        self.book.setHtml(note + reflow.to_html(self.blocks, sizes, room))
+        self.book.setHtml(self.vm.html(sizes, room))
         # Lay the text out now, or the place to go to is not known yet.
         document.documentLayout().documentSize()
         bar = self.book.verticalScrollBar()
@@ -257,7 +226,7 @@ class ReaderPage(QWidget):
         """Fit the pictures to the new width of the text."""
         self._margins()
         room = max(200, self.book.viewport().width() - 30)
-        if self.blocks and room != self.room:
+        if self.vm.blocks and room != self.room:
             bar = self.book.verticalScrollBar()
             place = self.book.textCursor()
             start, end = place.anchor(), place.position()
@@ -297,17 +266,17 @@ class ReaderPage(QWidget):
 
     def remember(self):
         """Save where the person stopped reading."""
-        if self.path:
+        if self.vm.path:
             bar = self.book.verticalScrollBar()
             most = bar.maximum()
             spot = bar.value() / most if most else 0.0
-            self.store.save_spot(self.path, self.page.value() - 1, spot)
+            self.vm.remember(self.page.value() - 1, spot)
 
     # ---- how it looks ----
     def _style(self):
         """Give the book view its colours and letter size."""
         back, ink = LOOKS[self.look.currentData()]
-        size = self.store.settings["reader_size"]
+        size = self.vm.size
         bar = self.book.verticalScrollBar()
         most = bar.maximum()
         spot = bar.value() / most if most else 0
@@ -333,7 +302,7 @@ class ReaderPage(QWidget):
 
     def _margins(self):
         """Keep the lines at about 60 letters, also in a wide window."""
-        width = self.store.settings["reader_size"] * 48  # pixels
+        width = self.vm.size * 48  # pixels
         side = max(16, (self.book.width() - width) // 2)
         self.book.setViewportMargins(side, 12, side, 12)
 
@@ -358,9 +327,7 @@ class ReaderPage(QWidget):
         step -- 1 or -1
         """
         if self.stack.currentIndex() == 0:
-            size = self.store.settings["reader_size"] + step
-            size = max(SMALLEST, min(LARGEST, size))
-            self.store.save_settings(reader_size=size)
+            self.vm.resize(step)
             self._style()
             return
         self.view.resize_pages(step)
@@ -371,7 +338,7 @@ class ReaderPage(QWidget):
         Arguments:
         _index -- the place of the choice, which is not needed
         """
-        self.store.save_settings(reader_theme=self.look.currentData())
+        self.vm.look = self.look.currentData()
         self._style()
 
     def _set_mode(self, name):
@@ -380,7 +347,7 @@ class ReaderPage(QWidget):
         Arguments:
         name -- BOOK or PAGES
         """
-        self.store.save_settings(reader_view=name)
+        self.vm.way = name
         self._show_mode(name)
 
     def _show_mode(self, name=None):
@@ -459,7 +426,7 @@ class ReaderPage(QWidget):
         text = cursor.selectedText().replace("\u2029", " ").strip()
         around = cursor.block().text()
         spot = self.book.viewport().mapToGlobal(place)
-        self._show_menu(text, around, self._page_of(text), spot)
+        self._show_menu(text, around, self.vm.page_of(text), spot)
 
     def _pages_menu(self, place):
         """Show the menu for text that is highlighted on a printed page.
@@ -470,21 +437,6 @@ class ReaderPage(QWidget):
         spot = self.view.mapToGlobal(place)
         text, page = self.view.text(), self.view.page_of_text()
         self._show_menu(text, self.view.around(), page, spot)
-
-    def _page_of(self, text):
-        """Find the page of a text from easy reading.
-
-        Arguments:
-        text -- what is highlighted
-
-        Returns:
-        The page, from 1, or 0 if it is not known.
-        """
-        start = " ".join(text.split()[:6])
-        for b in self.blocks or []:
-            if start and start in b.text:
-                return b.page
-        return 0
 
     def _show_menu(self, text, around, page, spot):
         """Show what can be done with highlighted text.
@@ -507,21 +459,9 @@ class ReaderPage(QWidget):
         )
         self.nav.project_menu(
             menu.addMenu(say("project.quote")),
-            lambda number: self._quote(number, text, page),
+            lambda number: self.vm.quote(number, text, page),
         )
         menu.exec(spot)
-
-    def _quote(self, number, text, page):
-        """Save highlighted text in a project.
-
-        Arguments:
-        number -- the project
-        text -- the text, word for word
-        page -- the page it stands on, or 0
-        """
-        vm = self.nav.projects
-        vm.add_note(projects.PAPER, text, self.paper, page, number)
-        self.app.told.emit(say("project.quote_saved"))
 
     def explain(self, text, around=""):
         """Explain a text beside the paper.
@@ -530,9 +470,10 @@ class ReaderPage(QWidget):
         text -- what was highlighted
         around -- the paragraph it stands in
         """
-        if self.panel.isHidden():
-            self._toggle_summary()
+        hidden = self.panel.isHidden()
         self.panel.explain(text, around)
+        if hidden:
+            self._toggle_summary()
 
     # ---- summary ----
     def _toggle_summary(self):
