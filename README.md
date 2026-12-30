@@ -27,6 +27,8 @@ Find research papers, see whether they can be trusted, read them, and do a prope
 - **Reports and guidelines.** In a guided review, add what is in no database by hand or from a file, together with where, when and how you found it. The flow diagram keeps these apart from the papers that came from databases.
 - **Work with other databases.** Import reference lists (RIS, BibTeX, CSV) from Zotero, Scopus, Web of Science and others, and use or copy search strings for Scopus and Web of Science.
 - **Academy.** Six courses with 31 lessons: what a review is, asking a question, searching, choosing papers fairly, the scoping review, and the research proposal. Every lesson has an example, something to try, a part for your own project, and questions that come back later. The sources are peer-reviewed papers and published books.
+- **Feedback.** Every lesson ends with a score and advice. Written answers are compared with the points that a good answer has. A model on your own computer does this if there is one, and otherwise you do it yourself.
+- **Files in order.** Papers, projects, reviews and exports each have a fixed folder and a clear name with the author and year, or the date and version. *Settings* can put older files in order, and undo it.
 - **Difficult words.** A term with a question mark is explained where it stands, with one click.
 
 ## Summaries in plain words (optional)

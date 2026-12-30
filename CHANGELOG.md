@@ -1,8 +1,8 @@
 # Changelog
 
-All notable changes to Oxpecker are recorded in this file. Every version is available for Linux and Windows from 1.3.0 onwards.
+All notable changes to Oxpecker are recorded in this file. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
-## Unreleased
+## 1.7.0
 
 ### Added
 
@@ -10,7 +10,7 @@ All notable changes to Oxpecker are recorded in this file. Every version is avai
 - Projects: every note about a paper shows its citation and full reference in the selected style, and can be copied with its citation. This also applies to existing notes.
 - Projects: notes can be saved as a Word (.docx) or LibreOffice (.odt) document, for the whole project or for one section, with a list of the works cited.
 - Academy: every lesson ends with a score and advice, and every course shows which lessons to look at again.
-- Academy: every lesson has an exercise. Written answers are assessed point by point, with an overall result, and can be improved and checked again.
+- Academy: every lesson has an exercise. Written answers are assessed point by point, with an overall result, and can be improved and checked again. A language model on the computer does this if one is installed; otherwise readers compare their answer with the points themselves.
 - Academy: the questions about the reader's own study say exactly what to write, with an example.
 - Files: all files are kept in a fixed folder structure (literature by type of document, projects, reviews and exports) with consistent names, dates and version numbers. A README in the folder explains the structure.
 - Settings: existing files can be moved into this structure. The changes are shown first and can be undone. No files are deleted.
