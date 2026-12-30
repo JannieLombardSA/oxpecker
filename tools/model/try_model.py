@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from oxpecker.model import layout, ollama, reflow, summary, writing
+from copris.model import layout, ollama, reflow, summary, writing
 
 # Free papers of different kinds, and what a researcher would ask. The last
 # question of each one is not answered in the paper.
@@ -87,7 +87,7 @@ def fetch(address):
     address -- where the PDF is
     """
     asked = urllib.request.Request(
-        address, headers={"User-Agent": "Mozilla/5.0 (oxpecker test)"}
+        address, headers={"User-Agent": "Mozilla/5.0 (copris test)"}
     )
     path = Path(tempfile.mkdtemp()) / "paper.pdf"
     with urllib.request.urlopen(asked, timeout=60) as r:

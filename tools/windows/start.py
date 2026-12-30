@@ -1,5 +1,5 @@
-"""Starts Oxpecker on Windows. PyInstaller makes Oxpecker.exe from this."""
+"""Starts Copris on Windows. PyInstaller makes Copris.exe."""
 
-from oxpecker.__main__ import main
+from copris.__main__ import main
 
 main()

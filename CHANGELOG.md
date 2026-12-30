@@ -1,6 +1,22 @@
 # Changelog
 
-All notable changes to Oxpecker are recorded in this file. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
+All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
+
+## 1.8.0
+
+### Added
+
+- Settings: Claude and ChatGPT can be connected to the app with one button. The connection is off until it is switched on, stays on the same computer, and can be stopped at any time from a bar at the top of the window.
+- Settings: separate permissions for seeing the app, reading the library, adding notes, clicking and typing, and removing things, or full control. Without full control, the reader is asked before anything is removed. An assistant cannot change its own permissions.
+- Settings: a record of everything an assistant did.
+- Test library: a copy of the library in which anything can be tried. The library itself and its PDFs are not changed.
+- Projects: notes that an assistant adds are marked as written by a language model.
+
+### Changed
+
+- The app has a new name, Copris, and a new logo.
+- The folders of the app have the new name. The library, projects, settings, reading positions and PDFs are brought along at the first start. Nothing is copied or removed.
+- The package for Linux is called `copris` and replaces `oxpecker`.
 
 ## 1.7.0
 

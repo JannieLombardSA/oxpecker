@@ -12,7 +12,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = ROOT / "oxpecker"
+APP = ROOT / "copris"
 LONGEST_LINE = 79  # PEP 8
 
 

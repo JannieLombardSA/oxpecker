@@ -9,7 +9,7 @@ from datetime import date
 from pathlib import Path
 from xml.etree import ElementTree
 
-from oxpecker.model import (
+from copris.model import (
     author,
     checker,
     course,
@@ -42,14 +42,14 @@ from oxpecker.model import (
     writing,
     zenodo,
 )
-from oxpecker.model import topic as tp
-from oxpecker.model.findings import Level
-from oxpecker.model.guided_store import GuidedStore
-from oxpecker.model.net import NetError, NotFound
-from oxpecker.model.sources import Sources
-from oxpecker.model.store import Store
-from oxpecker.model.system import WINDOWS
-from oxpecker.model.words import say
+from copris.model import topic as tp
+from copris.model.findings import Level
+from copris.model.guided_store import GuidedStore
+from copris.model.net import NetError, NotFound
+from copris.model.sources import Sources
+from copris.model.store import Store
+from copris.model.system import WINDOWS
+from copris.model.words import say
 from tools import check_standard
 
 DOI = "10.1177/1758835920922055"
@@ -538,7 +538,7 @@ class Docs(unittest.TestCase):
         """Files go to their place, and back. Nothing gets lost."""
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
-            root = base / "Oxpecker"
+            root = base / "Copris"
             old = {
                 "a": root / "Plant Number Scale" / "Smit 2010 Diet.pdf",
                 "b": root / "Plant Number scale 2" / "Smit 2010 Diet.pdf",
@@ -639,7 +639,7 @@ class Docs(unittest.TestCase):
         def answer(tag, address):
             """Return a stand-in for GitHub."""
             part = {
-                "name": "oxpecker" + update.KIND,
+                "name": "copris" + update.KIND,
                 "browser_download_url": address,
                 "digest": "sha256:ab",
             }

@@ -1,6 +1,10 @@
-# Oxpecker
+# Copris
+
+<img src="copris/resources/copris.svg" width="96" alt="A horned dung beetle in its burrow with a ball of written pages">
 
 Find research papers, see whether they can be trusted, read them, and do a proper literature review. For ecology and animal science, on Linux and Windows. Free and open source.
+
+The app is named after *Copris*, a genus of dung beetles that dig tunnels and look after what they bring home. It was called Oxpecker up to version 1.7.0. An update brings the library, projects, settings and PDFs along.
 
 ## Install
 
@@ -41,6 +45,18 @@ A language model can be wrong, so the app checks it. It looks up each sentence i
 
 Explanations come from the app's own glossary first. Anything the model adds is marked as general knowledge that was not checked.
 
+## Work with Claude or ChatGPT (optional)
+
+The desktop apps of Claude and ChatGPT can work in Copris, for example to look something up in your library or to test the app. It is off until you switch it on:
+
+1. Open *Settings*, go to *Connect an AI assistant*, and tick *Let an assistant connect to Copris*.
+2. Press *Connect Claude* or *Connect ChatGPT*. Then close that app completely and open it again.
+3. Tick what the assistant may do: see the app, read the library, add notes, click and type, remove things, or full control.
+
+A bar at the top shows that an assistant can connect, with a button to stop it. Everything it does is recorded. It can never change its own permissions. In the *test library*, a copy of your library, it can try anything.
+
+What an assistant reads is sent to its maker (Anthropic or OpenAI). Do not let it read work that must stay confidential. The connection itself stays on your computer: other computers cannot reach it.
+
 ## The rules it follows
 
 1. The verdict on a paper only repeats what a named source has on record, with a link.
@@ -55,12 +71,12 @@ Explanations come from the app's own glossary first. Anything the model adds is 
 - The match percentage shows how well a paper fits your words, not how good it is.
 - It searches OpenAlex and Zenodo only, for journal articles and theses. Reports and guidelines have to be added by hand or from a file. For a thesis, also search a database such as Scopus and bring the results in at step 4.
 - It only downloads free, legal copies. If a website lets only people download, the paper opens in the built-in browser. The PDF you click there goes straight to your library.
-- It only opens science websites that it knows (`oxpecker/data/websites.json`), and blocks all others. Some small journals are not on the list yet. You can add one in Settings.
+- It only opens science websites that it knows (`copris/data/websites.json`), and blocks all others. Some small journals are not on the list yet. You can add one in Settings.
 - A guided review by one person is not a full systematic review, and not a systematic map as the Collaboration for Environmental Evidence describes it. The report says so.
 
 ## Where the data comes from
 
-[Crossref](https://www.crossref.org) with the Retraction Watch database, [OpenAlex](https://openalex.org), [Unpaywall](https://unpaywall.org) and [Zenodo](https://zenodo.org), the open library run by CERN. Search words and DOIs are sent to them, and your email address if you fill it in. Papers, notes and decisions stay on your computer, in `~/.local/share/oxpecker` on Linux and `%LOCALAPPDATA%\Oxpecker\library` on Windows.
+[Crossref](https://www.crossref.org) with the Retraction Watch database, [OpenAlex](https://openalex.org), [Unpaywall](https://unpaywall.org) and [Zenodo](https://zenodo.org), the open library run by CERN. Search words and DOIs are sent to them, and your email address if you fill it in. Papers, notes and decisions stay on your computer, in `~/.local/share/copris` on Linux and `%LOCALAPPDATA%\copris\library` on Windows.
 
 The guided review follows the [CEE Guidelines](https://environmentalevidence.org/information-for-authors/) for environmental evidence. A scoping review follows the JBI guidance ([Peters et al. 2020](https://doi.org/10.11124/JBIES-20-00167), [Pollock et al. 2023](https://doi.org/10.11124/JBIES-22-00123)), and its report has the [PRISMA-ScR](https://doi.org/10.7326/M18-0850) checklist. The flow diagram is adapted from [PRISMA 2020](https://www.prisma-statement.org).
 
@@ -68,21 +84,21 @@ References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) 
 
 ## Licence
 
-[GNU AGPL 3](LICENSE). You may use, change and share it, as long as your version stays open too. `oxpecker/data/citeproc` has its own licence file. The Windows installer also holds [poppler](https://poppler.freedesktop.org) (GPL), [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and the CSL styles (CC BY-SA 3.0).
+[GNU AGPL 3](LICENSE). You may use, change and share it, as long as your version stays open too. `copris/data/citeproc` has its own licence file. The Windows installer also holds [poppler](https://poppler.freedesktop.org) (GPL), [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and the CSL styles (CC BY-SA 3.0).
 
 ## For programmers
 
 | Folder | What is in it |
 |---|---|
-| `oxpecker/model` | Data, checks and rules. No windows. |
-| `oxpecker/viewmodel` | What the pages can do |
-| `oxpecker/view` | The windows |
-| `oxpecker/lang` | Every word the person sees, the courses and the glossaries |
-| `oxpecker/resources` | Colours, sizes and style |
+| `copris/model` | Data, checks and rules. No windows. |
+| `copris/viewmodel` | What the pages can do |
+| `copris/view` | The windows |
+| `copris/lang` | Every word the person sees, the courses and the glossaries |
+| `copris/resources` | Colours, sizes and style |
 
-- Run without installing: `python3 -m oxpecker`
+- Run without installing: `python3 -m copris`
 - Tests: `python3 -m unittest`
 - Coding standard: `python3 tools/check_standard.py`
 - Build the package: `sh tools/build_deb.sh`, and for Windows `tools/windows/build.ps1`
 
-To publish a new version, change `__version__` in `oxpecker/__init__.py`, describe it in `CHANGELOG.md`, and push to `main`. GitHub then runs the tests, builds the package for Linux and publishes it. Installed copies offer it as an update. To add the installer for Windows, run the *Release* workflow by hand.
+To publish a new version, change `__version__` in `copris/__init__.py`, describe it in `CHANGELOG.md`, and push to `main`. GitHub then runs the tests, builds the package for Linux and publishes it. Installed copies offer it as an update. To add the installer for Windows, run the *Release* workflow by hand.

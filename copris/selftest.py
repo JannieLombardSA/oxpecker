@@ -1,6 +1,6 @@
 """Checks that an installed app has everything it needs.
 
-It is for the build on GitHub: "Oxpecker --selftest report.txt".
+It is for the build on GitHub: "Copris --selftest report.txt".
 """
 
 import subprocess

@@ -18,6 +18,7 @@ from ..widgets import (
     row,
 )
 from .filing_form import FilingForm
+from .link_card import LinkCard
 
 KEY_PAGE = "https://openalex.org/settings/api"
 
@@ -59,6 +60,8 @@ class SettingsPage(Page):
         self._part("folder", row(self.folder, choose))
         self.box.addWidget(self._filing())
         self.box.addWidget(self._places())
+        self.link = LinkCard(nav.link, nav)
+        self.box.addWidget(self.link)
         self._part("email", self.email, help_text=True)
         self._part("key", row(self.key, get_key), help_text=True)
         self._part("watch", self.watch, help_text=True)
@@ -177,7 +180,8 @@ class SettingsPage(Page):
             self.box.addWidget(label(text, "soft"))
 
     def refresh(self):
-        """Nothing on this page changes by itself."""
+        """Show how the assistants stand. The rest never changes itself."""
+        self.link.refresh()
 
     def _choose(self):
         """Choose the folder for PDFs."""

@@ -121,7 +121,7 @@ class BrowserPage(QWidget):
         except ImportError:
             return False
         # With a name it remembers sign-ins, such as at a university library.
-        self.profile = QWebEngineProfile("oxpecker", self)
+        self.profile = QWebEngineProfile("copris", self)
         self.profile.setPersistentStoragePath(self.vm.folder)
         self.profile.downloadRequested.connect(self._download)
         self.web = QWebEngineView()
@@ -246,7 +246,7 @@ class BrowserPage(QWidget):
             return
         place = QStandardPaths.StandardLocation.TempLocation
         folder = tempfile.mkdtemp(
-            prefix="oxpecker-", dir=QStandardPaths.writableLocation(place)
+            prefix="copris-", dir=QStandardPaths.writableLocation(place)
         )
         load.setDownloadDirectory(folder)
         load.setDownloadFileName(self.vm.file)

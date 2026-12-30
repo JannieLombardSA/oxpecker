@@ -4,51 +4,58 @@
 set -e
 cd "$(dirname "$0")/.."
 OUT="${1:-.}"
-VERSION=$(python3 -c "import oxpecker; print(oxpecker.__version__)")
+VERSION=$(python3 -c "import copris; print(copris.__version__)")
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 chmod 755 "$WORK"
 
 SHARE="$WORK/usr/share"
-mkdir -p "$WORK/DEBIAN" "$WORK/usr/bin" "$SHARE/oxpecker" "$SHARE/applications" \
-    "$SHARE/icons/hicolor/scalable/apps" "$SHARE/doc/oxpecker"
-cp -r oxpecker "$SHARE/oxpecker/"
-find "$SHARE/oxpecker" -name __pycache__ -prune -exec rm -rf {} +
-cp README.md CHANGELOG.md "$SHARE/doc/oxpecker/"
-cp LICENSE "$SHARE/doc/oxpecker/copyright"
-cp oxpecker/resources/oxpecker.svg "$SHARE/icons/hicolor/scalable/apps/"
+mkdir -p "$WORK/DEBIAN" "$WORK/usr/bin" "$SHARE/copris" "$SHARE/applications" \
+    "$SHARE/icons/hicolor/scalable/apps" "$SHARE/doc/copris"
+cp -r copris "$SHARE/copris/"
+find "$SHARE/copris" -name __pycache__ -prune -exec rm -rf {} +
+cp README.md CHANGELOG.md "$SHARE/doc/copris/"
+cp LICENSE "$SHARE/doc/copris/copyright"
+cp copris/resources/copris.svg "$SHARE/icons/hicolor/scalable/apps/"
 
-cat > "$WORK/usr/bin/oxpecker" <<'EOF'
+cat > "$WORK/usr/bin/copris" <<'EOF'
 #!/usr/bin/python3
-"""Starts Oxpecker."""
+"""Starts Copris."""
 import sys
 
-sys.path.insert(0, "/usr/share/oxpecker")
-from oxpecker.__main__ import main
+sys.path.insert(0, "/usr/share/copris")
+from copris.__main__ import main
 
 main()
 EOF
 
-cat > "$SHARE/applications/oxpecker.desktop" <<'EOF'
+# The app was called Oxpecker before. A copy that is still open starts again
+# with this command after the update.
+ln -s copris "$WORK/usr/bin/oxpecker"
+
+cat > "$SHARE/applications/copris.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=Oxpecker
+Name=Copris
 GenericName=Research papers
 Comment=Find, check, read and review research papers
-Exec=oxpecker
-Icon=oxpecker
+Exec=copris
+Icon=copris
 Terminal=false
 Categories=Science;Education;
-StartupWMClass=oxpecker
+StartupWMClass=copris
 EOF
 
 cat > "$WORK/DEBIAN/control" <<EOF
-Package: oxpecker
+Package: copris
 Version: $VERSION
 Section: science
 Priority: optional
 Architecture: all
 Depends: python3 (>= 3.10), python3-pyqt6, python3-pyqt6.qtpdf, python3-pyqt6.qtwebengine, python3-pyqt6.qtqml, citation-style-language-styles, citation-style-language-locales, poppler-utils, pkexec | policykit-1
+Conflicts: oxpecker
+Replaces: oxpecker
+Provides: oxpecker
 Recommends: llama.cpp-tools, libggml0-backend-vulkan, qt6-svg-plugins | libqt6svg6
 Maintainer: Jan Louis Lombard <JannieLombardSA@users.noreply.github.com>
 Description: Find, check, read and review research papers
@@ -70,17 +77,17 @@ if [ "$1" = configure ]; then
             runuser -u "$owner" -- rm -rf "$entry" "$home/.local/share/oxpecker-app" || true
         fi
     done
-    python3 -m compileall -q /usr/share/oxpecker || true
+    python3 -m compileall -q /usr/share/copris || true
 fi
 EOF
 
 cat > "$WORK/DEBIAN/prerm" <<'EOF'
 #!/bin/sh
 set -e
-find /usr/share/oxpecker -name __pycache__ -prune -exec rm -rf {} + || true
+find /usr/share/copris -name __pycache__ -prune -exec rm -rf {} + || true
 EOF
 
 find "$WORK" -type d -exec chmod 755 {} +
 find "$WORK/usr" -type f -exec chmod 644 {} +
-chmod 755 "$WORK/usr/bin/oxpecker" "$WORK/DEBIAN/postinst" "$WORK/DEBIAN/prerm"
-dpkg-deb --root-owner-group --build "$WORK" "$OUT/oxpecker_${VERSION}_all.deb"
+chmod 755 "$WORK/usr/bin/copris" "$WORK/DEBIAN/postinst" "$WORK/DEBIAN/prerm"
+dpkg-deb --root-owner-group --build "$WORK" "$OUT/copris_${VERSION}_all.deb"

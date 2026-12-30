@@ -1,6 +1,6 @@
 """Makes the icon for Windows from the drawing of the app.
 
-Use: python tools/windows/make_icon.py build/oxpecker.ico
+Use: python tools/windows/make_icon.py build/copris.ico
 """
 
 import os
@@ -15,7 +15,7 @@ from PyQt6.QtGui import QGuiApplication, QIcon
 
 app = QGuiApplication([])
 target = Path(sys.argv[1])
-drawing = QIcon("oxpecker/resources/oxpecker.svg")
+drawing = QIcon("copris/resources/copris.svg")
 picture = target.with_suffix(".png")
 drawing.pixmap(QSize(256, 256)).save(str(picture))
 sizes = [(n, n) for n in (16, 24, 32, 48, 64, 128, 256)]

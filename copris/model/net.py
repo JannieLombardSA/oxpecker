@@ -37,7 +37,7 @@ def get_bytes(url, email="", timeout=60):
     """
     if not url.lower().startswith(("https://", "http://")):
         raise NetError(say("net.address"))
-    agent = f"Oxpecker/{__version__}" + (f" (mailto:{email})" if email else "")
+    agent = f"Copris/{__version__}" + (f" (mailto:{email})" if email else "")
     try:
         req = urllib.request.Request(
             url,
@@ -69,7 +69,7 @@ def get_json(url, email="", tries=3, timeout=25):
     Returns:
     The answer as dictionaries and lists.
     """
-    agent = f"Oxpecker/{__version__}" + (f" (mailto:{email})" if email else "")
+    agent = f"Copris/{__version__}" + (f" (mailto:{email})" if email else "")
     req = urllib.request.Request(
         url,
         headers={

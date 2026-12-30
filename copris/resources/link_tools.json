@@ -1,0 +1,528 @@
+[
+ {
+  "name": "copris_status",
+  "title": "Status",
+  "needs": "",
+  "description": "Shows the version of Copris, the open page, whether the test library or the person's own library is open, and what the person allows. Call this first.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Status",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "open_copris",
+  "title": "Open Copris",
+  "needs": "",
+  "description": "Opens Copris if it is closed. It opens the test library, a copy in which anything can be tried, unless test_library is false.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "test_library": {
+     "type": "boolean",
+     "description": "True for the test library, false for the person's own library.",
+     "default": true
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Open Copris",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "look",
+  "title": "Look at the window",
+  "needs": "see",
+  "description": "Returns a picture of the window and a numbered list of everything on it that can be read or used. The numbers stay valid until the next look or action.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "picture": {
+     "type": "boolean",
+     "description": "False to get only the list, which is much shorter.",
+     "default": true
+    },
+    "texts": {
+     "type": "boolean",
+     "description": "True to list plain texts too.",
+     "default": true
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Look at the window",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "list_papers",
+  "title": "List papers",
+  "needs": "read",
+  "description": "Lists the papers in the library with their keys. The words are looked for in the title, the authors and the summary.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "words": {
+     "type": "string",
+     "description": "Words that must all occur. Empty for all papers."
+    },
+    "start": {
+     "type": "integer",
+     "description": "How many papers to skip.",
+     "default": 0,
+     "minimum": 0
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "List papers",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_paper",
+  "title": "Read a paper",
+  "needs": "read",
+  "description": "Returns what is known about a paper, and the text of some of its pages if there is a PDF.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "key": {
+     "type": "string",
+     "description": "The key from list_papers."
+    },
+    "page": {
+     "type": "integer",
+     "description": "The first page of the file to read.",
+     "default": 1,
+     "minimum": 1
+    },
+    "pages": {
+     "type": "integer",
+     "description": "How many pages to read.",
+     "default": 3,
+     "minimum": 1,
+     "maximum": 10
+    }
+   },
+   "required": [
+    "key"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Read a paper",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "list_projects",
+  "title": "List projects",
+  "needs": "read",
+  "description": "Lists the projects with their numbers and sections.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": [],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "List projects",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_project",
+  "title": "Read a project",
+  "needs": "read",
+  "description": "Returns the notes, statements and papers of a project. A note says whether the person, a language model or a paper is its source.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "integer",
+     "description": "The number from list_projects."
+    }
+   },
+   "required": [
+    "project"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Read a project",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "add_note",
+  "title": "Add a note",
+  "needs": "write",
+  "description": "Adds a note to a project. It is marked as written by a language model. It cannot change or remove what is there.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "integer",
+     "description": "The number from list_projects."
+    },
+    "text": {
+     "type": "string",
+     "description": "The note.",
+     "minLength": 1
+    },
+    "key": {
+     "type": "string",
+     "description": "The key of the paper that the note is about, if any."
+    },
+    "page": {
+     "type": "integer",
+     "description": "The page of the PDF that the note is about, or 0.",
+     "default": 0,
+     "minimum": 0
+    },
+    "section": {
+     "type": "string",
+     "description": "The id of a section from list_projects, if any."
+    }
+   },
+   "required": [
+    "project",
+    "text"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Add a note",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "go_to_page",
+  "title": "Go to a page",
+  "needs": "use",
+  "description": "Opens a page of the menu.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "page": {
+     "type": "string",
+     "description": "The page.",
+     "enum": [
+      "home",
+      "find",
+      "library",
+      "reader",
+      "projects",
+      "guided",
+      "learn",
+      "settings"
+     ]
+    }
+   },
+   "required": [
+    "page"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Go to a page",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "press",
+  "title": "Press",
+  "needs": "use",
+  "description": "Presses a button, link, tick box, menu entry or tile. An item that removes something is refused unless the person allows it, and may first be put to the person.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item": {
+     "type": "integer",
+     "description": "The number of the item, from the last list given by look or by an action."
+    },
+    "right": {
+     "type": "boolean",
+     "description": "True for the right mouse button.",
+     "default": false
+    }
+   },
+   "required": [
+    "item"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Press",
+   "readOnlyHint": false,
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "press_at",
+  "title": "Press a place",
+  "needs": "use",
+  "description": "Presses a place in the last picture. Use press where possible.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "type": "integer",
+     "description": "Pixels from the left of the picture."
+    },
+    "y": {
+     "type": "integer",
+     "description": "Pixels from the top of the picture."
+    },
+    "right": {
+     "type": "boolean",
+     "description": "True for the right mouse button.",
+     "default": false
+    }
+   },
+   "required": [
+    "x",
+    "y"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Press a place",
+   "readOnlyHint": false,
+   "destructiveHint": true,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "type_text",
+  "title": "Type",
+  "needs": "use",
+  "description": "Types in a field.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item": {
+     "type": "integer",
+     "description": "The number of the item, from the last list given by look or by an action."
+    },
+    "text": {
+     "type": "string",
+     "description": "What to type."
+    },
+    "add": {
+     "type": "boolean",
+     "description": "True to add to what is there, false to replace it.",
+     "default": false
+    },
+    "enter": {
+     "type": "boolean",
+     "description": "True to press Enter afterwards.",
+     "default": false
+    }
+   },
+   "required": [
+    "item",
+    "text"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Type",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "choose",
+  "title": "Choose from a list",
+  "needs": "use",
+  "description": "Chooses an entry of a drop-down list.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item": {
+     "type": "integer",
+     "description": "The number of the item, from the last list given by look or by an action."
+    },
+    "option": {
+     "type": "string",
+     "description": "The entry, exactly as it is shown."
+    }
+   },
+   "required": [
+    "item",
+    "option"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Choose from a list",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "press_key",
+  "title": "Press a key",
+  "needs": "use",
+  "description": "Presses a key or a combination, for example Escape, Return, Tab, PageDown or Ctrl+F.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "key": {
+     "type": "string",
+     "description": "The key."
+    }
+   },
+   "required": [
+    "key"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Press a key",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "scroll",
+  "title": "Scroll",
+  "needs": "use",
+  "description": "Scrolls the page, or brings an item into view.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "item": {
+     "type": "integer",
+     "description": "The number of an item to bring into view. Leave it out to scroll the page."
+    },
+    "screens": {
+     "type": "number",
+     "description": "How far: 1 is one screen down, -1 one screen up.",
+     "default": 1
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Scroll",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "resize_window",
+  "title": "Resize the window",
+  "needs": "use",
+  "description": "Changes the size of the window, to see how the app looks on a small or a large screen.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "width": {
+     "type": "integer",
+     "description": "Pixels, or 0 to fill the screen.",
+     "minimum": 0,
+     "maximum": 4000
+    },
+    "height": {
+     "type": "integer",
+     "description": "Pixels, or 0 to fill the screen.",
+     "minimum": 0,
+     "maximum": 3000
+    }
+   },
+   "required": [
+    "width",
+    "height"
+   ],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Resize the window",
+   "readOnlyHint": false,
+   "destructiveHint": false,
+   "idempotentHint": false,
+   "openWorldHint": false
+  }
+ },
+ {
+  "name": "read_log",
+  "title": "Read the log",
+  "needs": "see",
+  "description": "Returns the last lines of the record of what assistants did in the app.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "lines": {
+     "type": "integer",
+     "description": "How many lines.",
+     "default": 40,
+     "minimum": 1,
+     "maximum": 200
+    }
+   },
+   "required": [],
+   "additionalProperties": false
+  },
+  "annotations": {
+   "title": "Read the log",
+   "readOnlyHint": true,
+   "destructiveHint": false,
+   "idempotentHint": true,
+   "openWorldHint": false
+  }
+ }
+]

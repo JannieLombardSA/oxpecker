@@ -1,6 +1,6 @@
 """Use the real windows from start to end, with stand-ins for the internet.
 
-Set OXPECKER_SHOTS to a folder to get a picture of every page.
+Set COPRIS_SHOTS to a folder to get a picture of every page.
 """
 
 import json
@@ -33,7 +33,7 @@ from PyQt6.QtWidgets import (
     QPushButton,
 )
 
-from oxpecker.model import (
+from copris.model import (
     assistant,
     documents,
     guided,
@@ -42,31 +42,31 @@ from oxpecker.model import (
     references,
     update,
 )
-from oxpecker.model.net import NetError
-from oxpecker.model.review import paper_key
-from oxpecker.model.sources import Sources
-from oxpecker.model.store import Store
-from oxpecker.model.words import say
-from oxpecker.view import printing, theme
-from oxpecker.view.main_window import MainWindow
-from oxpecker.view.pages.attempt import Attempt
-from oxpecker.view.pages.filing_form import FilingForm
-from oxpecker.view.pages.lesson import Question
-from oxpecker.view.pages.project_notes import NotesView
-from oxpecker.view.pages.record_form import PlaceForm, RecordForm
-from oxpecker.view.pages.section_form import SectionForm
-from oxpecker.view.pages.source_form import SourceForm
-from oxpecker.view.pages.steps_chart import ChartForm
-from oxpecker.view.pages.string_form import StringForm
-from oxpecker.view.paper_card import PaperCard, PaperStrip
-from oxpecker.view.widgets import Answer, Card
-from oxpecker.viewmodel import paper_vm
-from oxpecker.viewmodel.app_vm import AppViewModel
-from oxpecker.viewmodel.attempt_vm import BACK, GOOD
-from oxpecker.viewmodel.guided_vm import GuidedViewModel
-from oxpecker.viewmodel.summary_vm import SummaryViewModel
+from copris.model.net import NetError
+from copris.model.review import paper_key
+from copris.model.sources import Sources
+from copris.model.store import Store
+from copris.model.words import say
+from copris.view import printing, theme
+from copris.view.main_window import MainWindow
+from copris.view.pages.attempt import Attempt
+from copris.view.pages.filing_form import FilingForm
+from copris.view.pages.lesson import Question
+from copris.view.pages.project_notes import NotesView
+from copris.view.pages.record_form import PlaceForm, RecordForm
+from copris.view.pages.section_form import SectionForm
+from copris.view.pages.source_form import SourceForm
+from copris.view.pages.steps_chart import ChartForm
+from copris.view.pages.string_form import StringForm
+from copris.view.paper_card import PaperCard, PaperStrip
+from copris.view.widgets import Answer, Card
+from copris.viewmodel import paper_vm
+from copris.viewmodel.app_vm import AppViewModel
+from copris.viewmodel.attempt_vm import BACK, GOOD
+from copris.viewmodel.guided_vm import GuidedViewModel
+from copris.viewmodel.summary_vm import SummaryViewModel
 
-SHOTS = os.environ.get("OXPECKER_SHOTS", "")
+SHOTS = os.environ.get("COPRIS_SHOTS", "")
 PAGES = [
     """<h2>Diet selection of black rhinos in a semi-arid reserve</h2>
 <p>A. Example, B. Sample and C. Test</p><h3>Abstract</h3>
@@ -1417,6 +1417,14 @@ class Windows(unittest.TestCase):
         self.assertEqual(roles.pop(right), "answer_right")
         self.assertEqual(set(roles.values()), {"answer"})
 
+    def _until_laid_out(self, page):
+        """Wait until every answer has its final height, at most a second."""
+        for _ in range(20):
+            words = [a.words for a in page.lesson.findChildren(Answer)]
+            if all(w.height() >= w.heightForWidth(w.width()) for w in words):
+                return
+            self.settle(50)
+
     def _nothing_is_cut(self, page):
         """Every answer can be read as a whole, at any width."""
         for width in (560, 900, 1920):
@@ -1425,6 +1433,7 @@ class Windows(unittest.TestCase):
                 for key, _ in page.vm.lessons(one):
                     page.open(key)
                     self.settle(10)
+                    self._until_laid_out(page)
                     for answer in page.lesson.findChildren(Answer):
                         words = answer.words
                         need = words.heightForWidth(words.width())

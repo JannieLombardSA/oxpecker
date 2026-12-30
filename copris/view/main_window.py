@@ -1,6 +1,7 @@
 """VIEW: the window, with the menu at the side and the pages beside it."""
 
 import os
+import subprocess
 import sys
 
 from PyQt6.QtCore import Qt, QTimer
@@ -18,8 +19,11 @@ from PyQt6.QtWidgets import (
 from ..model.words import count, say
 from ..viewmodel.guided_vm import GuidedViewModel
 from ..viewmodel.library_vm import LibraryViewModel
+from ..viewmodel.link_vm import LinkViewModel
 from ..viewmodel.projects_vm import ProjectsViewModel
 from . import theme
+from .hands import Hands
+from .link_bar import LinkBar
 from .pages.browser import BrowserPage
 from .pages.find import FindPage
 from .pages.guided import GuidedPage
@@ -48,6 +52,7 @@ _ICONS = {
     "reader": "read",
     "projects": "project",
 }  # where the icon has another name
+TEST_WORDS = ("--test", "--new-test")  # open or renew the test library
 UNDO_FOR = 12000  # the same for a message with an Undo button
 SAID_FOR = 6000  # how long a message stays, in milliseconds
 
@@ -70,6 +75,8 @@ class MainWindow(QMainWindow):
         self.projects = ProjectsViewModel(app)
         self.library = LibraryViewModel(app, self.projects)
         self.guided = GuidedViewModel(app)
+        self.link = LinkViewModel(app, self.projects, app.link_folder)
+        self.link.changed.connect(self._link_changed)
         self.here, self.before = "", []
         self.stack = QStackedWidget()
         self.back = button(say("nav.back"), self.go_back, "link", "back")
@@ -79,9 +86,11 @@ class MainWindow(QMainWindow):
         head.setLayout(row(self.back, None))
         head.layout().setContentsMargins(24, 6, 24, 0)
         self.head = head
-        right = column(WorkPanel(app.jobs), head, self.stack)
+        right = column(
+            LinkBar(self.link), WorkPanel(app.jobs), head, self.stack
+        )
         right.setSpacing(0)
-        right.setStretch(2, 1)
+        right.setStretch(3, 1)
         whole = QWidget()
         whole.setObjectName("page")
         whole.setLayout(row(self._make_side(), right))
@@ -100,6 +109,8 @@ class MainWindow(QMainWindow):
         self.first_look.start()
         app.opened.connect(self.open_paper)
         app.jobs.failed.connect(self._failed)
+        self.hands = Hands(self, self.link)
+        self._link_changed()
         self.go("home")
         self.stack.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.stack.setFocus()  # not on the first button of the menu
@@ -167,7 +178,7 @@ class MainWindow(QMainWindow):
         if self.here and self.here != name:
             self.before.append(self.here)
             del self.before[:-20]  # 20 steps back are enough
-        self.here = name
+        self.here = self.link.here = name
         for n, one in self.buttons.items():
             one.setChecked(n == name)
         # The pages in the menu do not need a way back.
@@ -327,6 +338,28 @@ class MainWindow(QMainWindow):
         if not starts_itself:
             os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
 
+    def change_library(self, test):
+        """Start again with the test library, or with the person's own.
+
+        Arguments:
+        test -- True for a fresh copy of the library, in which anything can
+            be tried
+        """
+        given = [a for a in sys.orig_argv[1:] if a not in TEST_WORDS]
+        if test:
+            given.append(TEST_WORDS[1])
+        self.close()
+        if sys.platform == "win32":
+            subprocess.Popen([sys.executable, *given])
+            QApplication.quit()
+        else:
+            os.execv(sys.executable, [sys.executable, *given])
+
+    def _link_changed(self):
+        """Use dialogs that an assistant can see while one may connect."""
+        own = Qt.ApplicationAttribute.AA_DontUseNativeDialogs
+        QApplication.setAttribute(own, self.link.is_on)
+
     def lesson(self, key):
         """Open a lesson of the Academy.
 
@@ -432,6 +465,7 @@ class MainWindow(QMainWindow):
         event -- the wish to close
         """
         self.first_look.stop()
+        self.link.close()
         self.pages["reader"].remember()
         self.pages["browser"].close_down()
         self.app.close()

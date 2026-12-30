@@ -19,10 +19,12 @@ from ..model import (
     filing,
     guided_report,
     layout,
+    moving,
     ollama,
     reflow,
     review,
     summary,
+    test_library,
     update,
     websites,
     writing,
@@ -32,7 +34,7 @@ from ..model.findings import Level
 from ..model.net import NetError, NotFound
 from ..model.sources import Sources
 from ..model.store import Store
-from ..model.system import WINDOWS
+from ..model.system import WINDOWS, own_folder
 from ..model.words import raw, say
 from .jobs import Jobs
 
@@ -52,6 +54,25 @@ class State:
     message: str = ""  # what came of the last download
     need_key: bool = False  # True if a free key would bring the paper
     report: object = None
+
+
+def documents_folder():
+    """Return the folder with the person's documents."""
+    place = QStandardPaths.StandardLocation.DocumentsLocation
+    return QStandardPaths.writableLocation(place)
+
+
+def open_test_library(new):
+    """Return the app's logic with a copy of the library.
+
+    Arguments:
+    new -- True to make the copy again
+    """
+    folder = test_library.make() if new else test_library.find()
+    app = AppViewModel(Store(folder))
+    # The language model is large, so the copy uses the one that is there.
+    app.models = folder.parent / "models"
+    return app
 
 
 class AppViewModel(QObject):
@@ -96,6 +117,7 @@ class AppViewModel(QObject):
         self.need_key = set()  # papers a free OpenAlex key would bring
         websites.trust(self.store.settings["trusted"])
         self.models = self.store.data / "models"
+        self.link_folder = None  # the usual place (tests replace it)
         self.engine = None  # the app's own model, once it was needed
         self.package = None  # an update that was downloaded
         self.theirs = None  # a model in Ollama; False if there is none
@@ -117,8 +139,7 @@ class AppViewModel(QObject):
     @property
     def folder(self):
         """Return the folder for PDFs."""
-        place = QStandardPaths.StandardLocation.DocumentsLocation
-        usual = Path(QStandardPaths.writableLocation(place)) / "Oxpecker"
+        usual = own_folder(documents_folder(), *moving.IN_DOCUMENTS)
         return Path(self.store.settings["folder"] or usual)
 
     # ---- one paper ----

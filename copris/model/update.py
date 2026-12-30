@@ -16,8 +16,12 @@ from .words import say
 LATEST = (
     "https://api.github.com/repos/JannieLombardSA/oxpecker/releases/latest"
 )
-# The package may only come from here.
-_HOME = "https://github.com/JannieLombardSA/oxpecker/releases/download/"
+# The package may only come from here. The app was called Oxpecker before, and
+# GitHub sends the old address on when the project gets its new name.
+_HOMES = tuple(
+    f"https://github.com/JannieLombardSA/{name}/releases/download/"
+    for name in ("oxpecker", "copris")
+)
 KIND = ".exe" if WINDOWS else ".deb"  # the package for this system
 CHUNK = 1 << 16  # bytes read at a time
 
@@ -61,7 +65,7 @@ def look(fetch=get_json):
         kind, _, checksum = (part.get("digest") or "").partition(":")
         if (
             part["name"].endswith(KIND)
-            and address.startswith(_HOME)
+            and address.startswith(_HOMES)
             and kind == "sha256"
         ):
             version = got["tag_name"].lstrip("v")
@@ -78,7 +82,7 @@ def fetch(release):
     Returns:
     Its path.
     """
-    folder = Path(tempfile.mkdtemp(prefix="oxpecker-update-"))
+    folder = Path(tempfile.mkdtemp(prefix="copris-update-"))
     if not WINDOWS:
         folder.chmod(0o755)  # the installer reads it as another user
     path = folder / release.address.rsplit("/", 1)[1]

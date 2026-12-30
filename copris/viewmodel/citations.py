@@ -14,7 +14,7 @@ from ..model import references
 _PROGRAM = Path(__file__).resolve().parent.parent / "data/citeproc/citeproc.js"
 # Gives the language files, the sources and the results to and from Qt.
 _BRIDGE = """
-function oxpeckerWrite(style, english, american, sources, wanted) {
+function writeReferences(style, english, american, sources, wanted) {
     var items = {};
     JSON.parse(sources).forEach(function (i) { items[i.id] = i; });
     var sys = {
@@ -83,7 +83,7 @@ class Citations:
             json.dumps(items),
             json.dumps(asked),
         ]
-        maker = self.engine.globalObject().property("oxpeckerWrite")
+        maker = self.engine.globalObject().property("writeReferences")
         got = maker.call([self.engine.toScriptValue(t) for t in texts])
         if got.isError():
             raise ValueError(got.toString())

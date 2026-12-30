@@ -1,9 +1,10 @@
 #!/bin/sh
-# Oxpecker installer. In a terminal, from this folder:  sh install.sh
+# Copris installer. In a terminal, from this folder:  sh install.sh
 # Running it again updates or repairs the app. Your library is kept.
+# The app was called Oxpecker before. That copy is replaced by this one.
 set -e
 cd "$(dirname "$0")"
-[ -f oxpecker/__main__.py ] || { echo "Run this from inside the unzipped oxpecker folder."; exit 1; }
+[ -f copris/__main__.py ] || { echo "Run this from inside the unzipped copris folder."; exit 1; }
 
 NEED=""
 python3 -c "import PyQt6.QtWidgets" 2>/dev/null || NEED="python3-pyqt6"
@@ -18,24 +19,24 @@ if [ -n "$NEED" ]; then
     sudo apt-get install -y $NEED
 fi
 
-APP="$HOME/.local/share/oxpecker-app"
+APP="$HOME/.local/share/copris-app"
 MENU="$HOME/.local/share/applications"
 ICONS="$HOME/.local/share/icons/hicolor/scalable/apps"
 mkdir -p "$APP" "$MENU" "$ICONS"
-rm -rf "$APP/oxpecker"
-cp -r oxpecker "$APP/"
-cp oxpecker/resources/oxpecker.svg "$ICONS/oxpecker.svg"
-cat > "$MENU/oxpecker.desktop" <<EOF
+rm -rf "$APP/copris" "$HOME/.local/share/oxpecker-app" "$MENU/oxpecker.desktop" "$ICONS/oxpecker.svg"
+cp -r copris "$APP/"
+cp copris/resources/copris.svg "$ICONS/copris.svg"
+cat > "$MENU/copris.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Oxpecker
+Name=Copris
 GenericName=Research papers
 Comment=Find, check, read and review research papers
-Exec=env "PYTHONPATH=$APP" python3 -m oxpecker
-Icon=oxpecker
+Exec=env "PYTHONPATH=$APP" python3 -m copris
+Icon=copris
 Terminal=false
 Categories=Science;Education;
-StartupWMClass=oxpecker
+StartupWMClass=copris
 EOF
 update-desktop-database "$MENU" >/dev/null 2>&1 || true
-echo "Done. Look for Oxpecker in your application menu."
+echo "Done. Look for Copris in your application menu."

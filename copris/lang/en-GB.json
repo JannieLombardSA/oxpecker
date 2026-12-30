@@ -1,5 +1,5 @@
 {
-"app": {"name": "Oxpecker", "tagline": "Find, check, read and review research papers"},
+"app": {"name": "Copris", "tagline": "Find, check, read and review research papers"},
 "nav": {"projects": "Projects", "home": "Home", "find": "Find papers", "library": "My library", "guided": "Guided review", "learn": "Academy", "settings": "Settings", "back": "Back", "reader": "Read", "paper": "Paper"},
 "word": {"and": "and", "none": "None.", "unknown": "unknown", "unknown_date": "not known", "untitled": "Untitled document", "no_authors": "Authors not listed", "others": "{names} and {n} others", "ok": "OK", "cancel": "Cancel", "save": "Save", "stop": "Stop", "close": "Close", "yes": "Yes", "no": "No", "year_unknown": "Year not listed", "more": "Show {n} more", "optional": "optional", "undo": "Undo"},
 "label": {"clear": "Clear", "unknown": "Not checked", "mine": "My list", "note": "Note", "record": "On record", "check": "Look at this"},
@@ -217,7 +217,7 @@
   "no_author": "Unknown",
   "no_year": "no-year",
   "no_title": "Untitled",
-  "readme": "HOW THIS FOLDER IS ORGANISED\n\nThis folder belongs to Oxpecker. The app gives every file a fixed place and a clear name.\n\n01_Literature   The papers in your library, by kind of document\n    01_Articles     Articles in journals\n    02_Theses       Dissertations and theses\n    03_Reports      Reports and guidelines\n    04_Books        Books and chapters\n02_Projects     Outlines and notes, one folder for each project\n03_Reviews      Reports and tables of guided reviews, one folder for each\n04_Exports      Lists and evidence reports\n\nNAMES\n\nLiterature:       Author_Year_Short-title.pdf\n                  Two authors: Buk-Knight. More than two: Morgan-et-al.\nWhat you save:    Year-Month-Day_Subject_What_v01\n                  A new version gets the next number. Older ones stay.\n\nNo spaces and no special signs, so that every computer can read the names.\nThe subject of a paper is in the app and not in a folder, because one paper\ncan be about more than one subject.\n\nBACKUP\n\nCopy this folder regularly, together with the library. The app shows where\nthe library is: Settings, Where your files are.\n"
+  "readme": "HOW THIS FOLDER IS ORGANISED\n\nThis folder belongs to Copris. The app gives every file a fixed place and a clear name.\n\n01_Literature   The papers in your library, by kind of document\n    01_Articles     Articles in journals\n    02_Theses       Dissertations and theses\n    03_Reports      Reports and guidelines\n    04_Books        Books and chapters\n02_Projects     Outlines and notes, one folder for each project\n03_Reviews      Reports and tables of guided reviews, one folder for each\n04_Exports      Lists and evidence reports\n\nNAMES\n\nLiterature:       Author_Year_Short-title.pdf\n                  Two authors: Buk-Knight. More than two: Morgan-et-al.\nWhat you save:    Year-Month-Day_Subject_What_v01\n                  A new version gets the next number. Older ones stay.\n\nNo spaces and no special signs, so that every computer can read the names.\nThe subject of a paper is in the app and not in a folder, because one paper\ncan be about more than one subject.\n\nBACKUP\n\nCopy this folder regularly, together with the library. The app shows where\nthe library is: Settings, Where your files are.\n"
 },
 "places": {
   "title": "Where your files are",
@@ -373,7 +373,7 @@
   "not_got": "It was not finished. Press the button to go on where it stopped."
 },
 "helper": {
-  "no_engine_windows": "The engine for the language model is missing. Install Oxpecker again to add it.",
+  "no_engine_windows": "The engine for the language model is missing. Install Copris again to add it.",
   "broken": "The language model did not answer. ({why})",
   "no_start": "The language model could not start. The reason is in this file: {log}",
   "no_engine": "The engine for the language model could not be installed. It needs Ubuntu or Kubuntu 26.04 or newer. ({why})",
@@ -386,7 +386,7 @@
 "browser": {
   "blocked": "Blocked: {host}. The app does not know this website, so it did not open it. Addresses in databases can be out of date and lead somewhere bad. If you are sure it is a science website, you can add it in Settings.",
   "no_address": "There is no address for this paper on a science website that the app knows. Try to find it by its title at your university library.",
-  "missing": "The built-in browser is missing. Install Oxpecker again to add it.",
+  "missing": "The built-in browser is missing. Install Copris again to add it.",
   "help": "Find the PDF or Download button on this page and click it. The paper goes straight to your library.",
   "back": "Back one page",
   "again": "Paper's page",
@@ -555,13 +555,88 @@
   "about": "About",
   "version": "Version {n}",
   "privacy_title": "What leaves this computer",
-  "privacy": "Your search words, and the DOIs of papers you check, go to OpenAlex, Crossref, Zenodo and Unpaywall. Once a day the app asks GitHub whether there is a newer version. Your PDFs, summaries, notes, projects and opinions stay on this computer.",
+  "privacy": "Your search words, and the DOIs of papers you check, go to OpenAlex, Crossref, Zenodo and Unpaywall. Once a day the app asks GitHub whether there is a newer version. Your PDFs, summaries, notes, projects and opinions stay on this computer, unless you connect an AI assistant and allow it to read them.",
   "sources_title": "Where the facts come from",
   "sources": "OpenAlex, Crossref (with Retraction Watch data), Unpaywall, and Zenodo, the open library run by CERN."
 },
+"link": {
+  "title": "Connect an AI assistant",
+  "text": "Claude or ChatGPT can look at Copris, read your library and work in the app for you. You decide what it may do, and you can stop it at any time. The app works fully without it.",
+  "warning": "What an assistant reads or sees in Copris is sent to its maker: Anthropic for Claude, OpenAI for ChatGPT. Do not allow it to read work that must stay confidential. Many journals and universities want to know when AI was used.",
+  "on": "Let an assistant connect to Copris",
+  "step_assistant": "1. Choose your assistant",
+  "step_may": "2. Choose what it may do",
+  "assistant": {
+    "claude": "Claude",
+    "chatgpt": "ChatGPT"
+  },
+  "connect": "Connect {who}",
+  "disconnect": "Disconnect {who}",
+  "is_missing": {
+    "claude": "The Claude desktop app was not found on this computer. Install it, open it once, and come back here.",
+    "chatgpt": "The ChatGPT desktop app was not found on this computer. Install it, open it once, and come back here."
+  },
+  "is_off": {
+    "claude": "Claude is on this computer, but not connected.",
+    "chatgpt": "ChatGPT is on this computer, but not connected."
+  },
+  "is_on": {
+    "claude": "Connected. Close Claude completely and open it again, so that it finds Copris. Copris must be open while Claude works in it.",
+    "chatgpt": "Connected. Close ChatGPT completely and open it again, so that it finds Copris. Copris must be open while ChatGPT works in it."
+  },
+  "permission": {
+    "see": "See the app",
+    "read": "Read my library and projects",
+    "write": "Add notes",
+    "use": "Click and type",
+    "delete": "Remove things",
+    "full": "Full control"
+  },
+  "about": {
+    "see": "Take pictures of the window and read what is on it.",
+    "read": "Read the papers, notes and projects, also when they are not on the screen.",
+    "write": "Add notes to a project. They are marked as written by a language model.",
+    "use": "Use the app the way you do: open pages, press buttons, type and save.",
+    "delete": "Use the buttons that remove something. You are asked every time.",
+    "full": "Everything above without asking, also removing. For testing, use it in the test library."
+  },
+  "test_title": "Test library",
+  "test_text": "A copy of your library in which anything can be tried. Your own library and PDFs stay as they are. A new copy is made every time you go to it.",
+  "go_test": "Go to the test library",
+  "leave_test": "Back to my own library",
+  "in_test": "TEST LIBRARY.",
+  "open_log": "Open the record",
+  "bar": "An assistant can connect. It may: {what}.",
+  "bar_full": "An assistant can connect. It has full control.",
+  "nothing": "nothing yet",
+  "at_work": "{who} is at work in Copris.",
+  "stop": "Stop the assistant",
+  "unknown": "An assistant",
+  "ask_remove": "{who} wants to press “{what}”. This removes something. Do you allow it?",
+  "noted": "An assistant added a note to {name}.",
+  "no_listen": "The connection could not be opened: {why}",
+  "no_log": "The record of the assistant could not be written: {why}",
+  "damaged": "This file of the assistant cannot be read, so nothing was changed: {file}",
+  "not_set_up": "Copris could not be added: {why}",
+  "removing": [
+    "label.clear",
+    "card.remove",
+    "library.take_out",
+    "library.bar.wide.take_out",
+    "library.bar.narrow.take_out",
+    "library.drop_old",
+    "talk.clear",
+    "project.take_out",
+    "project.remove",
+    "guided.known.remove",
+    "section.remove",
+    "mark.remove",
+    "mark.reset"
+  ]
+},
 "evidence": {
   "title": "Evidence report",
-  "made": "Checked {when} with Oxpecker {version}, using {scope}.",
+  "made": "Checked {when} with Copris {version}, using {scope}.",
   "result": "Result:",
   "record_title": "1. On record",
   "record_about": "Stated by the source named under each item.",
@@ -656,7 +731,7 @@
   "none": "There are no papers in this project yet.",
   "credit": "The styles come from the Citation Style Language project (citationstyles.org).",
   "bad_style": "This style could not be used. Please choose another one.",
-  "not_installed": "The files with the reference styles are missing. Install Oxpecker again to add them.",
+  "not_installed": "The files with the reference styles are missing. Install Copris again to add them.",
   "kind_title": "What is it?",
   "kind": {"article-journal": "Article in a journal", "thesis": "Thesis", "book": "Book", "chapter": "Chapter in a book", "paper-conference": "Conference paper", "report": "Report", "webpage": "Web page"},
   "authors": "Authors",
@@ -677,7 +752,7 @@
   "ready_help_windows": "The app closes, installs the new version and opens again. Your library and projects stay as they are.",
   "getting_windows": "Downloading…",
   "restart_windows": "Install and open again",
-  "version": "Oxpecker {n}",
+  "version": "Copris {n}",
   "help": "New versions come from the app's page on GitHub.",
   "look": "Look for updates",
   "looking": "Looking…",
@@ -690,7 +765,7 @@
   "ready_help": "Start the app again to use it. Your library and projects stay as they are.",
   "restart": "Start again",
   "auto": "Look for updates once a day",
-  "told": "Version {n} of Oxpecker is ready. Open Settings to update.",
+  "told": "Version {n} of Copris is ready. Open Settings to update.",
   "failed": "The update did not work. Nothing was changed. ({why})",
   "damaged": "The download was damaged and was thrown away. Please try again.",
   "no_package": "There is a newer version, but its package is not there yet. Try again later."
@@ -776,7 +851,7 @@
   "no_sum_map": "The papers were counted and described. How strong each study is was not judged, and results were not combined."
 },
 "report": {
-  "made": "Made with Oxpecker {version} from the record of this review.",
+  "made": "Made with Copris {version} from the record of this review.",
   "question": "Question",
   "rules": "Which papers were used",
   "methods": "How it was done",
