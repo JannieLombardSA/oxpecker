@@ -1,0 +1,26 @@
+# Asks a real language model real questions, to read the answers afterwards.
+# It runs when the way of asking changes.
+name: Real model
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/model/**", ".github/workflows/model.yml"]
+  workflow_dispatch:
+
+jobs:
+  ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the reader and Ollama
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq poppler-utils
+          curl -fsSL https://ollama.com/install.sh | sh
+          ollama pull qwen3:4b
+
+      - name: Ask
+        run: python3 -u tools/model/try_model.py qwen3:4b
