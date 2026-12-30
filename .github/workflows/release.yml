@@ -5,6 +5,8 @@
 # This workflow then checks the coding standard, runs the tests, builds the
 # package and publishes a release. Installed copies see it and offer it. The
 # installer for Windows is added a few minutes later, if it passes its tests.
+# A version is only finished when it has both: every update is for Linux and
+# for Windows.
 name: Release
 
 on:
