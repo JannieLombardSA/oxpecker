@@ -2,9 +2,9 @@
 
 from PyQt6.QtWidgets import QInputDialog, QVBoxLayout, QWidget
 
-from ...model.checker import short_authors
 from ...model.words import say
-from ..paper_card import byline, status_badges
+from ...viewmodel import paper_vm
+from ..paper_card import badges
 from ..widgets import Flow, label
 
 
@@ -51,8 +51,8 @@ def paper_head(paper, authors=6):
     """
     return (
         label(paper["title"], "heading"),
-        label(short_authors(paper["authors"], authors)),
-        label(byline(paper), "soft"),
+        label(paper_vm.authors(paper, authors)),
+        label(paper_vm.byline(paper), "soft"),
     )
 
 
@@ -64,7 +64,7 @@ def warn_about(card, paper, state):
     paper -- the paper dictionary
     state -- its State
     """
-    card.box.addLayout(Flow(*status_badges(paper, state)))
+    card.box.addLayout(Flow(*badges(paper_vm.tags(paper, state))))
 
 
 def ask_why(parent, question):

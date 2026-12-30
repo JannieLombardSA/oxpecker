@@ -15,18 +15,17 @@ from PyQt6.QtCore import QStandardPaths, QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
-from ...model import websites
-from ...model.download import file_name
 from ...model.words import say
-from ..paper_card import web_address
+from ...viewmodel.browser_vm import BrowserViewModel
 from ..widgets import Flow, Meter, button, label, set_role
 
 
-def _guarded(kind, blocked):
+def _guarded(kind, vm, blocked):
     """Make the class of a web page that refuses unknown websites.
 
     Arguments:
     kind -- QWebEnginePage, which is only loaded when it is needed
+    vm -- the BrowserViewModel, which knows the websites
     blocked -- called with the name of a website that was refused
 
     Returns:
@@ -51,8 +50,8 @@ def _guarded(kind, blocked):
             if url.scheme() in ("about", "data", "blob"):
                 return True  # made by the page itself
             if not main:
-                return websites.part_allowed(address)
-            if websites.known(address):
+                return vm.may_load(address)
+            if vm.is_known(address):
                 return True
             # Later: the browser may not be touched while it asks this.
             host = url.host() or address[:60]
@@ -74,7 +73,7 @@ class BrowserPage(QWidget):
         """
         super().__init__()
         self.setObjectName("page")
-        self.app, self.nav, self.paper = app, nav, None
+        self.nav, self.vm = nav, BrowserViewModel(app)
         self.web, self.profile = None, None
         self.loads = []  # downloads that are running; Qt forgets them else
         self.title = label("", "strong", wide=True)
@@ -83,7 +82,10 @@ class BrowserPage(QWidget):
         self.meter = Meter(0, 100, 0)
         self.meter.hide()
         self.read = button(
-            say("browser.read"), lambda: nav.read(self.paper), "main", "read"
+            say("browser.read"),
+            lambda: nav.read(self.vm.paper),
+            "main",
+            "read",
         )
         self.site = label("", "soft")
         self.back = button(say("browser.back"), self._back, "", "back")
@@ -120,12 +122,12 @@ class BrowserPage(QWidget):
             return False
         # With a name it remembers sign-ins, such as at a university library.
         self.profile = QWebEngineProfile("oxpecker", self)
-        self.profile.setPersistentStoragePath(
-            str(self.app.store.data / "browser")
-        )
+        self.profile.setPersistentStoragePath(self.vm.folder)
         self.profile.downloadRequested.connect(self._download)
         self.web = QWebEngineView()
-        page = _guarded(QWebEnginePage, self._blocked)(self.profile, self.web)
+        page = _guarded(QWebEnginePage, self.vm, self._blocked)(
+            self.profile, self.web
+        )
         self.web.setPage(page)
         # Without its own PDF viewer it downloads PDFs, which is the point.
         page.settings().setAttribute(
@@ -147,15 +149,12 @@ class BrowserPage(QWidget):
         Returns:
         An empty text, or why it can't be opened.
         """
-        pdf = next(filter(websites.known, paper["pdfs"]), "")
-        # After a refusal the PDF itself is tried first. If the website lets
-        # a browser have it, it comes at once.
-        address = pdf if paper["free"] and pdf else web_address(paper)
+        address = self.vm.start_of(paper)
         if not address:
             return say("browser.no_address")
         if not self._load():
             return say("browser.missing")
-        self.paper = paper
+        self.vm.paper = paper
         self.title.setText(paper["title"])
         self.message.setText("")
         self.help.show()
@@ -183,8 +182,9 @@ class BrowserPage(QWidget):
         url -- where the browser is now
         """
         self.site.setText(url.host())
-        self.mine.setVisible(websites.known(url.toString()))
-        if url.host() and not websites.known(url.toString()):
+        known = self.vm.is_known(url.toString())
+        self.mine.setVisible(known)
+        if url.host() and not known:
             QTimer.singleShot(0, lambda: self._blocked(url.host()))
 
     def _blocked(self, host):
@@ -212,15 +212,14 @@ class BrowserPage(QWidget):
 
     def _again(self):
         """Go to the page of the paper again."""
-        self.web.setUrl(QUrl(web_address(self.paper)))
+        self.web.setUrl(QUrl(self.vm.address))
 
     def _mine(self):
         """Open the paper in the person's own web browser."""
         address = self.web.url().toString()
-        if websites.known(address):  # never pass on what is not checked
+        if self.vm.is_known(address):  # never pass on what is not checked
             QDesktopServices.openUrl(QUrl(address))
-            if self.paper["doi"]:
-                self.app.wait_for(self.paper)
+            self.vm.gone_outside()
 
     # ---- downloading ----
     def _progress(self, percent):
@@ -250,8 +249,8 @@ class BrowserPage(QWidget):
             prefix="oxpecker-", dir=QStandardPaths.writableLocation(place)
         )
         load.setDownloadDirectory(folder)
-        load.setDownloadFileName(file_name(self.paper))
-        paper = self.paper
+        load.setDownloadFileName(self.vm.file)
+        paper = self.vm.paper
         load.receivedBytesChanged.connect(
             lambda: self._progress(
                 100 * load.receivedBytes() // max(1, load.totalBytes())
@@ -274,7 +273,7 @@ class BrowserPage(QWidget):
         path = Path(load.downloadDirectory()) / load.downloadFileName()
         self.loads.remove(load)
         if done:
-            self.app.add_from_browser(paper, path)
+            self.vm.add(paper, path)
         else:
             self._say(say("browser.failed"), False)
 

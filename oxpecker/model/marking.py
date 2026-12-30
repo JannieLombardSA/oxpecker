@@ -87,7 +87,12 @@ class Marking:
             return []
         first = self.start[1] if page == self.start[0] else 0
         last = self.end[1] + 1 if page == self.end[0] else None
-        return self.pages[page][first:last]
+        words = self.pages[page][first:last]
+        if self.start[0] == self.end[0]:
+            return words
+        # Over several pages, the running titles and page numbers in between
+        # are left out. They are not part of the sentence.
+        return [w for w in words if not w.running]
 
     def boxes(self, page):
         """Return where to colour a page: one box for each line.
@@ -110,18 +115,11 @@ class Marking:
         return list(lines.values())
 
     def text(self):
-        """Return the highlighted text.
-
-        Over several pages, the running titles and page numbers in between
-        are left out. They are not part of the sentence.
-        """
+        """Return the highlighted text."""
         if self.start is None:
             return ""
         pages = range(self.start[0], self.end[0] + 1)
-        words = [w for page in pages for w in self._part(page)]
-        if len(pages) > 1:
-            words = [w for w in words if not w.running]
-        return " ".join(w.text for w in words)
+        return " ".join(w.text for page in pages for w in self._part(page))
 
     def around(self):
         """Return the highlighted text with some of the text around it."""

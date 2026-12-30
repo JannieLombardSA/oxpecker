@@ -13,12 +13,10 @@ from PyQt6.QtWidgets import (
     QMenu,
     QPushButton,
     QVBoxLayout,
-    QWidget,
 )
 
-from ...model import projects, references
 from ...model.words import count, say
-from ...viewmodel.projects_vm import tidy
+from ...viewmodel.projects_vm import AGAINST, AI, FOR, MINE, PAPER
 from ..widgets import (
     Card,
     Cards,
@@ -29,7 +27,6 @@ from ..widgets import (
     badge,
     button,
     clear,
-    column,
     empty,
     label,
     rich_label,
@@ -38,7 +35,7 @@ from ..widgets import (
 from .source_form import SourceForm
 
 PAPERS, NOTES, STATEMENTS, REFERENCES = "papers", "notes", "statements", "refs"
-_TONES = {projects.MINE: "", projects.AI: "warn", projects.PAPER: "soft"}
+_TONES = {MINE: "", AI: "warn", PAPER: "soft"}
 SELECT = (
     Qt.TextInteractionFlag.TextSelectableByMouse
     | Qt.TextInteractionFlag.TextSelectableByKeyboard
@@ -52,12 +49,11 @@ class ProjectsPage(Page):
         """Make the page.
 
         Arguments:
-        app -- the AppViewModel
+        app -- the AppViewModel, which every page gets
         nav -- the main window
         """
         super().__init__(1100)
-        self.app, self.nav, self.vm = app, nav, nav.projects
-        self.offers = {}  # statement -> sentences that may fit
+        self.nav, self.vm = nav, nav.projects
         self.head, self.body = QVBoxLayout(), QVBoxLayout()
         self.head.setSpacing(10)
         self.body.setSpacing(12)
@@ -71,11 +67,10 @@ class ProjectsPage(Page):
         self.box.addLayout(self.body)
         self.box.addStretch(1)
         self.vm.changed.connect(self._draw)
-        self.vm.looked.connect(self._looked)
 
     def refresh(self):
         """Show the list of projects."""
-        self.vm.id = None
+        self.vm.close()
         self.tabs.hide()
         clear(self.head)
         clear(self.body)
@@ -86,21 +81,15 @@ class ProjectsPage(Page):
         self.head.addLayout(
             row(self.name, button(say("project.start"), self._create, "main"))
         )
-        cards = []
-        for number, changed, data in self.vm.store.all():
-            n = len(self.vm.store.papers(number))
-            about = (
-                count("project.n_papers", n),
-                count("project.n_notes", len(data["notes"])),
-                count("project.n_statements", len(data["statements"])),
+        cards = [
+            Card(
+                button(name, lambda i=number: self.open(i), "title"),
+                label(question, "soft"),
+                label(about, "soft"),
+                label(when, "soft"),
             )
-            card = Card(
-                button(data["name"], lambda i=number: self.open(i), "title"),
-                label(data["question"], "soft"),
-                label(" \u00b7 ".join(about), "soft"),
-                label(say("guided.changed", when=changed[:10]), "soft"),
-            )
-            cards.append(card)
+            for number, name, question, about, when in self.vm.overview()
+        ]
         if cards:
             self.body.addWidget(Cards(cards))
         else:
@@ -123,7 +112,6 @@ class ProjectsPage(Page):
         Arguments:
         number -- its number
         """
-        self.offers = {}
         self.vm.open(number)
         self.top()
 
@@ -201,9 +189,8 @@ class ProjectsPage(Page):
         )
         cards = []
         for key, (paper, facts) in self.vm.papers.items():
-            entry = self.app.store.entry(key)
             tools = Flow()
-            if entry and entry.pdf:
+            if self.vm.has_pdf(key):
                 tools.addWidget(
                     button(
                         say("nav.reader"),
@@ -212,7 +199,7 @@ class ProjectsPage(Page):
                         "read",
                     )
                 )
-            if not key.startswith("own:"):
+            if self.vm.has_page(key):
                 tools.addWidget(
                     button(
                         say("project.details"),
@@ -228,7 +215,7 @@ class ProjectsPage(Page):
             cards.append(
                 Card(
                     label(facts.get("title") or paper["title"], "strong"),
-                    label(projects.cite_short(facts), "soft"),
+                    label(self.vm.name_of(key), "soft"),
                     tools,
                 )
             )
@@ -239,7 +226,7 @@ class ProjectsPage(Page):
         """Add a source by hand."""
         form = SourceForm(self.nav)
         if form.exec() == QDialog.DialogCode.Accepted:
-            self.vm.add_source(form.facts)
+            self.vm.add_source(form.vm.facts)
 
     # ---- notes ----
     def _notes(self):
@@ -263,14 +250,12 @@ class ProjectsPage(Page):
             tags = Flow(badge(kind, _TONES[n["kind"]]))
             tools = Flow()
             if n.get("key") in self.vm.papers:
-                paper, facts = self.vm.papers[n["key"]]
-                name = projects.cite_short(facts)
-                if n.get("page"):
-                    name += ", " + say("summary.page", n=n["page"])
+                paper, _ = self.vm.papers[n["key"]]
+                name = self.vm.name_of(n["key"], n.get("page"))
                 tags.addWidget(badge(name, "soft"))
                 tools.addWidget(self._show_button(paper, n["text"], n["page"]))
             # What a paper says must stay as the paper says it.
-            if n["kind"] == projects.MINE:
+            if n["kind"] == MINE:
                 tools.addWidget(
                     button(
                         say("project.change"),
@@ -294,7 +279,7 @@ class ProjectsPage(Page):
         field -- where it was written
         """
         if field.toPlainText().strip():
-            self.vm.add_note(projects.MINE, field.toPlainText())
+            self.vm.add_note(MINE, field.toPlainText())
 
     def _change_note(self, note):
         """Let the person change a note.
@@ -339,40 +324,33 @@ class ProjectsPage(Page):
         self.body.addLayout(
             row(new, button(say("project.add_statement"), add, "main"))
         )
-        reports = vm.reports()
         for s in vm.data["statements"]:
-            self.body.addWidget(self._statement(s, reports))
-        left = projects.unused(vm.data, vm.papers)
-        if vm.data["statements"] and left:
-            names = [projects.cite_short(vm.papers[k][1]) for k in left]
+            self.body.addWidget(self._statement(s))
+        names = vm.unused()
+        if names:
             self.body.addWidget(
                 Card(
-                    label(count("project.unused", len(left)), "strong"),
+                    label(count("project.unused", len(names)), "strong"),
                     label("; ".join(names), "soft"),
                 )
             )
 
-    def _statement(self, s, reports):
+    def _statement(self, s):
         """Return the card of one statement.
 
         Arguments:
         s -- the statement
-        reports -- key -> Report or None
         """
         vm = self.vm
         card = Card(label(s["text"], "heading"))
-        for tone, text in projects.health(s, vm.papers, reports):
+        for tone, text in vm.health(s):
             card.box.addWidget(label(text, tone))
-        for side in (projects.FOR, projects.AGAINST):
-            mine = [
-                e
-                for e in s["evidence"]
-                if e["side"] == side and e["key"] in vm.papers
-            ]
+        for side in (FOR, AGAINST):
+            mine = vm.evidence(s, side)
             if mine:
                 card.box.addWidget(label(say(f"project.{side}"), "strong"))
             for e in mine:
-                paper, facts = vm.papers[e["key"]]
+                paper, _ = vm.papers[e["key"]]
                 drop = button(
                     say("project.remove"),
                     lambda i=e["id"]: vm.drop_evidence(s["id"], i),
@@ -380,7 +358,7 @@ class ProjectsPage(Page):
                 card.box.addWidget(label(f"\u201c{e['quote']}\u201d", "quote"))
                 card.box.addLayout(
                     Flow(
-                        badge(self._where(facts, e["page"]), "soft"),
+                        badge(vm.name_of(e["key"], e["page"]), "soft"),
                         self._show_button(paper, e["quote"], e["page"]),
                         drop,
                     )
@@ -390,7 +368,7 @@ class ProjectsPage(Page):
             Flow(
                 button(
                     say("project.look"),
-                    lambda: self._look(s),
+                    lambda: vm.look(s),
                     "main",
                     "find",
                 ),
@@ -406,38 +384,6 @@ class ProjectsPage(Page):
         )
         return card
 
-    @staticmethod
-    def _where(facts, page):
-        """Return a short name for a paper and a page.
-
-        Arguments:
-        facts -- the CSL-JSON
-        page -- the page, or 0
-        """
-        name = projects.cite_short(facts)
-        return f"{name}, {say('summary.page', n=page)}" if page else name
-
-    def _look(self, s):
-        """Look for sentences that may fit a statement.
-
-        Arguments:
-        s -- the statement
-        """
-        self.app.told.emit(say("project.looking"))
-        self.vm.look(s)
-
-    def _looked(self, statement, found):
-        """Offer the sentences that may fit.
-
-        Arguments:
-        statement -- the name of the statement
-        found -- a list of (key, page, sentence)
-        """
-        self.offers[statement] = found
-        if not found:
-            self.app.told.emit(say("project.found_nothing"))
-        self._draw()
-
     def _offer(self, card, s):
         """Ask the person what each sentence that was found means.
 
@@ -445,50 +391,33 @@ class ProjectsPage(Page):
         card -- the card of the statement
         s -- the statement
         """
-        offers = self.offers.get(s["id"], [])
+        offers = self.vm.offered(s)
         if offers:
             card.box.addWidget(label(say("project.decide"), "strong"))
         for one in offers:
             key, page, text = one
-            if key not in self.vm.papers:
-                continue
-            paper, facts = self.vm.papers[key]
+            paper, _ = self.vm.papers[key]
             card.box.addWidget(
                 Card(
                     label(f"\u201c{text}\u201d"),
-                    label(self._where(facts, page), "soft"),
+                    label(self.vm.name_of(key, page), "soft"),
                     Flow(
                         button(
                             say("project.supports"),
-                            lambda o=one: self._judge(s, o, projects.FOR),
+                            lambda o=one: self.vm.judge(s, o, FOR),
                         ),
                         button(
                             say("project.contradicts"),
-                            lambda o=one: self._judge(s, o, projects.AGAINST),
+                            lambda o=one: self.vm.judge(s, o, AGAINST),
                         ),
                         button(
                             say("project.not_relevant"),
-                            lambda o=one: self._judge(s, o, ""),
+                            lambda o=one: self.vm.judge(s, o, ""),
                         ),
                         self._show_button(paper, text, page),
                     ),
                 )
             )
-
-    def _judge(self, s, one, side):
-        """Use a sentence, or put it aside.
-
-        Arguments:
-        s -- the statement
-        one -- (key, page, sentence)
-        side -- FOR, AGAINST, or an empty text for not relevant
-        """
-        self.offers[s["id"]] = [o for o in self.offers[s["id"]] if o != one]
-        if side:
-            key, page, text = one
-            self.vm.add_evidence(s["id"], key, page, text, side)
-        else:
-            self._draw()
 
     def _from_notes(self, s):
         """Return a button to use a quote that was saved before.
@@ -496,23 +425,14 @@ class ProjectsPage(Page):
         Arguments:
         s -- the statement
         """
-        have = {e["quote"] for e in s["evidence"]}
         out = QPushButton(say("project.from_quotes"))
         menu = QMenu(out)
-        for n in self.vm.data["notes"]:
-            # Only a paper's own words can be evidence. A summary by the
-            # model can't.
-            if (
-                n["kind"] != projects.PAPER
-                or n["key"] not in self.vm.papers
-                or n["text"] in have
-            ):
-                continue
+        for n in self.vm.quotes(s):
             short = n["text"][:70].replace("&", "&&")
             side_menu = menu.addMenu(short)
             for side, words in (
-                (projects.FOR, "supports"),
-                (projects.AGAINST, "contradicts"),
+                (FOR, "supports"),
+                (AGAINST, "contradicts"),
             ):
                 side_menu.addAction(
                     say(f"project.{words}"),
@@ -568,27 +488,25 @@ class ProjectsPage(Page):
         if not vm.papers:
             self.body.addWidget(label(say("refs.none"), "soft"))
             return
-        keys = list(vm.papers)
         try:
-            written, cited = vm.references([(k, 0) for k in keys])
+            written = vm.written()
         except ValueError:
             self.body.addWidget(label(say("refs.bad_style"), "warn"))
             return
-        cited = dict(zip(keys, cited))
-        for key, html in written:
+        for key, html, cited, missing in written:
             facts = vm.papers[key][1]
-            card = Card(rich_label(tidy(html)))
-            for problem in references.problems(facts):
+            card = Card(rich_label(html))
+            for problem in missing:
                 card.box.addWidget(label(problem, "warn"))
             card.box.addLayout(
                 Flow(
                     button(
                         say("refs.copy_one"),
-                        lambda h=tidy(html): self._copy(h),
+                        lambda h=html: self._copy(h),
                     ),
                     button(
-                        say("refs.copy_cite", text=_plain(cited[key])),
-                        lambda h=cited[key]: self._copy(h),
+                        say("refs.copy_cite", text=_plain(cited)),
+                        lambda h=cited: self._copy(h),
                     ),
                     button(
                         say("refs.correct"),
@@ -605,11 +523,7 @@ class ProjectsPage(Page):
         Arguments:
         words -- what was typed
         """
-        now = self.vm.data["style"]
-        found = references.styles(words)
-        if not words.strip() and now not in [s.name for s in found]:
-            file = references.STYLES / f"{now}.csl"
-            found.insert(0, references.Style(now, references.title_of(file)))
+        found = self.vm.styles(words)
         self.styles.clear()
         for s in found:
             self.styles.addItem(s.title, s.name)
@@ -620,6 +534,7 @@ class ProjectsPage(Page):
             )
             self.styles.setCurrentIndex(-1)
         else:
+            now = self.vm.data["style"]
             self.styles.setCurrentIndex(self.styles.findData(now))
 
     def _set_style(self, i):
@@ -640,7 +555,7 @@ class ProjectsPage(Page):
         """
         form = SourceForm(self.nav, facts)
         if form.exec() == QDialog.DialogCode.Accepted:
-            self.vm.set_facts(key, form.facts)
+            self.vm.set_facts(key, form.vm.facts)
 
     def _copy_all(self):
         """Copy the whole list."""
@@ -656,7 +571,7 @@ class ProjectsPage(Page):
         both.setHtml(html)
         both.setText(_plain(html))
         QGuiApplication.clipboard().setMimeData(both)
-        self.app.told.emit(say("summary.copied"))
+        self.nav.tell(say("summary.copied"))
 
     # ---- export ----
     def _export(self):
@@ -672,7 +587,7 @@ class ProjectsPage(Page):
         document = QTextDocument()
         document.setHtml(self.vm.outline_html())
         kept = QTextDocumentWriter(path, b"ODF").write(document)
-        self.app.told.emit(
+        self.nav.tell(
             say("project.exported" if kept else "project.not_exported")
         )
 

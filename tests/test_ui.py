@@ -40,8 +40,9 @@ from oxpecker.model.store import Store
 from oxpecker.model.words import say
 from oxpecker.view import printing, theme
 from oxpecker.view.main_window import MainWindow
+from oxpecker.view.pages.source_form import SourceForm
 from oxpecker.view.paper_card import PaperCard, PaperStrip
-from oxpecker.view.widgets import Card, Cards
+from oxpecker.view.widgets import Card
 from oxpecker.viewmodel.app_vm import AppViewModel
 
 SHOTS = os.environ.get("OXPECKER_SHOTS", "")
@@ -777,6 +778,11 @@ class Windows(unittest.TestCase):
         self.assertIn("Results", view.text())
         self.assertEqual(view.page_of_text(), 1)
         self.assertIn("Abstract", view.around())
+        # The page number between them is not copied, and not coloured either.
+        self.assertEqual(words[0][-1].text, "1")
+        self.assertNotIn(" 1 Results", view.text())
+        foot = words[0][-1].y0
+        self.assertTrue(all(b[3] <= foot for b in view.marking.boxes(0)))
         QTest.mouseDClick(pane, left, pos=place(1, 0))
         self.assertEqual(view.text(), words[1][0].text)
         QTest.keyClick(view, "c", Qt.KeyboardModifier.ControlModifier)
@@ -833,9 +839,9 @@ class Windows(unittest.TestCase):
         page.tabs.choose("statements")
         one = vm.data["statements"][0]
         vm.look(one)
-        self.wait(lambda: page.offers.get(one["id"]))
+        self.wait(lambda: vm.offered(one))
         self.shot("43-project-offers")
-        page._judge(one, page.offers[one["id"]][0], "for")
+        vm.judge(one, vm.offered(one)[0], "for")
         self.assertEqual(len(vm.data["statements"][0]["evidence"]), 1)
         self.shot("44-project-statement")
         self.w.resize(560, 800)
@@ -854,13 +860,93 @@ class Windows(unittest.TestCase):
         vm.add_source({"type": "book", "title": "A book"})
         self.assertEqual(len(vm.papers), 2)
 
+    def test_settings_and_opinion_are_kept(self):
+        """What is typed on a page comes back when it is opened again."""
+        page = self.w.pages["settings"]
+        page.email.setText(" jan@example.org ")
+        page.trusted.setPlainText("example.org")
+        page._save()
+        page.auto.setChecked(False)
+        settings = self.app.store.settings
+        self.assertEqual(settings["email"], "jan@example.org")
+        self.assertFalse(settings["look_for_updates"])
+        paper = self.in_library()
+        self.w.open_paper(paper)
+        self.wait(lambda: self.w.pages["paper"].vm.verdict())
+        self.settle(200)
+        page = self.w.pages["paper"]
+        page.choice.setCurrentIndex(1)
+        page.notes.setPlainText("Good methods.")
+        page._save_opinion()
+        self.w.open_paper(paper)
+        self.assertEqual(page.notes.toPlainText(), "Good methods.")
+        self.assertEqual(page.choice.currentIndex(), 1)
+        self.assertIn("pubpeer.com", page.vm.comments_address())
+        self.assertTrue(page.vm.report_html())
+        self.shot("71-paper")
+
+    def test_source_form(self):
+        """A source can be typed in, and corrected without losing a field."""
+        form = SourceForm(self.w)
+        form.authors.setPlainText("Smit, G.N.\nvan der Waal, C.")
+        form.year.setText("2005")
+        form._save()  # there is no title yet
+        self.assertFalse(form.wrong.isHidden())
+        form.fields["title"].setText("Tree thinning")
+        form.kind.setCurrentIndex(form.kind.currentIndex() - 1)
+        self.assertEqual(form.fields["title"].text(), "Tree thinning")
+        form._save()
+        self.assertEqual(form.result(), form.DialogCode.Accepted)
+        facts = form.vm.facts
+        self.assertEqual(facts["author"][0]["family"], "Smit")
+        again = SourceForm(self.w, facts)
+        self.assertEqual(again.year.text(), "2005")
+        self.assertIn("van der Waal", again.authors.toPlainText())
+
+    def test_course(self):
+        """A lesson counts as done once its question was answered."""
+        self.w.go("learn")
+        page = self.w.pages["learn"]
+        for i in range(page.vm.size):
+            page.open(i)
+            self.assertTrue(page.vm.text(i) and page.vm.source(i))
+        page.vm.finish(0)
+        self.assertEqual((page.vm.first(), page.vm.is_begun), (1, True))
+        self.w.go("home")
+        self.assertEqual(
+            self.w.pages["home"].learn_button.text(), say("home.learn_go_on")
+        )
+
+    def test_setting_up_a_model(self):
+        """The card shows how far the download is."""
+        paper = self.in_library()
+        self.app.helper = lambda: None
+        self.w.read(paper)
+        reader = self.w.pages["reader"]
+        reader._toggle_summary()
+        panel = reader.panel.summary
+        self.wait(lambda: panel.vm.needs_model)
+        self.app.helper_news.emit("Installing")
+        self.assertEqual(panel.progress.text(), "Installing")
+        self.app.helper_news.emit((700, 2700))
+        self.assertEqual((panel.bar.value(), panel.bar.maximum()), (700, 2700))
+        self.app.helper_news.emit(False)
+        self.assertTrue(panel.get.isEnabled())
+        self.assertEqual(panel.progress.text(), say("summary.not_got"))
+        self.assertTrue(panel.vm.as_text())
+        panel.vm.add_to_notes()
+        self.w.open_paper(paper)
+        self.assertTrue(self.w.pages["paper"].notes.toPlainText())
+
     def test_update_card(self):
         """Settings shows a newer version, with a button to get it."""
         self.w.go("settings")
         page = self.w.pages["settings"]
-        page._found(None, True)
+        page.vm._found(None, True)
         self.assertEqual(page.notes.text(), say("update.newest"))
-        page._found(update.Release("9.0.0", "Better.", "", ""), True)
+        page.vm._found(
+            update.Release("9.0.0", "### Added\n\n- A map.\n", "", ""), True
+        )
         self.assertFalse(page.get.isHidden())
         self.shot("50-update")
 

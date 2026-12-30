@@ -1,12 +1,9 @@
 """VIEW: the short course."""
 
-import random
-
 from PyQt6.QtWidgets import QVBoxLayout
 
-from ...model import course
-from ...model.evidence import rich
 from ...model.words import say
+from ...viewmodel.course_vm import CourseViewModel
 from ..widgets import (
     Card,
     Flow,
@@ -34,7 +31,7 @@ class LearnPage(Page):
         nav -- the main window
         """
         super().__init__(780)
-        self.app, self.nav = app, nav
+        self.nav, self.vm = nav, CourseViewModel(app)
         self.content = QVBoxLayout()
         self.content.setSpacing(14)
         self.box.addLayout(self.content)
@@ -43,16 +40,15 @@ class LearnPage(Page):
     def refresh(self):
         """Show the list of lessons."""
         clear(self.content)
-        done = self.app.store.settings["lessons"]
-        n, of = len(done), course.size()
+        done, first = self.vm.done, self.vm.first()
+        n, of = len(done), self.vm.size
         self.content.addWidget(label(say("learn.title"), "title"))
         self.content.addWidget(label(say("learn.text")))
         progress = label(say("learn.progress", n=n, of=of), "soft")
         self.content.addLayout(row(Meter(n, of, 200), progress, None))
-        first = next((i for i in range(of) if i not in done), None)
         if first is None:
             self.content.addWidget(self._finished())
-        for i, lesson in enumerate(course.lessons()):
+        for i, lesson in enumerate(self.vm.lessons):
             self.content.addWidget(self._line(i, lesson, i in done, first))
         self.top()
 
@@ -102,16 +98,16 @@ class LearnPage(Page):
         i -- its number, from 0
         """
         clear(self.content)
-        lesson, of = course.lessons()[i], course.size()
+        lesson, of = self.vm.lessons[i], self.vm.size
         n = say("learn.lesson", n=i + 1, of=of)
         self.content.addWidget(label(n, "soft"))
         self.content.addWidget(label(lesson["title"], "title"))
-        for part in lesson["text"]:
-            self.content.addWidget(rich_label(course.html(part)))
+        for part in self.vm.text(i):
+            self.content.addWidget(rich_label(part))
         self.content.addWidget(label(lesson["picture"], "picture"))
         self.content.addWidget(self._question(i, lesson))
         more = say("learn.more")
-        source = rich_label(rich(lesson["source"]))
+        source = rich_label(self.vm.source(i))
         self.content.addWidget(Fold(more, more, source))
         self.content.addLayout(
             row(button(say("learn.all"), self.refresh, "link", "back"), None)
@@ -132,10 +128,8 @@ class LearnPage(Page):
             label(say("learn.check"), "heading"),
             label(lesson["ask"], "strong"),
         )
-        # In another order each time, so the place says nothing
-        answers = random.sample(lesson["answers"], len(lesson["answers"]))
         reply = label("")
-        last = i + 1 == course.size()
+        last = i + 1 == self.vm.size
         go_on = button(
             say("learn.finish" if last else "learn.next"),
             self.refresh if last else lambda: self.open(i + 1),
@@ -156,21 +150,15 @@ class LearnPage(Page):
             set_role(reply, "good" if right else "warn")
             reply.show()
             go_on.show()
-            self._note_done(i)
+            self.vm.finish(i)
 
         flow = Flow(
-            *(button(text, lambda r=r: choose(r)) for text, r in answers)
+            *(
+                button(text, lambda r=r: choose(r))
+                for text, r in self.vm.answers(i)
+            )
         )
         card.box.addLayout(flow)
         card.box.addWidget(reply)
         card.box.addLayout(row(go_on, None))
         return card
-
-    def _note_done(self, i):
-        """Remember that a lesson is finished.
-
-        Arguments:
-        i -- its number, from 0
-        """
-        done = set(self.app.store.settings["lessons"]) | {i}
-        self.app.store.save_settings(lessons=sorted(done))

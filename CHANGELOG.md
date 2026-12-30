@@ -2,6 +2,19 @@
 
 All notable changes to Oxpecker are recorded in this file. Every version is available for Linux and Windows from 1.3.0 onwards.
 
+## 1.4.2
+
+### Changed
+
+- The application follows the Model-View-ViewModel structure throughout. Every page has its own view-model, and the separation is verified automatically with each build.
+- Questions about a paper are answered without waiting for the summary to be generated first.
+- Release notes are formatted in *Settings*.
+
+### Fixed
+
+- Page numbers and running titles were highlighted in selections that span pages. They are now excluded from both the highlight and the copied text, including page numbers placed higher on the page, as is common in theses.
+- The scroll bar of the reader had a light background in the dark theme.
+
 ## 1.4.1
 
 ### Added

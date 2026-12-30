@@ -5,6 +5,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from ..model import categories
 from ..model.findings import Level
 
+WAYS = categories.WAYS  # how the library can be divided
 FEW = 15  # a library this small starts with all its groups open
 
 
@@ -109,6 +110,28 @@ class LibraryViewModel(QObject):
         library = self.app.store.library()
         return [e.paper for e in library if e.key in self.ticked]
 
+    def to_export(self):
+        """Return the papers that are ticked, or all if none is ticked."""
+        return [
+            e.paper
+            for e in self.entries()
+            if not self.ticked or e.key in self.ticked
+        ]
+
+    # ---- papers of an older version ----
+    def old_count(self):
+        """Return how many papers an older version added by itself."""
+        return self.app.store.old_count()
+
+    def settle_old(self, keep):
+        """Keep those papers, or take them out.
+
+        Arguments:
+        keep -- True to keep them
+        """
+        self.app.store.settle_old(keep)
+
+    # ---- categories ----
     def category_names(self):
         """Return the names of all categories, to choose from."""
         own = self.app.store.categories()

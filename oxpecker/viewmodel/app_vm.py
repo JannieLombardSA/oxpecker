@@ -30,6 +30,7 @@ from ..model.findings import Level
 from ..model.net import NetError, NotFound
 from ..model.sources import Sources
 from ..model.store import Store
+from ..model.system import WINDOWS
 from ..model.words import raw, say
 from .jobs import Jobs
 
@@ -135,6 +136,20 @@ class AppViewModel(QObject):
         if e:
             out.saved, out.pdf, out.report = e.saved, e.pdf, e.report
         return out
+
+    def pdf_of(self, paper):
+        """Return the PDF of a paper, or an empty text.
+
+        Arguments:
+        paper -- the paper dictionary
+        """
+        return self.state(paper).pdf
+
+    def last_read(self):
+        """Return the paper that was read last, or None."""
+        key = self.store.settings["last_read"]
+        entry = self.store.entry(key) if key else None
+        return entry.paper if entry and entry.pdf else None
 
     def keep(self, paper):
         """Put a paper in the library, because the person asked for it.
@@ -770,6 +785,30 @@ class AppViewModel(QObject):
             yield True
 
         self.jobs.start("update", work, lambda _: self.update_ready.emit())
+
+    def replace(self):
+        """Let the new version take over once the app has closed.
+
+        Returns:
+        True if it then starts by itself, as on Windows.
+        """
+        if WINDOWS:
+            update.replace(self.package)
+        return WINDOWS
+
+    @property
+    def look_name(self):
+        """Return the look of the app: "light" or "dark"."""
+        return self.store.settings["look"]
+
+    @look_name.setter
+    def look_name(self, name):
+        """Keep another look.
+
+        Arguments:
+        name -- "light" or "dark"
+        """
+        self.store.save_settings(look=name)
 
     # ---- summary ----
     def sentences(self, path):

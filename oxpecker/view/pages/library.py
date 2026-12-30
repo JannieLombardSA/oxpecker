@@ -14,9 +14,9 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ...model import categories
-from ...model.checker import short_authors
 from ...model.words import count, say
+from ...viewmodel import paper_vm
+from ...viewmodel.library_vm import WAYS
 from ..paper_card import PaperStrip
 from ..widgets import (
     SHOW,
@@ -59,7 +59,7 @@ class LibraryPage(QWidget):
             button(say("library.recheck"), app.recheck_library, "", "done"),
         )
         self.ways = QComboBox()
-        for way in categories.WAYS:
+        for way in WAYS:
             self.ways.addItem(say(f"library.by.{way}"), way)
         self.ways.setCurrentIndex(self.ways.findData(self.vm.way))
         self.ways.setAccessibleName(say("library.group_by"))
@@ -233,7 +233,7 @@ class LibraryPage(QWidget):
         """
         papers = self.vm.chosen()
         self.nav.projects.add_papers(number, papers)
-        self.app.told.emit(count("project.papers_added", len(papers)))
+        self.nav.tell(count("project.papers_added", len(papers)))
 
     def _take_out(self):
         """Take every ticked paper out."""
@@ -335,7 +335,7 @@ class LibraryPage(QWidget):
 
     def _ask_about_old(self):
         """Ask about papers that an older version added by itself."""
-        n = self.app.store.old_count()
+        n = self.vm.old_count()
         self.old.setVisible(bool(n))
         clear(self.old.box)
         if n:
@@ -353,7 +353,7 @@ class LibraryPage(QWidget):
         Arguments:
         keep -- True to keep them
         """
-        self.app.store.settle_old(keep)
+        self.vm.settle_old(keep)
         self.refresh()
 
     def _export(self):
@@ -366,12 +366,7 @@ class LibraryPage(QWidget):
             return
         if kind == table and not path.lower().endswith(".csv"):
             path = path.removesuffix(".ris") + ".csv"
-        papers = [
-            e.paper
-            for e in self.vm.entries()
-            if not self.vm.ticked or e.key in self.vm.ticked
-        ]
-        problem = self.app.export(path, papers)
+        problem = self.app.export(path, self.vm.to_export())
         if problem:
             QMessageBox.warning(self, say("app.name"), problem)
 
@@ -493,12 +488,8 @@ class ListPage(Page):
         """
         clear(self.list)
         for paper, report in sorted(done, key=lambda d: -d[1].level):
-            role = "card"
-            if report.level >= Level.SERIOUS:
-                role = "danger"
-            elif report.level >= Level.UNKNOWN:
-                role = "warn"
-            who = short_authors(paper["authors"], 2)
+            role = paper_vm.level_role(report)
+            who = paper_vm.authors(paper, 2)
             self.list.addWidget(
                 Card(
                     label(report.verdict, "strong"),

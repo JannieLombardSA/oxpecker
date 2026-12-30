@@ -11,7 +11,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ...model import guided
 from ...model.words import raw, say
 from ..printing import write_pdf
 from ..widgets import (
@@ -45,18 +44,17 @@ class JudgeStep(Step):
     def _draw(self):
         """Show the papers and which ones are done."""
         clear(self.list)
-        records = guided.included(self.vm.records)
+        records = self.vm.included()
         if not records:
             text = label(say("guided.judge.none"))
             self.list.addWidget(Card(text, role="warn"))
             return
-        done = sum(guided.judged(r) for r in records)
+        done = sum(ready for _, ready in records)
         text = say("guided.sort.progress", n=done, of=len(records))
         self.list.addLayout(
             row(Meter(done, len(records), 240), label(text), None)
         )
-        for r in records:
-            ready = guided.judged(r)
+        for r, ready in records:
             go = button(
                 say("guided.read.change" if ready else "guided.judge.open"),
                 lambda r=r: self._open(r),

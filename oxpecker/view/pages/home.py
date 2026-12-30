@@ -11,9 +11,9 @@ from PyQt6.QtWidgets import (
     QMessageBox,
 )
 
-from ...model import course
-from ...model.checker import short_authors
 from ...model.words import say
+from ...viewmodel import paper_vm
+from ...viewmodel.course_vm import CourseViewModel
 from ..widgets import Card, Flow, Page, button, clear, label, row
 
 DOCUMENTS = "*.docx *.odt *.pdf *.bib *.ris *.txt"
@@ -31,6 +31,7 @@ class HomePage(Page):
         """
         super().__init__()
         self.app, self.nav = app, nav
+        self.course = CourseViewModel(app)
         self.box.addWidget(label(say("home.hello"), "title"))
         self.reading = Card(role="good")
         self.box.addWidget(self.reading)
@@ -110,22 +111,20 @@ class HomePage(Page):
 
     def refresh(self):
         """Bring the page up to date before it is shown."""
-        s = self.app.store.settings
-        started = 0 < len(s["lessons"]) < course.size()
-        key = "home.learn_go_on" if started else "home.learn_button"
+        begun = self.course.is_begun
+        key = "home.learn_go_on" if begun else "home.learn_button"
         self.learn_button.setText(say(key))
         clear(self.reading.box)
-        entry = self.app.store.entry(s["last_read"]) if s["last_read"] else 0
-        self.reading.setVisible(bool(entry and entry.pdf))
-        if entry and entry.pdf:
-            p = entry.paper
+        p = self.app.last_read()
+        self.reading.setVisible(bool(p))
+        if p:
             text = label(p["title"], "strong")
             go = button(
                 say("card.read"), lambda: self.nav.read(p), "main", "read"
             )
             self.reading.box.addWidget(label(say("home.reading"), "soft"))
             self.reading.box.addWidget(text)
-            self.reading.box.addWidget(label(short_authors(p["authors"])))
+            self.reading.box.addWidget(label(paper_vm.authors(p)))
             self.reading.box.addLayout(row(go, None))
 
     # ---- checking a paper ----
@@ -161,11 +160,7 @@ class HomePage(Page):
         if not papers:
             QMessageBox.information(self, say("app.name"), say("home.nothing"))
             return
-        lines = [
-            f"{i}. {p['title']} \u2013 {short_authors(p['authors'], 2)}, "
-            f"{p['year']}"
-            for i, p in enumerate(papers, 1)
-        ]
+        lines = paper_vm.choices(papers)
         line, ok = QInputDialog.getItem(
             self, say("home.which"), say("home.which"), lines, 0, False
         )

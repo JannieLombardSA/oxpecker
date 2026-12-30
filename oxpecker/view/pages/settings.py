@@ -1,19 +1,14 @@
 """VIEW: the few things a person can set."""
 
-from PyQt6.QtCore import QUrl
+from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import QCheckBox, QFileDialog, QLineEdit
 
-from ... import __version__
-from ...model import websites
-from ...model.system import WINDOWS
 from ...model.words import say
+from ...viewmodel.settings_vm import SettingsViewModel
 from ..widgets import Card, Chips, Flow, Note, Page, button, label, row
 
 KEY_PAGE = "https://openalex.org/settings/api"
-
-# On Windows the update goes on after the app has closed.
-ON = "_windows" if WINDOWS else ""
 
 
 class SettingsPage(Page):
@@ -27,12 +22,14 @@ class SettingsPage(Page):
         nav -- the main window
         """
         super().__init__(780)
-        self.app, self.nav = app, nav
-        s = app.store.settings
+        self.nav, self.vm = nav, SettingsViewModel(app)
+        s = self.vm.values
         looks = [(n, say(f"settings.looks.{n}")) for n in ("light", "dark")]
         self.look = Chips(looks, s["look"])
         self.look.changed.connect(nav.set_look)
-        self.folder = QLineEdit(s["folder"], placeholderText=str(app.folder))
+        self.folder = QLineEdit(
+            s["folder"], placeholderText=str(self.vm.folder)
+        )
         self.email, self.key = QLineEdit(s["email"]), QLineEdit()
         self.key.setText(s["openalex_key"])
         self.key.setEchoMode(QLineEdit.EchoMode.PasswordEchoOnEdit)
@@ -61,31 +58,25 @@ class SettingsPage(Page):
                 label(say("settings.privacy")),
                 label(say("settings.sources_title"), "heading"),
                 label(say("settings.sources")),
-                label(say("settings.version", n=__version__), "soft"),
+                label(say("settings.version", n=self.vm.version), "soft"),
             )
         )
         self.box.addStretch(1)
 
     def _updates(self):
         """Return the card for updating the app."""
-        self.release = None
-        self.news = label(say("update.version", n=__version__), "heading")
-        self.notes = label(say("update.help"), "soft")
-        self.look_now = button(say("update.look"), self._look, "main")
-        self.get = button(say("update.get"), self._get, "main", "download")
-        self.again = button(
-            say(f"update.restart{ON}"), self.nav.restart, "main"
-        )
-        self.get.hide()
-        self.again.hide()
+        vm = self.vm
+        self.news = label("", "heading")
+        self.notes = label("", "soft", wide=True)
+        self.notes.setTextFormat(Qt.TextFormat.MarkdownText)
+        self.look_now = button(say("update.look"), vm.look, "main")
+        self.get = button(say("update.get"), vm.get, "main", "download")
+        self.again = button(vm.restart_words, self.nav.restart, "main")
         self.auto = QCheckBox(say("update.auto"))
-        self.auto.setChecked(self.app.store.settings["look_for_updates"])
-        self.auto.toggled.connect(
-            lambda on: self.app.store.save_settings(look_for_updates=on)
-        )
-        self.app.update_found.connect(self._found)
-        self.app.update_ready.connect(self._ready)
-        self.app.jobs.busy.connect(self._busy)
+        self.auto.setChecked(vm.values["look_for_updates"])
+        self.auto.toggled.connect(vm.set_auto)
+        vm.changed.connect(self._news)
+        self._news()
         return Card(
             self.news,
             self.notes,
@@ -93,49 +84,16 @@ class SettingsPage(Page):
             self.auto,
         )
 
-    def _look(self):
-        """Look for a newer version."""
-        self.notes.setText(say("update.looking"))
-        self.app.look_for_update()
-
-    def _found(self, release, asked):
-        """Say whether there is a newer version.
-
-        Arguments:
-        release -- the Release, or None
-        asked -- True if the person pressed the button
-        """
-        self.release = release
-        self.get.setVisible(bool(release))
-        self.look_now.setVisible(not release)
-        if release:
-            self.news.setText(say("update.new", n=release.version))
-            self.notes.setText(release.notes or say("update.no_notes"))
-        elif asked:
-            self.notes.setText(say("update.newest"))
-
-    def _get(self):
-        """Download and install it."""
-        self.notes.setText(say(f"update.getting{ON}"))
-        self.app.update(self.release)
-
-    def _ready(self):
-        """Say that it is installed."""
-        self.get.hide()
-        self.again.show()
-        self.news.setText(say(f"update.ready{ON}", n=self.release.version))
-        self.notes.setText(say(f"update.ready_help{ON}"))
-
-    def _busy(self, lane, on):
-        """Block the buttons while an update runs.
-
-        Arguments:
-        lane -- which lane started or stopped
-        on -- True if it started
-        """
-        if lane == "update":
-            self.look_now.setEnabled(not on)
-            self.get.setEnabled(not on)
+    def _news(self):
+        """Show the news about updates, and the button that fits."""
+        vm = self.vm
+        self.news.setText(vm.title)
+        self.notes.setText(vm.text)
+        self.look_now.setVisible(not vm.release)
+        self.get.setVisible(bool(vm.release) and not vm.installed)
+        self.again.setVisible(vm.installed)
+        self.look_now.setEnabled(not vm.busy)
+        self.get.setEnabled(not vm.busy)
 
     def _part(self, name, field, help_text=False):
         """Add one setting to the page.
@@ -160,20 +118,17 @@ class SettingsPage(Page):
     def _choose(self):
         """Choose the folder for PDFs."""
         path = QFileDialog.getExistingDirectory(
-            self, say("settings.folder"), str(self.app.folder.parent)
+            self, say("settings.folder"), str(self.vm.folder.parent)
         )
         if path:
             self.folder.setText(path)
 
     def _save(self):
         """Save the settings."""
-        self.app.store.save_settings(
+        self.vm.save(
             folder=self.folder.text().strip(),
             email=self.email.text().strip(),
             openalex_key=self.key.text().strip(),
             watch=self.watch.toPlainText(),
             trusted=self.trusted.toPlainText(),
         )
-        websites.trust(self.trusted.toPlainText())
-        self.app.try_again()
-        self.app.told.emit(say("settings.saved"))

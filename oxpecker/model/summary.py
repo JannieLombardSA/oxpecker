@@ -8,14 +8,12 @@ There are two kinds of summary:
   comes from, and check_point() throws out what those sentences do not back.
 """
 
-import json
 import re
 from collections import Counter
 from dataclasses import dataclass, field
 from math import log
 
 from .passages import _SENTENCE, body_pages
-from .words import say
 
 # The four questions a summary answers
 PARTS = ("about", "did", "found", "said")

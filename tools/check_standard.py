@@ -132,6 +132,44 @@ def styles(source, where):
     return [f"{where}: style in the code ({f})" for f in found]
 
 
+def layers(tree, source, where):
+    """Check that every layer only knows the one below it (MVVM).
+
+    A view shows what its view-model gives it. It never asks the model or
+    the database itself. The one thing it takes from the model is the file
+    with all words. A view-model knows no windows, and a model no Qt at all.
+
+    Arguments:
+    tree -- the syntax of the file
+    source -- the text of the file
+    where -- the name of the file
+
+    Returns:
+    A list of problems.
+    """
+    layer = Path(where).parts[1] if len(Path(where).parts) > 2 else ""
+    names = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names += [a.name for a in node.names]
+        if isinstance(node, ast.ImportFrom):
+            # "from ..model import x" and "from ..model.x import y"
+            start = node.module or ""
+            names += [f"{start}.{a.name}" for a in node.names]
+    wrong = {
+        "view": r"^model\b(?!\.words)|^sqlite3",
+        "viewmodel": r"^view\b|^PyQt6\.Qt(?!Core|Qml)",
+        "model": r"^view|^PyQt6",
+    }.get(layer)
+    # An import that a layer may not have
+    bad = [n for n in names if wrong and re.search(wrong, n)]
+    problems = [f"{where}: {layer} may not use {n}" for n in bad]
+    # "app.store" and "vm.store" are the database
+    if layer == "view" and re.search(r"\.store\b", source):
+        problems.append(f"{where}: view may not use the database")
+    return problems
+
+
 def check_file(path, known):
     """Run every check on one file.
 
@@ -155,6 +193,7 @@ def check_file(path, known):
         if isinstance(node, ast.FunctionDef):
             name = f"{where}: {node.name}"
             problems += described(node, name, True)
+    problems += layers(tree, source, where)
     problems += patterns(source, where)
     problems += words(source, where, known)
     return problems + styles(source, where)

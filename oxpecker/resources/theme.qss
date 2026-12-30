@@ -69,6 +69,7 @@ QComboBox QAbstractItemView {{ background: {card}; color: {ink}; selection-backg
 QProgressBar {{ background: {line}; border: none; border-radius: 4px; max-height: 8px; min-height: 8px; }}
 QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
 QScrollArea, QSplitter {{ border: none; }}
+PrintedPages {{ background: {line}; border: none; }}
 QToolTip {{ background: {side}; color: {side_ink}; border: none; padding: 6px; }}
 QCheckBox {{ spacing: 8px; }}
 QCheckBox::indicator, QRadioButton::indicator {{ width: 18px; height: 18px; background: {card}; border: 2px solid {soft}; border-radius: 4px; }}

@@ -15,9 +15,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ..model.review import paper_key
-from ..model import update
-from ..model.system import WINDOWS
 from ..model.words import count, say
 from ..viewmodel.library_vm import LibraryViewModel
 from ..viewmodel.projects_vm import ProjectsViewModel
@@ -29,8 +26,8 @@ from .pages.home import HomePage
 from .pages.learn import LearnPage
 from .pages.library import LibraryPage, ListPage
 from .pages.paper import PaperPage
-from .pages.reader import ReaderPage
 from .pages.projects import ProjectsPage
+from .pages.reader import ReaderPage
 from .pages.settings import SettingsPage
 from .widgets import button, column, label, row
 from .work_panel import WorkPanel
@@ -211,9 +208,8 @@ class MainWindow(QMainWindow):
         Arguments:
         paper -- the paper dictionary
         """
-        entry = self.app.store.entry(paper_key(paper))
-        opened = entry and entry.pdf
-        if opened and self.pages["reader"].open(paper, entry.pdf):
+        path = self.app.pdf_of(paper)
+        if path and self.pages["reader"].open(paper, path):
             self._show("reader")
         else:
             QMessageBox.information(self, say("app.name"), say("reader.gone"))
@@ -307,12 +303,10 @@ class MainWindow(QMainWindow):
 
     def restart(self):
         """Close the app and start the new version."""
-        if WINDOWS:
-            update.replace(self.app.package)
-            self.close()
-            return
+        starts_itself = self.app.replace()
         self.close()
-        os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+        if not starts_itself:
+            os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
 
     def lesson(self, number):
         """Open a lesson of the course.
@@ -404,7 +398,7 @@ class MainWindow(QMainWindow):
         Arguments:
         name -- "light" or "dark"
         """
-        self.app.store.save_settings(look=name)
+        self.app.look_name = name
         theme.apply(QApplication.instance(), name)
         self._draw_icons()
         for one in self.findChildren(QPushButton):

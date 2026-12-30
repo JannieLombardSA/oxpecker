@@ -10,9 +10,8 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ...model import guided
-from ...model.checker import short_authors
 from ...model.words import raw, say
+from ...viewmodel import paper_vm
 from ..widgets import Card, Flow, Note, button, clear, label, row
 from .steps_common import Step, ask_why
 
@@ -58,7 +57,7 @@ class QuestionStep(Step):
 
     def _show(self):
         """Show the question as it is now."""
-        text = guided.question_text(self.vm.data["question"])
+        text = self.vm.question
         self.card.setVisible(bool(text))
         self.result.setText(text)
 
@@ -183,11 +182,7 @@ class KnownStep(Step):
         papers -- the papers with a title like the one that was typed
         """
         how, typed = self.how.currentText(), self.entry.text().strip()
-        lines = [
-            f"{i}. {p['title']} \u2013 {short_authors(p['authors'], 2)}, "
-            f"{p['year']}"
-            for i, p in enumerate(papers, 1)
-        ]
+        lines = paper_vm.choices(papers)
         # Its own words can be used if no database knows the paper.
         lines.append(typed)
         line, ok = QInputDialog.getItem(
@@ -267,21 +262,10 @@ class SearchStep(Step):
             return
         if self.vm.tried or not d["search"]:
             self.result.addWidget(self._latest(d["tries"][-1]))
-        lines = [label(self._line(t), "soft") for t in d["tries"][-6:]]
+        lines = [label(self.vm.in_words(t), "soft") for t in d["tries"][-6:]]
         self.result.addWidget(label(say("guided.search.tries"), "strong"))
         for line in reversed(lines):
             self.result.addWidget(line)
-
-    def _line(self, one):
-        """Return one search in words.
-
-        Arguments:
-        one -- a search from the review
-        """
-        parts = {"when": one["when"], "n": one["n"], "got": one["known"]}
-        of = one["known"] + len(one["lost"])
-        key = "try_line" if of else "try_line_none"
-        return say(f"guided.search.{key}", of=of, **parts)
 
     def _latest(self, one):
         """Return the card about the last search.
@@ -292,29 +276,14 @@ class SearchStep(Step):
         Returns:
         A Card with what was found and what to do next.
         """
-        good = False
-        if one["too_many"]:
-            limit = f"{guided.SEARCH_LIMIT:,}".replace(",", " ")
-            advice = say("guided.search.too_many", n=limit)
-        elif one["partly"]:
-            advice = say("guided.search.partly")
-        elif not one["n"]:
-            advice = say("guided.search.nothing")
-        elif one["lost"]:
-            titles = "; ".join(one["lost"])
-            advice = say("guided.search.lost", titles=titles)
-        else:
-            known = bool(one["known"])
-            advice = say("guided.search.all_found") if known else ""
-            good = True
+        advice, good, usable = self.vm.latest()
         card = Card(
-            label(self._line(one), "heading"),
+            label(self.vm.in_words(one), "heading"),
             role="good" if good else "warn",
         )
         if advice:
             card.box.addWidget(label(advice))
-        usable = one["n"] and not one["too_many"] and not one["partly"]
-        if usable and self.vm.tried:
+        if usable:
             use = button(
                 say("guided.search.use"), self.vm.use_search, "main", "done"
             )

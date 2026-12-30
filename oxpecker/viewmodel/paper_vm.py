@@ -1,0 +1,301 @@
+"""VIEW-MODEL: what is shown about a paper, and the page of one paper."""
+
+from urllib.parse import quote
+
+from PyQt6.QtCore import QObject, pyqtSignal
+
+from ..model import websites
+from ..model.checker import short_authors
+from ..model.findings import WATCH, Level
+from ..model.review import paper_key
+from ..model.words import count, say
+
+# How serious a finding looks: a tone from the style file
+_TONES = {
+    Level.STOP: "danger",
+    Level.SERIOUS: "danger",
+    Level.CAUTION: "warn",
+    Level.NOTE: "soft",
+    Level.UNKNOWN: "soft",
+    Level.PASS: "",
+}
+
+
+def key_of(paper):
+    """Return the key that a paper is kept under.
+
+    Arguments:
+    paper -- the paper dictionary
+    """
+    return paper_key(paper)
+
+
+def authors(paper, most=6):
+    """Return the authors on one line.
+
+    Arguments:
+    paper -- the paper dictionary
+    most -- how many to write out
+    """
+    return short_authors(paper["authors"], most)
+
+
+def byline(paper):
+    """Return year and journal on one line.
+
+    Arguments:
+    paper -- the paper dictionary
+    """
+    year = str(paper["year"] or say("word.year_unknown"))
+    return " \u00b7 ".join(x for x in (year, paper["journal"]) if x)
+
+
+def choices(papers):
+    """Return a line for each paper, to choose the one that is meant.
+
+    Arguments:
+    papers -- the paper dictionaries
+    """
+    return [
+        f"{i}. {p['title']} \u2013 {authors(p, 2)}, {p['year']}"
+        for i, p in enumerate(papers, 1)
+    ]
+
+
+def web_address(paper):
+    """Return the address of a paper's own page.
+
+    Arguments:
+    paper -- the paper dictionary
+
+    Returns:
+    An address on a known science website, or an empty text. A DOI comes
+    first: it is looked after, and other addresses can go stale.
+    """
+    if paper["doi"]:
+        return "https://doi.org/" + quote(paper["doi"], safe="/:;()")
+    return paper["page"] if websites.known(paper["page"]) else ""
+
+
+def tags(paper, state):
+    """Return the tags that warn about a paper or say what is known.
+
+    Arguments:
+    paper -- the paper dictionary
+    state -- its State
+
+    Returns:
+    A list of (words, tone).
+    """
+    out = []
+    report = state.report
+    if report and report.level >= Level.SERIOUS:
+        out.append((report.verdict, "danger"))
+    elif paper.get("status") == "retracted":
+        out.append((say("status.retracted"), "danger"))
+    elif paper.get("status"):
+        out.append((say(f"status.{paper['status']}"), "warn"))
+    elif report and report.level == Level.CAUTION:
+        out.append((report.verdict, "warn"))
+    if paper.get("type") == "dissertation":
+        out.append((say("status.thesis"), "soft"))
+    if state.pdf:
+        out.append((say("library.pdf"), ""))
+    elif paper["free"]:
+        out.append((say("card.free"), ""))
+    else:
+        out.append((say("card.not_free"), "soft"))
+    if paper.get("cited"):
+        out.append((count("card.cited", paper["cited"]), "soft"))
+    return out
+
+
+def short_tags(paper, state):
+    """Return only the tags that matter in a list.
+
+    Arguments:
+    paper -- the paper dictionary
+    state -- its State
+
+    Returns:
+    A list of (words, tone). Whether there is a PDF shows from the button.
+    """
+    thesis = say("status.thesis")
+    return [
+        (words, tone)
+        for words, tone in tags(paper, state)
+        if tone in ("danger", "warn") or words == thesis
+    ]
+
+
+def steps(paper, state):
+    """Return what can be done with a paper, the next step first.
+
+    Arguments:
+    paper -- the paper dictionary
+    state -- its State
+
+    Returns:
+    A list of "read", "busy", "download", "web", "attach", "key", "saved"
+    and "save".
+    """
+    if state.pdf:
+        out = ["read"]
+    elif state.busy:
+        out = ["busy"]
+    elif paper["free"] and not state.message:
+        out = ["download"]
+    else:
+        out = ["web", "attach"]
+    if state.need_key and not state.pdf:
+        out.append("key")
+    return out + ["saved" if state.saved else "save"]
+
+
+def level_role(report):
+    """Return how the card of a checked paper looks in a list.
+
+    Arguments:
+    report -- the Report
+    """
+    if report.level >= Level.SERIOUS:
+        return "danger"
+    return "warn" if report.level >= Level.UNKNOWN else "card"
+
+
+class PaperViewModel(QObject):
+    """The page of one paper: can I trust it, and what do I think of it."""
+
+    changed = pyqtSignal()  # its state or its report is different
+
+    def __init__(self, app, projects):
+        """Start without a paper.
+
+        Arguments:
+        app -- the AppViewModel
+        projects -- the ProjectsViewModel
+        """
+        super().__init__()
+        self.app, self.projects, self.paper = app, projects, None
+        app.paper_changed.connect(self._news)
+
+    def open(self, paper):
+        """Take a paper. check() follows when it is on the screen.
+
+        Arguments:
+        paper -- the paper dictionary
+        """
+        self.paper = paper
+
+    def check(self, again=False):
+        """Check the paper, if that was not done before.
+
+        Arguments:
+        again -- True to check it once more
+        """
+        self.app.check(self.paper, again)
+
+    def _news(self, key):
+        """Pass on that something changed, if it is about this paper.
+
+        Arguments:
+        key -- the key of the paper that changed
+        """
+        if self.paper and key == paper_key(self.paper):
+            self.changed.emit()
+
+    @property
+    def state(self):
+        """Return the State of the paper."""
+        return self.app.state(self.paper)
+
+    def about(self):
+        """Return year, journal and DOI on one line."""
+        doi = self.paper["doi"]
+        return byline(self.paper) + (f"   DOI {doi}" if doi else "")
+
+    # ---- can I trust it ----
+    def verdict(self):
+        """Return the answer to "Can I trust it?".
+
+        Returns:
+        (headline, explanation, what was checked and when, role), or None
+        while it is being checked.
+        """
+        report = self.state.report
+        if not report:
+            return None
+        scope = say("scope." + report.text_scope.replace(" ", "_"))
+        when = report.checked[:16]
+        tone = _TONES[report.level] or "good"
+        return (
+            report.verdict,
+            report.explanation,
+            say("paper.checked", when=when, scope=scope),
+            "warn" if tone == "soft" else tone,
+        )
+
+    def findings(self):
+        """Return the findings of the check.
+
+        Returns:
+        (problems, rest). Problems are shown at once, with their source.
+        """
+        found = self.state.report.findings
+        bad = [
+            f for f in found if f.level >= Level.CAUTION and f.kind != WATCH
+        ]
+        return bad, [f for f in found if f not in bad]
+
+    @staticmethod
+    def tone(finding):
+        """Return how serious a finding looks.
+
+        Arguments:
+        finding -- the Finding
+        """
+        return "soft" if finding.kind == WATCH else _TONES[finding.level]
+
+    @staticmethod
+    def may_open(finding):
+        """Return True if the record behind a finding can be opened.
+
+        Arguments:
+        finding -- the Finding
+        """
+        return websites.known(finding.link)
+
+    def comments_address(self):
+        """Return where other scientists comment on the paper."""
+        doi = self.paper["doi"]
+        return f"https://pubpeer.com/search?q={quote(doi, safe='')}"
+
+    def report_html(self):
+        """Return the evidence report."""
+        return self.app.evidence_html(self.state.report)
+
+    # ---- the person's own ----
+    def opinion(self):
+        """Return the person's own decision and notes."""
+        entry = self.app.store.entry(paper_key(self.paper))
+        own = entry.judgement if entry else {}
+        return own.get("decision", ""), own.get("notes", "")
+
+    def save_opinion(self, decision, notes):
+        """Save the person's own opinion.
+
+        Arguments:
+        decision, notes -- what the person chose and wrote
+        """
+        own = {"decision": decision, "notes": notes.strip()}
+        self.app.store.save_judgement(paper_key(self.paper), own)
+        self.app.told.emit(say("paper.opinion_saved"))
+
+    def add_to(self, number):
+        """Put the paper in a project.
+
+        Arguments:
+        number -- the project
+        """
+        self.projects.add_papers(number, [self.paper])
+        self.app.told.emit(count("project.papers_added", 1))

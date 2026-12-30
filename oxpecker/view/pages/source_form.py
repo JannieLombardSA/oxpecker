@@ -2,8 +2,8 @@
 
 from PyQt6.QtWidgets import QComboBox, QDialog, QLineEdit, QWidget
 
-from ...model import references
 from ...model.words import say
+from ...viewmodel.source_vm import KINDS, SourceViewModel
 from ..widgets import Note, Page, button, clear, column, label, row
 
 
@@ -18,19 +18,19 @@ class SourceForm(QDialog):
         facts -- the CSL-JSON to correct, or None for a new source
         """
         super().__init__(parent)
-        title = say("refs.correct" if facts else "refs.add")
+        self.vm = SourceViewModel(facts)
+        title = say("refs.add" if self.vm.is_new else "refs.correct")
         self.setWindowTitle(title)
         self.setObjectName("page")
-        self.facts = dict(facts or {"type": "book"})
         self.kind = QComboBox()
-        for name in references.FIELDS:
+        for name in KINDS:
             self.kind.addItem(say(f"refs.kind.{name}"), name)
         # A kind that the form does not know is shown as an article.
         self.kind.setCurrentIndex(
-            max(0, self.kind.findData(self.facts["type"]))
+            max(0, self.kind.findData(self.vm.facts["type"]))
         )
-        self.authors = Note(self._names(), say("refs.authors_hint"))
-        self.year = QLineEdit(references.year_of(self.facts))
+        self.authors = Note(self.vm.authors, say("refs.authors_hint"))
+        self.year = QLineEdit(self.vm.year)
         self.fields = {}
         self.place = column()
         self.wrong = label("", "warn")
@@ -57,21 +57,17 @@ class SourceForm(QDialog):
         self._draw()
         self.resize(620, 680)
 
-    def _names(self):
-        """Return the authors as text, one on each line."""
-        return "\n".join(
-            ", ".join(x for x in (a["family"], a.get("given", "")) if x)
-            for a in self.facts.get("author", [])
-        )
+    def _keep(self):
+        """Keep what was typed in the fields that are shown."""
+        self.vm.keep({k: f.text() for k, f in self.fields.items()})
 
     def _draw(self):
         """Show the fields for the chosen kind of source."""
-        for name, field in self.fields.items():
-            self.facts[name] = field.text().strip()
+        self._keep()
         clear(self.place)
         self.fields = {}
-        for name in references.FIELDS[self.kind.currentData()]:
-            field = QLineEdit(str(self.facts.get(name, "")))
+        for name, value in self.vm.fields(self.kind.currentData()):
+            field = QLineEdit(value)
             self.fields[name] = field
             words = say(f"refs.field.{name}")
             field.setAccessibleName(words)
@@ -82,21 +78,14 @@ class SourceForm(QDialog):
 
     def _save(self):
         """Check the form, and close it if it is complete enough."""
-        self.facts["type"] = self.kind.currentData()
-        for name, field in self.fields.items():
-            self.facts[name] = field.text().strip()
-        self.facts["author"] = [
-            references.split_name(line)
-            for line in self.authors.toPlainText().splitlines()
-            if line.strip()
-        ]
-        year = self.year.text().strip()
-        self.facts.pop("issued", None)
-        if year.isdigit():
-            self.facts["issued"] = {"date-parts": [[int(year)]]}
-        if not self.facts.get("title"):
+        self._keep()
+        complete = self.vm.finish(
+            self.kind.currentData(),
+            self.authors.toPlainText(),
+            self.year.text(),
+        )
+        if complete:
+            self.accept()
+        else:
             self.wrong.setText(say("refs.need_title"))
             self.wrong.show()
-            return
-        self.facts = {k: v for k, v in self.facts.items() if v}
-        self.accept()

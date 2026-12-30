@@ -5,8 +5,6 @@ fit, and what can I do with it. The main button is always the next step:
 Download, then Read.
 """
 
-from urllib.parse import quote
-
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
     QWIDGETSIZE_MAX,
@@ -18,11 +16,8 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
 )
 
-from ..model import websites
-from ..model.checker import short_authors
-from ..model.findings import Level
-from ..model.review import paper_key
-from ..model.words import count, say
+from ..model.words import say
+from ..viewmodel import paper_vm
 from .widgets import (
     Card,
     Flow,
@@ -43,31 +38,6 @@ STRIP_WIDTH = 760  # pixels; in a narrower strip the buttons go below
 _MATCH_TONE = {"direct": "", "indirect": "soft", "unclear": "soft"}
 
 
-def byline(paper):
-    """Return year and journal on one line.
-
-    Arguments:
-    paper -- the paper dictionary
-    """
-    year = str(paper["year"] or say("word.year_unknown"))
-    return " \u00b7 ".join(x for x in (year, paper["journal"]) if x)
-
-
-def web_address(paper):
-    """Return the address of a paper's own page.
-
-    Arguments:
-    paper -- the paper dictionary
-
-    Returns:
-    An address on a known science website, or an empty text. A DOI comes
-    first: it is looked after, and other addresses can go stale.
-    """
-    if paper["doi"]:
-        return "https://doi.org/" + quote(paper["doi"], safe="/:;()")
-    return paper["page"] if websites.known(paper["page"]) else ""
-
-
 def attach_pdf(parent, app, paper):
     """Let the person choose the PDF of a paper.
 
@@ -84,37 +54,13 @@ def attach_pdf(parent, app, paper):
         QMessageBox.warning(parent, say("app.name"), problem)
 
 
-def status_badges(paper, state):
-    """Return the tags that warn about a paper or say what is known.
+def badges(tags):
+    """Return tags as labels.
 
     Arguments:
-    paper -- the paper dictionary
-    state -- its State
-
-    Returns:
-    A list of labels.
+    tags -- (words, tone) pairs from the view-model
     """
-    out = []
-    report = state.report
-    if report and report.level >= Level.SERIOUS:
-        out.append(badge(report.verdict, "danger"))
-    elif paper.get("status") == "retracted":
-        out.append(badge(say("status.retracted"), "danger"))
-    elif paper.get("status"):
-        out.append(badge(say(f"status.{paper['status']}"), "warn"))
-    elif report and report.level == Level.CAUTION:
-        out.append(badge(report.verdict, "warn"))
-    if paper.get("type") == "dissertation":
-        out.append(badge(say("status.thesis"), "soft"))
-    if state.pdf:
-        out.append(badge(say("library.pdf")))
-    elif paper["free"]:
-        out.append(badge(say("card.free")))
-    else:
-        out.append(badge(say("card.not_free"), "soft"))
-    if paper.get("cited"):
-        out.append(badge(count("card.cited", paper["cited"]), "soft"))
-    return out
+    return [badge(words, tone) for words, tone in tags]
 
 
 def action_buttons(card_owner, app, nav, paper, state, topic=""):
@@ -131,55 +77,33 @@ def action_buttons(card_owner, app, nav, paper, state, topic=""):
     Returns:
     A list of buttons, the next step first.
     """
+    # What to press: words, action, role and icon
+    known = {
+        "read": ("card.read", lambda: nav.read(paper), "main", "read"),
+        "busy": ("card.downloading", None, "main", ""),
+        "download": (
+            "card.download",
+            lambda: app.download(paper, topic),
+            "main",
+            "download",
+        ),
+        "web": ("card.publisher", lambda: nav.browse(paper), "main", "web"),
+        "attach": (
+            "card.attach",
+            lambda: attach_pdf(card_owner, app, paper),
+            "",
+            "file",
+        ),
+        "key": ("card.get_key", lambda: nav.go("settings"), "", "settings"),
+        "saved": ("card.saved", None, "", "done"),
+        "save": ("card.save", lambda: app.keep(paper), "", "save"),
+    }
     out = []
-    if state.pdf:
-        out.append(
-            button(say("card.read"), lambda: nav.read(paper), "main", "read")
-        )
-    elif state.busy:
-        waiting = button(say("card.downloading"), lambda: None, "main")
-        waiting.setEnabled(False)
-        out.append(waiting)
-    elif paper["free"] and not state.message:
-        out.append(
-            button(
-                say("card.download"),
-                lambda: app.download(paper, topic),
-                "main",
-                "download",
-            )
-        )
-    else:
-        out.append(
-            button(
-                say("card.publisher"),
-                lambda: nav.browse(paper),
-                "main",
-                "web",
-            )
-        )
-        out.append(
-            button(
-                say("card.attach"),
-                lambda: attach_pdf(card_owner, app, paper),
-                "",
-                "file",
-            )
-        )
-    if state.need_key and not state.pdf:
-        out.append(
-            button(
-                say("card.get_key"), lambda: nav.go("settings"), "", "settings"
-            )
-        )
-    if state.saved:
-        saved = button(say("card.saved"), lambda: None, "", "done")
-        saved.setEnabled(False)
-        out.append(saved)
-    else:
-        out.append(
-            button(say("card.save"), lambda: app.keep(paper), "", "save")
-        )
+    for step in paper_vm.steps(paper, state):
+        words, action, role, sign = known[step]
+        one = button(say(words), action or (lambda: None), role, sign)
+        one.setEnabled(bool(action))
+        out.append(one)
     return out
 
 
@@ -200,7 +124,7 @@ class PaperCard(Card):
         super().__init__()
         self.paper, self.app, self.nav = paper, app, nav
         self.topic, self.on_tick, self.ticked = topic, on_tick, False
-        self.key = paper_key(paper)
+        self.key = paper_vm.key_of(paper)
         app.paper_changed.connect(self._news)
         self.show_paper()
 
@@ -273,12 +197,12 @@ class PaperCard(Card):
         fill(
             self.box,
             self._title(gone),
-            label(short_authors(p["authors"])),
-            label(byline(p), "soft"),
+            label(paper_vm.authors(p)),
+            label(paper_vm.byline(p), "soft"),
         )
         if "percent" in p:
             self.box.addLayout(self._match())
-        self.box.addLayout(Flow(*status_badges(p, state)))
+        self.box.addLayout(Flow(*badges(paper_vm.tags(p, state))))
         if p["abstract"]:
             text = p["abstract"]
             short = text[:TEASER].rsplit(" ", 1)[0] + "\u2026"
@@ -354,7 +278,7 @@ class PaperStrip(PaperCard):
         self.box.setContentsMargins(14, edge, 12, edge)
         self.box.setSpacing(6)
         title = label(p["title"], "gone" if gone else "strong", True)
-        about = " \u00b7 ".join((short_authors(p["authors"]), byline(p)))
+        about = " \u00b7 ".join((paper_vm.authors(p), paper_vm.byline(p)))
         left = column(title, label(about, "soft", True))
         left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(2)
@@ -395,14 +319,7 @@ class PaperStrip(PaperCard):
         state -- the State of the paper
         """
         p = self.paper
-        # Whether there is a PDF shows from the button already.
-        tags = [
-            b
-            for b in status_badges(p, state)
-            if b.property("role") in ("badge_danger", "badge_warn")
-        ]
-        if p.get("type") == "dissertation":
-            tags.append(badge(say("status.thesis"), "soft"))
+        tags = badges(paper_vm.short_tags(p, state))
         actions = action_buttons(self, self.app, self.nav, p, state)
         more = QPushButton("\u22ef")
         more.setProperty("role", "more")

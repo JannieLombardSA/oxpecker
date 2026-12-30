@@ -40,8 +40,9 @@ def _write_reference():
 
 def _open_browser():
     """Load the built-in browser and the view with the printed pages."""
-    from .view import printed  # they are only loaded when they are needed
     from PyQt6.QtWebEngineWidgets import QWebEngineView
+
+    from .view import printed  # they are only loaded when they are needed
 
     assert printed.PrintedPages and QWebEngineView
 

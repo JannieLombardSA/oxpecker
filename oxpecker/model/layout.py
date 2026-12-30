@@ -28,6 +28,7 @@ PAPER = 225  # shades above this (of 255) are paper, not ink
 BAR = 12  # points; smaller loose spots are not the bars of a graph
 GAP = 14  # points between parts that still belong to one picture
 SMALLEST = (60, 34)  # width and height of a picture, in points
+NUMBER_MARGIN = 0.16  # the same for a page number, which can stand higher
 MARGIN = 0.09  # part of the page at the top and bottom with its running title
 
 # "Figure 2.", "Fig. 3", "TABLE 1. -", "Box 1", also in some other languages
@@ -61,6 +62,12 @@ _ITEM = re.compile(
 # Only the number or dot of an item
 _MARK = re.compile(
     r"(?:[\u2022\u25cf\u25aa\uf0b7\u2013-]|\d{1,2}[.)]|\([a-z\d]\))"
+)
+# "12", "- 12 -", "xiv", "Page 3 of 84" and nothing else on the line
+_PAGE_NUMBER = re.compile(
+    r"^(?:page\s+)?[-\u2013\u2014|\s]*(?:\d{1,4}|[ivxlc]{1,7})"
+    r"(?:\s*(?:of|/)\s*\d{1,4})?[-\u2013\u2014|\s]*$",
+    re.I,
 )
 # Pages that websites put in front of a paper
 _COVER = re.compile(
@@ -195,14 +202,47 @@ def words(path):
             line = lines[-1]
             line.text = f"{line.text} {text}".strip()
             line.y0, line.y1 = min(line.y0, place[1]), max(line.y1, place[3])
-    titles = _running_titles(sheets)
+    titles = _running_titles(sheets) - {""}
     for found, (_, high, lines) in zip(pages, sheets):
+        extra = {
+            i
+            for i, x in enumerate(lines)
+            if _in_margin(x, high) and _no_numbers(x.text) in titles
+        }
+        extra |= _page_numbers(lines, high, extra)
         for w in found:
-            line = lines[w.line]
-            w.running = _in_margin(line, high) and (
-                _no_numbers(line.text) in titles
-            )
+            w.running = w.line in extra
     return pages
+
+
+def _page_numbers(lines, high, titles):
+    """Find the page number: a number alone, above or below all text.
+
+    Arguments:
+    lines -- the lines of the page
+    high -- the height of the page
+    titles -- the places of its running titles in the list
+
+    Returns:
+    The places of such lines in the list.
+    """
+    maybe = {
+        i
+        for i, x in enumerate(lines)
+        if _PAGE_NUMBER.match(x.text)
+        and not NUMBER_MARGIN * high
+        < (x.y0 + x.y1) / 2
+        < (1 - NUMBER_MARGIN) * high
+    }
+    text = [
+        x
+        for i, x in enumerate(lines)
+        if x.text and i not in maybe and i not in titles
+    ]
+    if not text:
+        return maybe
+    top, bottom = min(x.y0 for x in text), max(x.y1 for x in text)
+    return {i for i in maybe if lines[i].y1 <= top or lines[i].y0 >= bottom}
 
 
 def _readable(text):

@@ -7,8 +7,11 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from ..model import projects, references, summary
 from ..model.net import NetError
 from ..model.review import paper_key
-from ..model.words import say
+from ..model.words import count, say
 from .citations import Citations
+
+MINE, AI, PAPER = projects.MINE, projects.AI, projects.PAPER
+FOR, AGAINST = projects.FOR, projects.AGAINST
 
 
 class ProjectsViewModel(QObject):
@@ -16,7 +19,6 @@ class ProjectsViewModel(QObject):
 
     changed = pyqtSignal()  # draw the open project again
     listed = pyqtSignal()  # draw the list of projects again
-    looked = pyqtSignal(str, list)  # statement, sentences that may fit
 
     def __init__(self, app):
         """Start without an open project.
@@ -29,6 +31,7 @@ class ProjectsViewModel(QObject):
         self.store = projects.ProjectStore(app.store.db)
         self.citations = Citations()
         self.id, self.data, self.papers = None, None, {}
+        self.offers = {}  # statement -> sentences that may fit
 
     # ---- the list ----
     def names(self):
@@ -40,6 +43,28 @@ class ProjectsViewModel(QObject):
         return [
             (i, name, list(self.store.papers(i))) for i, name in self.names()
         ]
+
+    def overview(self):
+        """Return what the list of projects shows.
+
+        Returns:
+        A list of (number, name, question, what is in it, last change).
+        """
+        out = []
+        for number, changed, data in self.store.all():
+            about = (
+                count("project.n_papers", len(self.store.papers(number))),
+                count("project.n_notes", len(data["notes"])),
+                count("project.n_statements", len(data["statements"])),
+            )
+            when = say("guided.changed", when=changed[:10])
+            what = " \u00b7 ".join(about)
+            out.append((number, data["name"], data["question"], what, when))
+        return out
+
+    def close(self):
+        """Leave the open project, to show the list."""
+        self.id = None
 
     def create(self, name):
         """Start a project and open it.
@@ -60,7 +85,7 @@ class ProjectsViewModel(QObject):
         Arguments:
         number -- its number
         """
-        self.id = number
+        self.id, self.offers = number, {}
         self.reload()
 
     def reload(self):
@@ -79,6 +104,34 @@ class ProjectsViewModel(QObject):
         self.store.save(self.id, self.data)
 
     # ---- papers ----
+    def name_of(self, key, page=0):
+        """Return a short name for a paper, such as "Smit 2005, page 3".
+
+        Arguments:
+        key -- the paper's key
+        page -- the page, or 0
+        """
+        name = projects.cite_short(self.papers[key][1])
+        return f"{name}, {say('summary.page', n=page)}" if page else name
+
+    def has_pdf(self, key):
+        """Return True if a paper can be read.
+
+        Arguments:
+        key -- the paper's key
+        """
+        entry = self.app.store.entry(key)
+        return bool(entry and entry.pdf)
+
+    @staticmethod
+    def has_page(key):
+        """Return True if there is more to show about a source.
+
+        Arguments:
+        key -- its key; a source that was typed in begins with "own:"
+        """
+        return not key.startswith("own:")
+
     def add_papers(self, number, papers):
         """Put papers in a project, and look up their exact details.
 
@@ -292,13 +345,97 @@ class ProjectsViewModel(QObject):
         self.save()
         self.changed.emit()
 
-    def reports(self):
-        """Return the last check of every paper in the project."""
-        out = {}
+    def health(self, statement):
+        """Return how well a statement stands.
+
+        Arguments:
+        statement -- the statement
+
+        Returns:
+        A list of (tone, words).
+        """
+        reports = {}
         for key in self.papers:
             entry = self.app.store.entry(key)
-            out[key] = entry.report if entry else None
-        return out
+            reports[key] = entry.report if entry else None
+        return projects.health(statement, self.papers, reports)
+
+    def evidence(self, statement, side):
+        """Return the sentences on one side of a statement.
+
+        Arguments:
+        statement -- the statement
+        side -- FOR or AGAINST
+        """
+        return [
+            e
+            for e in statement["evidence"]
+            if e["side"] == side and e["key"] in self.papers
+        ]
+
+    def quotes(self, statement):
+        """Return the saved quotes that a statement does not use yet.
+
+        Only a paper's own words can be evidence. A summary by the model
+        can't.
+
+        Arguments:
+        statement -- the statement
+        """
+        have = {e["quote"] for e in statement["evidence"]}
+        return [
+            n
+            for n in self.data["notes"]
+            if n["kind"] == PAPER
+            and n["key"] in self.papers
+            and n["text"] not in have
+        ]
+
+    def unused(self):
+        """Return the names of papers that no statement uses yet."""
+        if not self.data["statements"]:
+            return []
+        left = projects.unused(self.data, self.papers)
+        return [self.name_of(key) for key in left]
+
+    def offered(self, statement):
+        """Return the sentences that were found and may fit.
+
+        Arguments:
+        statement -- the statement
+
+        Returns:
+        A list of (key, page, sentence).
+        """
+        found = self.offers.get(statement["id"], [])
+        return [one for one in found if one[0] in self.papers]
+
+    def judge(self, statement, one, side):
+        """Use a sentence that was found, or put it aside.
+
+        Arguments:
+        statement -- the statement
+        one -- (key, page, sentence)
+        side -- FOR, AGAINST, or an empty text for not relevant
+        """
+        name = statement["id"]
+        self.offers[name] = [o for o in self.offers[name] if o != one]
+        if side:
+            self.add_evidence(name, *one, side)
+        else:
+            self.changed.emit()
+
+    def _looked(self, name, found):
+        """Offer the sentences that may fit.
+
+        Arguments:
+        name -- the name of the statement
+        found -- a list of (key, page, sentence)
+        """
+        self.offers[name] = found
+        if not found:
+            self.app.told.emit(say("project.found_nothing"))
+        self.changed.emit()
 
     def look(self, statement):
         """Look in the papers of the project for sentences that may fit.
@@ -331,13 +468,46 @@ class ProjectsViewModel(QObject):
                         out.append((key, s.page, s.text))
             yield out
 
+        self.app.told.emit(say("project.looking"))
         self.app.jobs.start(
-            "papers",
-            work,
-            lambda got: self.looked.emit(statement["id"], got),
+            "papers", work, lambda got: self._looked(statement["id"], got)
         )
 
     # ---- references ----
+    def styles(self, words):
+        """Return the citation styles that fit what was typed.
+
+        Arguments:
+        words -- what was typed; without words the usual ones are given
+
+        Returns:
+        A list of Style. The style in use is always among the usual ones.
+        """
+        now, found = self.data["style"], references.styles(words)
+        if not words.strip() and now not in [s.name for s in found]:
+            file = references.STYLES / f"{now}.csl"
+            found.insert(0, references.Style(now, references.title_of(file)))
+        return found
+
+    def written(self):
+        """Return every reference with its citation for in the text.
+
+        Returns:
+        A list of (key, reference, citation, what is missing in it).
+        """
+        keys = list(self.papers)
+        listed, cited = self.references([(k, 0) for k in keys])
+        cited = dict(zip(keys, cited))
+        return [
+            (
+                key,
+                tidy(html),
+                cited[key],
+                references.problems(self.papers[key][1]),
+            )
+            for key, html in listed
+        ]
+
     def references(self, wanted=()):
         """Write the references of the project in its style.
 

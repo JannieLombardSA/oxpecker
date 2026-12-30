@@ -1,6 +1,5 @@
 """Tests of the logic: searching, checking, summarising and reviewing."""
 
-import json
 import sqlite3
 import tempfile
 import types
@@ -29,8 +28,8 @@ from oxpecker.model import (
     textscan,
     update,
     websites,
-    writing,
     words,
+    writing,
     zenodo,
 )
 from oxpecker.model import topic as tp

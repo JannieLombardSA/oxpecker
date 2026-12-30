@@ -3,8 +3,8 @@
 from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import QInputDialog, QVBoxLayout
 
-from ...model import guided
 from ...model.words import say
+from ...viewmodel.guided_vm import INCLUDE, KEEP, NO_COPY, OUT, UNSURE
 from ..paper_card import action_buttons
 from ..widgets import (
     SHOW,
@@ -21,9 +21,9 @@ from ..widgets import (
 from .steps_common import Step, ask_why, paper_head, warn_about
 
 CHOICES = (
-    (guided.KEEP, "K", "done"),
-    (guided.UNSURE, "N", "help"),
-    (guided.OUT, "L", "out"),
+    (KEEP, "K", "done"),
+    (UNSURE, "N", "help"),
+    (OUT, "L", "out"),
 )
 
 
@@ -35,14 +35,14 @@ class SortCard(Card):
 
         Arguments:
         record -- the paper to decide about
-        choose -- called with guided.KEEP, OUT or UNSURE
+        choose -- called with KEEP, OUT or UNSURE
         """
         paper = record["paper"]
         text = paper["abstract"] or say("paper.no_abstract")
         buttons = []
         for name, _, sign in CHOICES:
             words = say(f"guided.sort.{name}")
-            role = "main" if name == guided.KEEP else ""
+            role = "main" if name == KEEP else ""
             buttons.append(button(words, lambda n=name: choose(n), role, sign))
         # The match is not shown here: a high number would pull the person
         # towards keeping the paper.
@@ -73,7 +73,7 @@ class SortStep(Step):
         """Save the decision about the paper that is shown.
 
         Arguments:
-        choice -- guided.KEEP, OUT or UNSURE
+        choice -- KEEP, OUT or UNSURE
         """
         if self.now:
             self.vm.sort(self.now["key"], choice)
@@ -93,14 +93,7 @@ class SortStep(Step):
         if self.now:
             self.top.addWidget(SortCard(self.now, self._choose))
             return
-        numbers = {
-            k: sum(r["first"] == v for r in records)
-            for k, v in (
-                ("keep", guided.KEEP),
-                ("unsure", guided.UNSURE),
-                ("out", guided.OUT),
-            )
-        }
+        numbers = self.vm.sorted_so_far()
         self.top.addWidget(
             Card(
                 label(say("guided.sort.done_title"), "heading"),
@@ -131,7 +124,7 @@ class DoubleStep(Step):
             return
         record = self.vm.next_unchecked()
         if record:
-            checked = sum(bool(r["check"]) for r in self.vm.records)
+            checked = self.vm.checked()
             of = len(d["sample"])
             text = say("guided.sort.progress", n=checked, of=of)
             self.top.addLayout(row(Meter(checked, of, 240), label(text), None))
@@ -144,7 +137,7 @@ class DoubleStep(Step):
 
     def _ask_who(self):
         """Ask who does the second look."""
-        n = len(guided.sample_keys(self.vm.records, 0))
+        n = self.vm.sample_size()
         self.top.addWidget(label(say("guided.double.who"), "strong"))
         buttons = [
             button(
@@ -167,8 +160,7 @@ class DoubleStep(Step):
 
     def _result(self):
         """Show how well the two looks agree, and settle the rest."""
-        records = self.vm.records
-        n, percent, kappa = guided.second_result(self.vm.data, records)
+        n, percent, kappa = self.vm.agreement()
         card = Card(
             label(
                 say("guided.double.result", percent=percent, n=n), "heading"
@@ -181,7 +173,7 @@ class DoubleStep(Step):
             text = say("guided.double.kappa", kappa=f"{kappa:.2f}")
             card.box.addWidget(label(text))
         self.top.addWidget(card)
-        differ = guided.unsettled(self.vm.data, records)
+        differ = self.vm.unsettled()
         key = "guided.double.differ" if differ else "guided.double.agree"
         if differ or not self.vm.data.get("settled"):
             self.top.addWidget(label(say(key), "strong"))
@@ -208,13 +200,12 @@ class ReadStep(Step):
     def _draw(self):
         """Show the papers, the undecided ones first."""
         clear(self.list)
-        kept = guided.kept(self.vm.records)
+        kept = self.vm.kept()
         done = sum(bool(r["final"]) for r in kept)
         text = say("guided.sort.progress", n=done, of=len(kept))
         self.list.addLayout(
             row(Meter(done, len(kept), 240), label(text), None)
         )
-        kept.sort(key=lambda r: bool(r["final"]))
         for r in kept[: self.shown]:
             self.list.addWidget(self._card(r))
         left = len(kept) - self.shown
@@ -260,7 +251,7 @@ class ReadStep(Step):
             Flow(
                 button(
                     say("guided.read.in"),
-                    lambda: self.vm.finish(key, guided.INCLUDE),
+                    lambda: self.vm.finish(key, INCLUDE),
                     "",
                     "done",
                 ),
@@ -272,7 +263,7 @@ class ReadStep(Step):
                 ),
                 button(
                     say("guided.read.no_copy"),
-                    lambda: self.vm.finish(key, guided.NO_COPY),
+                    lambda: self.vm.finish(key, NO_COPY),
                     "link",
                 ),
             )
@@ -285,7 +276,7 @@ class ReadStep(Step):
         Arguments:
         key -- the paper's key
         """
-        reasons = guided.reasons(self.vm.data)
+        reasons = self.vm.reasons()
         why, ok = QInputDialog.getItem(
             self,
             say("guided.read.reason"),
@@ -295,4 +286,4 @@ class ReadStep(Step):
             False,
         )
         if ok:
-            self.vm.finish(key, guided.OUT, why)
+            self.vm.finish(key, OUT, why)

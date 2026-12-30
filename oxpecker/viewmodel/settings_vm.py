@@ -1,0 +1,115 @@
+"""VIEW-MODEL: the settings, and updating the app."""
+
+import re
+
+from PyQt6.QtCore import QObject, pyqtSignal
+
+from .. import __version__
+from ..model import websites
+from ..model.system import WINDOWS
+from ..model.words import say
+
+# On Windows the update goes on after the app has closed.
+ON = "_windows" if WINDOWS else ""
+
+
+class SettingsViewModel(QObject):
+    """What a person can set, and whether there is a newer version."""
+
+    changed = pyqtSignal()  # the news about updates is different
+
+    def __init__(self, app):
+        """Start with the installed version.
+
+        Arguments:
+        app -- the AppViewModel
+        """
+        super().__init__()
+        self.app = app
+        self.version = __version__
+        self.release = None  # a newer version, once it was found
+        self.busy = self.installed = False
+        self.title = say("update.version", n=__version__)
+        self.text = say("update.help")
+        self.restart_words = say(f"update.restart{ON}")
+        app.update_found.connect(self._found)
+        app.update_ready.connect(self._ready)
+        app.jobs.busy.connect(self._busy)
+
+    # ---- settings ----
+    @property
+    def values(self):
+        """Return all settings by name."""
+        return self.app.store.settings
+
+    @property
+    def folder(self):
+        """Return the folder for PDFs that is used now."""
+        return self.app.folder
+
+    def save(self, **values):
+        """Save the settings of the page.
+
+        Arguments:
+        values -- the settings by name
+        """
+        self.app.store.save_settings(**values)
+        websites.trust(values["trusted"])
+        self.app.try_again()
+        self.app.told.emit(say("settings.saved"))
+
+    def set_auto(self, on):
+        """Look for updates by itself, or not.
+
+        Arguments:
+        on -- True to look once a day
+        """
+        self.app.store.save_settings(look_for_updates=on)
+
+    # ---- updates ----
+    def look(self):
+        """Look for a newer version."""
+        self.text = say("update.looking")
+        self.changed.emit()
+        self.app.look_for_update()
+
+    def _found(self, release, asked):
+        """Say whether there is a newer version.
+
+        Arguments:
+        release -- the Release, or None
+        asked -- True if the person pressed the button
+        """
+        self.release = release
+        if release:
+            self.title = say("update.new", n=release.version)
+            # "### Added" -> "**Added**": a headline is too large here
+            notes = re.sub(r"(?m)^#+ +(.+?)\s*$", r"**\1**", release.notes)
+            self.text = notes or say("update.no_notes")
+        elif asked:
+            self.text = say("update.newest")
+        self.changed.emit()
+
+    def get(self):
+        """Download and install it."""
+        self.text = say(f"update.getting{ON}")
+        self.changed.emit()
+        self.app.update(self.release)
+
+    def _ready(self):
+        """Say that it is installed."""
+        self.installed = True
+        self.title = say(f"update.ready{ON}", n=self.release.version)
+        self.text = say(f"update.ready_help{ON}")
+        self.changed.emit()
+
+    def _busy(self, lane, on):
+        """Note whether an update runs.
+
+        Arguments:
+        lane -- which lane started or stopped
+        on -- True if it started
+        """
+        if lane == "update":
+            self.busy = on
+            self.changed.emit()

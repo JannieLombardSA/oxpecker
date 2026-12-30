@@ -8,9 +8,8 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ...model import course, guided
 from ...model.words import say
-from ...viewmodel.guided_vm import GuidedViewModel
+from ...viewmodel.guided_vm import PHASES, STEPS, GuidedViewModel
 from .. import theme
 from ..widgets import (
     Card,
@@ -132,10 +131,10 @@ class StartPage(Page):
             self.list.addWidget(empty(title, text, go))
             return
         self.list.addWidget(label(say("guided.yours"), "heading"))
-        for number, changed, data in reviews:
-            i, of = guided.STEPS.index(data["where"]) + 1, len(guided.STEPS)
+        for number, changed, title, at in reviews:
+            i, of = STEPS.index(at) + 1, len(STEPS)
             step = say("guided.step_of", n=i, of=of)
-            name = say(f"guided.{data['where']}.name")
+            name = say(f"guided.{at}.name")
             go = button(
                 say("guided.go_on"),
                 lambda n=number: self.open_one(n),
@@ -145,7 +144,7 @@ class StartPage(Page):
             when = say("guided.changed", when=changed)
             self.list.addWidget(
                 Card(
-                    label(data["name"], "heading"),
+                    label(title, "heading"),
                     row(Meter(i, of, 160), label(f"{step}: {name}"), None),
                     label(when, "soft"),
                     row(go, None),
@@ -211,10 +210,10 @@ class ReviewPage(QWidget):
         out = column(
             button(say("guided.all"), leave, "link", "back"), self.name
         )
-        for phase, steps in guided.PHASES.items():
+        for phase, steps in PHASES.items():
             out.addWidget(label(say(f"guided.phase.{phase}"), "soft"))
             for step in steps:
-                i = guided.STEPS.index(step) + 1
+                i = STEPS.index(step) + 1
                 text = f"{i}. {say(f'guided.{step}.name')}"
                 one = button(text, lambda s=step: self.go(s), "step")
                 one.setCheckable(True)
@@ -240,17 +239,16 @@ class ReviewPage(QWidget):
         """Show a step, if it may be opened already.
 
         Arguments:
-        step -- one of guided.STEPS
+        step -- one of STEPS
         """
-        if not self.vm.reachable(step):
-            step = guided.open_step(self.vm.data, self.vm.records)
+        step = self.vm.nearest(step)
         self.step = step
         self.vm.save(where=step)
         self.name.setText(self.vm.data["name"])
         clear(self.head)
         clear(self.body)
         key = f"guided.{step}"
-        n, of = guided.STEPS.index(step) + 1, len(guided.STEPS)
+        n, of = STEPS.index(step) + 1, len(STEPS)
         self.short.setText(say("guided.step_of", n=n, of=of))
         why = Fold(
             say("guided.why"), say("guided.why"), label(say(f"{key}.why"))
@@ -262,7 +260,7 @@ class ReviewPage(QWidget):
         )
         lesson = button(
             say("guided.lesson"),
-            lambda: self.nav.lesson(course.for_step(step)),
+            lambda: self.nav.lesson(self.vm.lesson_of(step)),
             "link",
             "learn",
         )
@@ -284,9 +282,9 @@ class ReviewPage(QWidget):
         Arguments:
         by -- -1 or 1
         """
-        i = guided.STEPS.index(self.step) + by
-        if 0 <= i < len(guided.STEPS):
-            self.go(guided.STEPS[i])
+        i = STEPS.index(self.step) + by
+        if 0 <= i < len(STEPS):
+            self.go(STEPS[i])
 
     def update_steps(self):
         """Show which steps are done, and what is still to do."""
@@ -301,7 +299,7 @@ class ReviewPage(QWidget):
             sign = "done" if done else "next" if may else "lock"
             one.setIcon(theme.icon(sign, "accent" if may else "soft"))
         left = self.vm.missing(self.step)
-        first, last = guided.STEPS[0], guided.STEPS[-1]
+        first, last = STEPS[0], STEPS[-1]
         self.back.setVisible(self.step != first)
         self.next.setVisible(self.step != last)
         self.next.setEnabled(not left)

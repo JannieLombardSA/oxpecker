@@ -6,12 +6,24 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..model import checker, documents, guided, guided_report, imports, review
+from ..model import (
+    checker,
+    course,
+    documents,
+    guided,
+    guided_report,
+    imports,
+    review,
+)
 from ..model import topic as tp
 from ..model.guided_store import GuidedStore
 from ..model.net import NetError
 from ..model.store import now
 from ..model.words import say
+
+STEPS, PHASES = guided.STEPS, guided.PHASES
+KEEP, OUT, UNSURE = guided.KEEP, guided.OUT, guided.UNSURE
+INCLUDE, NO_COPY = guided.INCLUDE, guided.NO_COPY
 
 
 class GuidedViewModel(QObject):
@@ -36,8 +48,15 @@ class GuidedViewModel(QObject):
 
     # ---- opening and saving ----
     def reviews(self):
-        """Return all reviews as (number, changed, content)."""
-        return self.store.all()
+        """Return all reviews.
+
+        Returns:
+        A list of (number, last change, name, step it is at).
+        """
+        return [
+            (number, changed, data["name"], data["where"])
+            for number, changed, data in self.store.all()
+        ]
 
     def create(self, name):
         """Start a review and open it.
@@ -97,7 +116,35 @@ class GuidedViewModel(QObject):
         """
         return guided.reachable(self.data, self.records, step)
 
+    def nearest(self, step):
+        """Return a step, or the one to do first if it can't be opened yet.
+
+        Arguments:
+        step -- one of STEPS
+        """
+        if self.reachable(step):
+            return step
+        return guided.open_step(self.data, self.records)
+
+    @staticmethod
+    def lesson_of(step):
+        """Return the number of the lesson about a step.
+
+        Arguments:
+        step -- one of STEPS
+        """
+        return course.for_step(step)
+
     # ---- plan ----
+    @property
+    def question(self):
+        """Return the four answers as one question, or an empty text."""
+        return guided.question_text(self.data["question"])
+
+    def reasons(self):
+        """Return the reasons for leaving a paper out."""
+        return guided.reasons(self.data)
+
     @property
     def fixed(self):
         """Return True if the plan is fixed."""
@@ -281,6 +328,42 @@ class GuidedViewModel(QObject):
         self.searched.emit(entry)
         self.changed.emit()
 
+    def latest(self):
+        """Return what came of the last search.
+
+        Returns:
+        (advice, True if all is well, True if it can be used now).
+        """
+        one = self.data["tries"][-1]
+        good = False
+        if one["too_many"]:
+            limit = f"{guided.SEARCH_LIMIT:,}".replace(",", " ")
+            advice = say("guided.search.too_many", n=limit)
+        elif one["partly"]:
+            advice = say("guided.search.partly")
+        elif not one["n"]:
+            advice = say("guided.search.nothing")
+        elif one["lost"]:
+            titles = "; ".join(one["lost"])
+            advice = say("guided.search.lost", titles=titles)
+        else:
+            advice = say("guided.search.all_found") if one["known"] else ""
+            good = True
+        usable = one["n"] and not one["too_many"] and not one["partly"]
+        return advice, good, bool(usable and self.tried)
+
+    @staticmethod
+    def in_words(one):
+        """Return one search in words.
+
+        Arguments:
+        one -- a search from the review
+        """
+        parts = {"when": one["when"], "n": one["n"], "got": one["known"]}
+        of = one["known"] + len(one["lost"])
+        key = "try_line" if of else "try_line_none"
+        return say(f"guided.search.{key}", of=of, **parts)
+
     def use_search(self):
         """Take the papers of the last search into the review.
 
@@ -336,6 +419,47 @@ class GuidedViewModel(QObject):
         return say("guided.search.imported", n=len(papers), new=new), True
 
     # ---- choosing ----
+    def sorted_so_far(self):
+        """Return how many papers were sorted, and into what.
+
+        Returns:
+        A dictionary with the numbers for "keep", "unsure" and "out".
+        """
+        return {
+            choice: sum(r["first"] == choice for r in self.records)
+            for choice in (KEEP, UNSURE, OUT)
+        }
+
+    def sample_size(self):
+        """Return how many papers get a second look."""
+        return len(guided.sample_keys(self.records, 0))
+
+    def checked(self):
+        """Return how many papers had their second look."""
+        return sum(bool(r["check"]) for r in self.records)
+
+    def agreement(self):
+        """Return how well the two looks agree.
+
+        Returns:
+        (papers, percent, kappa or None).
+        """
+        return guided.second_result(self.data, self.records)
+
+    def unsettled(self):
+        """Return the papers on which the two looks differ."""
+        return guided.unsettled(self.data, self.records)
+
+    def kept(self):
+        """Return the papers to read, the undecided ones first."""
+        kept = guided.kept(self.records)
+        return sorted(kept, key=lambda r: bool(r["final"]))
+
+    def included(self):
+        """Return the papers in the review, each with True if judged."""
+        records = guided.included(self.records)
+        return [(r, guided.judged(r)) for r in records]
+
     def next_unsorted(self):
         """Return the next paper to sort, or None."""
         return next((r for r in self.records if not r["first"]), None)
