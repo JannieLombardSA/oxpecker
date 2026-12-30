@@ -1184,6 +1184,27 @@ class Summary(unittest.TestCase):
         self.assertEqual(([p.text for p in points], dropped), ([text], 0))
         self.assertEqual(points[0].sources, [])
 
+    def test_numbers_stay_with_their_group(self):
+        """A number of the one group is not given to the other."""
+        found = summary.sentences(
+            "Results\n\nIn the absence of elephant, rhinoceros increased "
+            "their use of woody shrubs (58.9 % vs. 48.5 %) and decreased "
+            "their use of forbs (11.3 % vs. 19.9 %). Where elephant were "
+            "present, grasses (20.8 %) were abundant in the diet."
+        )
+        rest = "rhinoceros increased woody shrubs from 48.5 % to 58.9 %."
+        for side, kept in (("presence", 0), ("absence", 1)):
+            for text, more in (
+                (f"In the {side} of elephant, {rest}", 0),
+                (f"The {side} of elephant changed the diet. R{rest[1:]}", 1),
+            ):
+                points, dropped, _ = writing.answer(
+                    Writer(text), found, "Do elephants matter?"
+                )
+                numbers = [p for p in points if "58.9" in p.text]
+                self.assertEqual((len(numbers), dropped), (kept, 1 - kept))
+                self.assertEqual(len(points), kept + more)
+
     def test_long_paper(self):
         """Of a long paper the model reads the parts that matter."""
         filler = "The plots were visited every month by the same two people."

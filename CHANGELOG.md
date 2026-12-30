@@ -1,5 +1,12 @@
 # Changes
 
+## 1.4.1
+
+- Highlighting text on the printed pages is immediate, and runs on over several pages. Hold the mouse at the edge and the pages scroll along. Double-click highlights one word, and Ctrl+C copies.
+- Scanned pages are drawn in the background, so the window no longer stands still while you scroll or highlight.
+- A quote that runs over pages leaves out the page numbers and running titles in between.
+- An answer is checked for numbers that were given to the wrong side of a comparison, such as "with elephants" where the paper has the number for "without elephants".
+
 ## 1.4.0
 
 - Much better answers and summaries. The model may now think before it writes, and it writes ordinary sentences instead of filling in a form. The app finds the pages and does the checking. An answer takes longer than before.

@@ -1,21 +1,25 @@
 """VIEW: the pages of a PDF as they were printed.
 
 Qt's own page view can't highlight text yet, so this one draws the pages
-itself. That way anything on a page can be highlighted and explained.
+itself. That way anything can be highlighted and explained, also from one page
+to the next.
 """
 
 from collections import OrderedDict
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPolygonF
-from PyQt6.QtPdf import QPdfDocument, QPdfSearchModel
-from PyQt6.QtWidgets import QAbstractScrollArea
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QColor, QKeySequence, QPainter
+from PyQt6.QtPdf import QPdfDocument, QPdfPageRenderer, QPdfSearchModel
+from PyQt6.QtWidgets import QAbstractScrollArea, QApplication
 
+from ..model.marking import Marking
 from . import theme
 
 GAP = 12  # pixels between pages
 KEPT = 8  # pages that stay drawn, so that scrolling back is quick
 WIDEST = 1100  # pixels; wider pages are tiring to read
+STILL = 4  # pixels; a smaller movement is only a click
+EDGE = 12  # pixels from the edge where the pages start to scroll along
 SMALLEST, LARGEST = 0.4, 4.0  # how far the pages can be made smaller, larger
 
 
@@ -34,9 +38,18 @@ class PrintedPages(QAbstractScrollArea):
         self.search.countChanged.connect(self._counted)
         self.zoom, self.now, self.hit = 1.0, 0, -1
         self.drawn = OrderedDict()  # (page, width) -> picture
+        self.asked = {}  # what is being drawn: (page, width) -> number
+        self.artist = QPdfPageRenderer(self)
+        self.artist.setDocument(self.doc)
+        self.artist.setRenderMode(QPdfPageRenderer.RenderMode.MultiThreaded)
+        self.artist.pageRendered.connect(self._page_drawn)
         self.places = []  # the place of each page, before scrolling
-        self.chosen = None  # what is highlighted: (page, selection)
-        self.began = None  # where the mouse was pressed: (page, point)
+        self.marking = Marking()  # the words, and what is highlighted
+        self.began = None  # the word where the mouse was pressed
+        self.pressed = self.mouse = QPointF()
+        self.scroller = QTimer(self)
+        self.scroller.setInterval(25)
+        self.scroller.timeout.connect(self._scroll_on)
         self.viewport().setCursor(Qt.CursorShape.IBeamCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
@@ -51,7 +64,9 @@ class PrintedPages(QAbstractScrollArea):
         How many pages it has.
         """
         self.drawn.clear()
-        self.chosen, self.hit, self.now = None, -1, 0
+        self.asked.clear()
+        self.marking, self.began = Marking(), None
+        self.hit, self.now = -1, 0
         self.search.setSearchString("")
         self.doc.load(str(path))
         self._lay_out()
@@ -108,24 +123,61 @@ class PrintedPages(QAbstractScrollArea):
             self.verticalScrollBar().value(),
         )
 
-    def _picture(self, page):
-        """Return a page as a picture.
+    def _key(self, page):
+        """Return what the picture of a page is kept under.
 
         Arguments:
         page -- its number, from 0
+
+        Returns:
+        (page, width in dots).
         """
-        dense = self.devicePixelRatioF()
-        place = self.places[page]
-        key = (page, round(place.width() * dense))
-        if key not in self.drawn:
-            size = QSize(key[1], round(place.height() * dense))
-            picture = self.doc.render(page, size)
-            picture.setDevicePixelRatio(dense)
-            self.drawn[key] = picture
-            while len(self.drawn) > KEPT:
-                self.drawn.popitem(last=False)
-        self.drawn.move_to_end(key)
-        return self.drawn[key]
+        width = self.places[page].width() * self.devicePixelRatioF()
+        return page, round(width)
+
+    def _picture(self, page):
+        """Return a page as a picture.
+
+        A scanned page takes long to draw. So that happens in the background,
+        and the window does not stand still.
+
+        Arguments:
+        page -- its number, from 0
+
+        Returns:
+        The picture, or None if it is still being drawn. While a page gets
+        another size, that is the picture in the old size.
+        """
+        key = self._key(page)
+        if key in self.drawn:
+            self.drawn.move_to_end(key)
+            return self.drawn[key]
+        if key not in self.asked:
+            high = self.places[page].height() * self.devicePixelRatioF()
+            size = QSize(key[1], round(high))
+            self.asked[key] = self.artist.requestPage(page, size)
+        older = [k for k in self.drawn if k[0] == page]
+        return self.drawn[older[-1]] if older else None
+
+    def _page_drawn(self, page, size, picture, _how, number):
+        """Show a page that was drawn in the background.
+
+        Arguments:
+        page -- its number, from 0
+        size -- how large it was asked
+        picture -- the page
+        _how -- how it was drawn, which is not needed
+        number -- what requestPage() called it
+        """
+        key = (page, size.width())
+        if self.asked.get(key) != number:
+            return  # it belongs to the paper that was open before
+        del self.asked[key]
+        picture.setDevicePixelRatio(self.devicePixelRatioF())
+        self.drawn[key] = picture
+        while len(self.drawn) > KEPT:
+            self.drawn.popitem(last=False)
+        self.viewport().update()
 
     def paintEvent(self, event):
         """Draw the pages that are in view (called by Qt).
@@ -144,8 +196,15 @@ class PrintedPages(QAbstractScrollArea):
             if place.top() <= middle:
                 now = i
             painter.fillRect(place, QColor(Qt.GlobalColor.white))
-            painter.drawImage(place.topLeft(), self._picture(i))
+            picture = self._picture(i)
+            if picture and picture.width() == self._key(i)[1]:
+                painter.drawImage(place.topLeft(), picture)  # sharp
+            elif picture:
+                painter.drawImage(place, picture)
             self._mark(painter, i, place)
+        # The next page is drawn before the person gets there.
+        if now + 1 < len(self.places):
+            self._picture(now + 1)
         if now != self.now:
             self.now = now
             self.turned.emit(now)
@@ -167,35 +226,50 @@ class PrintedPages(QAbstractScrollArea):
         painter.setCompositionMode(
             QPainter.CompositionMode.CompositionMode_Multiply
         )
-        for i, link in enumerate(self.search.resultsOnPage(page)):
+        hits = self.search.resultsOnPage(page) if self.search.count() else []
+        current = self._current() if hits else None
+        for i, link in enumerate(hits):
             colour = QColor(255, 236, 130)
-            if (page, i) == self._current():
+            if (page, i) == current:
                 colour = QColor(255, 180, 90)
             painter.setBrush(colour)
             for box in link.rectangles():
                 painter.drawRect(box)
-        if self.chosen and self.chosen[0] == page:
-            painter.setBrush(QColor(170, 212, 245))
-            for shape in self.chosen[1].bounds():
-                painter.drawPolygon(QPolygonF(shape))
+        painter.setBrush(QColor(170, 212, 245))
+        for x0, y0, x1, y1 in self.marking.boxes(page):
+            painter.drawRect(QRectF(x0, y0, x1 - x0, y1 - y0))
         painter.restore()
 
     # ---- highlighting ----
-    def _point(self, position):
-        """Find the page and the place on it under the mouse.
+    def set_words(self, pages):
+        """Take the places of the words. Until then nothing can be chosen.
 
         Arguments:
-        position -- where the mouse is in the view
+        pages -- for each page, its words
+        """
+        self.marking = Marking(pages)
+        self.viewport().update()
+
+    def _word(self, position):
+        """Find the word under the mouse, or the closest one.
+
+        Arguments:
+        position -- where the mouse is in the view, or just outside it
 
         Returns:
-        (page, point in points), or None between the pages.
+        (page, number), or None if there is no text.
         """
         spot = QPointF(position) + self._shift()
+        page = 0
         for i, place in enumerate(self.places):
-            if place.top() - GAP <= spot.y() <= place.bottom():
-                scale = self.doc.pagePointSize(i).width() / place.width()
-                return i, (spot - place.topLeft()) * scale
-        return None
+            if place.top() - GAP / 2 <= spot.y():
+                page = i
+        if not self.places:
+            return None
+        place = self.places[page]
+        scale = self.doc.pagePointSize(page).width() / place.width()
+        point = (spot - place.topLeft()) * scale
+        return self.marking.nearest(page, point.x(), point.y())
 
     def mousePressEvent(self, event):
         """Start to highlight (called by Qt).
@@ -204,9 +278,18 @@ class PrintedPages(QAbstractScrollArea):
         event -- the mouse button
         """
         if event.button() == Qt.MouseButton.LeftButton:
-            self.began = self._point(event.position())
-            self.chosen = None
-            self.viewport().update()
+            self.pressed = self.mouse = event.position()
+            self.began = self._word(self.pressed)
+            self._choose(None)
+
+    def mouseDoubleClickEvent(self, event):
+        """Highlight one word (called by Qt).
+
+        Arguments:
+        event -- the mouse button
+        """
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._choose(self._word(event.position()), whole=True)
 
     def mouseMoveEvent(self, event):
         """Highlight up to the mouse (called by Qt).
@@ -214,13 +297,40 @@ class PrintedPages(QAbstractScrollArea):
         Arguments:
         event -- where the mouse is now
         """
-        here = self._point(event.position())
-        if not self.began or not here or here[0] != self.began[0]:
+        self.mouse = event.position()
+        if self.began is None:
             return
-        page = here[0]
-        chosen = self.doc.getSelection(page, self.began[1], here[1])
-        self.chosen = (page, chosen) if chosen.text() else None
-        self.viewport().update()
+        moved = (self.mouse - self.pressed).manhattanLength()
+        if moved < STILL and self.marking.start is None:
+            return  # a click with an unsteady hand
+        self._choose(self._word(self.mouse))
+        if self._beyond():
+            self.scroller.start()
+
+    def _beyond(self):
+        """Return how far the mouse is above (below 0) or below the view."""
+        y, high = self.mouse.y(), self.viewport().height()
+        return min(0, y - EDGE) + max(0, y - high + EDGE)
+
+    def _scroll_on(self):
+        """Scroll while the mouse is held at the edge, and highlight on."""
+        far = self._beyond()
+        if self.began is None or not far:
+            self.scroller.stop()
+            return
+        bar = self.verticalScrollBar()
+        bar.setValue(bar.value() + round(max(-60, min(60, far * 0.7))))
+        self._choose(self._word(self.mouse))
+
+    def _choose(self, word, whole=False):
+        """Highlight from where the mouse was pressed to a word.
+
+        Arguments:
+        word -- (page, number), or None for nothing
+        whole -- True to highlight only this word
+        """
+        if self.marking.mark(word if whole else self.began, word):
+            self.viewport().update()
 
     def mouseReleaseEvent(self, _event):
         """Stop highlighting (called by Qt).
@@ -229,25 +339,31 @@ class PrintedPages(QAbstractScrollArea):
         _event -- which button, which is not needed
         """
         self.began = None
+        self.scroller.stop()
+
+    def keyPressEvent(self, event):
+        """Copy what is highlighted with Ctrl+C (called by Qt).
+
+        Arguments:
+        event -- the key
+        """
+        if event.matches(QKeySequence.StandardKey.Copy) and self.text():
+            QApplication.clipboard().setText(self.text())
+        else:
+            super().keyPressEvent(event)
 
     def text(self):
         """Return the text that is highlighted."""
-        if not self.chosen:
-            return ""
-        return " ".join(self.chosen[1].text().split())
+        return self.marking.text()
 
     def around(self):
-        """Return the text of the page around what is highlighted."""
-        if not self.chosen:
-            return ""
-        page, chosen = self.chosen
-        whole = self.doc.getAllText(page).text()
-        first, last = chosen.startIndex(), chosen.endIndex()
-        return " ".join(whole[max(0, first - 400) : last + 400].split())
+        """Return the text around what is highlighted, with it."""
+        return self.marking.around()
 
     def page_of_text(self):
-        """Return the page of the highlighted text, from 1."""
-        return (self.chosen[0] if self.chosen else self.now) + 1
+        """Return the page where the highlighted text starts, from 1."""
+        start = self.marking.start
+        return (start[0] if start else self.now) + 1
 
     # ---- moving about ----
     def go_to(self, page, y=0.0):

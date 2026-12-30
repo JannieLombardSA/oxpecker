@@ -16,6 +16,7 @@ from ..model import (
     evidence,
     explain,
     guided_report,
+    layout,
     ollama,
     reflow,
     review,
@@ -67,6 +68,7 @@ class AppViewModel(QObject):
     answered = pyqtSignal(object, object, int, object)
     explained = pyqtSignal(str, str)  # the text, what the model says
     laid_out = pyqtSignal(str, list, object)  # PDF, blocks, folder
+    words_read = pyqtSignal(str, list)  # PDF, the words of each page
     update_found = pyqtSignal(object, bool)  # a Release or None, was asked
     update_ready = pyqtSignal()  # installed; the app can start again
     helper_news = pyqtSignal(object)  # words, (done, total), or True/False
@@ -681,6 +683,18 @@ class AppViewModel(QObject):
             "layout",
             lambda job: iter([reflow.prepare(path, place)]),
             lambda got: self.laid_out.emit(str(path), *got),
+        )
+
+    def read_words(self, path):
+        """Find the place of every word, to highlight text on the pages.
+
+        Arguments:
+        path -- the PDF
+        """
+        self.jobs.start(
+            "words",
+            lambda job: iter([layout.words(path)]),
+            lambda got: self.words_read.emit(str(path), got),
         )
 
     def is_laid_out(self, path):

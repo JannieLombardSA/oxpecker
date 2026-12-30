@@ -17,6 +17,7 @@ from html import escape, unescape
 from unicodedata import normalize
 
 from .documents import tidy_symbols
+from .marking import Word
 from .system import QUIET, program
 
 # pdftohtml counts in pixels, 1.5 for each point
@@ -157,6 +158,50 @@ def _lines(path):
         elif m[8] is not None and pages and pages[-1][2]:
             line = pages[-1][2][-1]
             line.text = f"{line.text} {_readable(unescape(m[8]))}".strip()
+    return pages
+
+
+def words(path):
+    """Read every word with its place, to highlight text.
+
+    Arguments:
+    path -- the PDF
+
+    Returns:
+    For each page, a list of Word in reading order.
+    """
+    # The crop box is the part of the page that a reader shows.
+    raw = _run("pdftotext", "-bbox-layout", "-cropbox", str(path), "-")
+    pages, sheets = [], []  # words, and lines as _lines() gives them
+    # <page width="..">, <line ..>, or
+    # <word xMin=".." yMin=".." xMax=".." yMax="..">text</word>
+    parts = re.compile(
+        r'<page width="([\d.]+)" height="([\d.]+)"|(<line)'
+        r'|<word xMin="(-?[\d.]+)" yMin="(-?[\d.]+)" xMax="(-?[\d.]+)" '
+        r'yMax="(-?[\d.]+)">(.*?)</word>',
+        re.S,
+    )
+    for m in parts.finditer(raw.decode("utf-8", "replace")):
+        if m[1]:
+            pages.append([])
+            sheets.append((float(m[1]), float(m[2]), []))
+        elif m[3] and sheets:
+            sheets[-1][2].append(Line(1e6, 1e6, 0, 0, "", 0))
+        elif m[4] and sheets and sheets[-1][2]:
+            lines = sheets[-1][2]
+            place = [float(m[i]) for i in (4, 5, 6, 7)]
+            text = _readable(unescape(m[8]))
+            pages[-1].append(Word(*place, text, len(lines) - 1))
+            line = lines[-1]
+            line.text = f"{line.text} {text}".strip()
+            line.y0, line.y1 = min(line.y0, place[1]), max(line.y1, place[3])
+    titles = _running_titles(sheets)
+    for found, (_, high, lines) in zip(pages, sheets):
+        for w in found:
+            line = lines[w.line]
+            w.running = _in_margin(line, high) and (
+                _no_numbers(line.text) in titles
+            )
     return pages
 
 

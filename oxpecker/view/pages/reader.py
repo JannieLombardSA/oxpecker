@@ -78,6 +78,7 @@ class ReaderPage(QWidget):
         if PrintedPages:
             self._make_pages()
         app.laid_out.connect(self._laid_out)
+        app.words_read.connect(self._words_read)
         self.panel = AssistantPanel(app, nav, self.show_sentence)
         self.panel.hide()
         self.refit = QTimer(self, singleShot=True, interval=250)
@@ -185,6 +186,7 @@ class ReaderPage(QWidget):
         page, self.spot = self.store.spot(self.path)
         if PrintedPages:
             n = self.view.open(path)
+            self.app.read_words(self.path)
             self.page.blockSignals(True)
             self.page.setRange(1, max(1, n))
             self.page.setSuffix(say("reader.of", n=n))
@@ -196,6 +198,16 @@ class ReaderPage(QWidget):
         self.panel.open(paper, self.path)
         self.store.save_settings(last_read=paper_key(paper))
         return True
+
+    def _words_read(self, path, pages):
+        """Let the person highlight text, once its places are known.
+
+        Arguments:
+        path -- the PDF it is about
+        pages -- the words of each page
+        """
+        if path == self.path and PrintedPages:
+            self.view.set_words(pages)
 
     # ---- easy reading ----
     def _laid_out(self, path, blocks, folder):

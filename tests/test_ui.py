@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -20,8 +21,9 @@ if sys.platform == "win32":
 if sys.platform != "win32" and os.geteuid() == 0:
     os.environ["QTWEBENGINE_DISABLE_SANDBOX"] = "1"
 
-from PyQt6.QtCore import QEventLoop, Qt, QTimer
+from PyQt6.QtCore import QEventLoop, QPoint, QPointF, Qt, QTimer
 from PyQt6.QtGui import QImage, QPainter
+from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QFileDialog, QLabel, QMessageBox
 
 from oxpecker.model import (
@@ -734,9 +736,7 @@ class Windows(unittest.TestCase):
         self.assertEqual(reader.mode.value, "pages")
         self.shot("30-as-printed")
         n = self.w.projects.create("Chapter 2: diet")
-        first = reader.view.doc.getAllText(0)
-        reader.view.chosen = (0, first)
-        self.assertIn("Black rhinos", reader.view.text())
+        self._highlight(reader.view)
         reader._quote(n, "Black rhinos took 64 %", 1)
         reader.mode.choose("book")
         self.assertIn("Methods", reader.book.toPlainText())
@@ -746,6 +746,44 @@ class Windows(unittest.TestCase):
         self.settle(300)
         note = self.w.projects.store.load(n)["notes"][0]
         self.assertEqual((note["kind"], note["page"]), ("paper", 1))
+
+    def _highlight(self, view):
+        """Highlight from the first page to the second with the mouse."""
+        self.wait(lambda: view.marking.pages)
+        view.go_to(0)
+        self.wait(lambda: view.drawn and not view.asked)
+        words = view.marking.pages
+
+        def place(page, i):
+            w, box = words[page][i], view.places[page]
+            scale = box.width() / view.doc.pagePointSize(page).width()
+            spot = QPointF(w.x0 + 1, (w.y0 + w.y1) / 2) * scale
+            return (box.topLeft() + spot - view._shift()).toPoint()
+
+        press, move = QTest.mousePress, QTest.mouseMove
+        left, pane = Qt.MouseButton.LeftButton, view.viewport()
+        n = next(i for i, w in enumerate(words[0]) if w.text == "Methods")
+        press(pane, left, pos=place(0, n))
+        started = time.perf_counter()
+        for i in range(n, len(words[0])):
+            move(pane, place(0, i))
+        each = (time.perf_counter() - started) / (len(words[0]) - n)
+        self.assertLess(each, 0.03)  # seconds; slower than that is felt
+        # Held below the window, the pages scroll along to the next one.
+        move(pane, QPoint(200, pane.height() + 40))
+        self.wait(lambda: view.marking.end[0] == 1)
+        self.shot("30b-highlighted")
+        QTest.mouseRelease(pane, left, pos=QPoint(200, 200))
+        self.assertTrue(view.text().startswith("Methods We measured"))
+        self.assertIn("Results", view.text())
+        self.assertEqual(view.page_of_text(), 1)
+        self.assertIn("Abstract", view.around())
+        QTest.mouseDClick(pane, left, pos=place(1, 0))
+        self.assertEqual(view.text(), words[1][0].text)
+        QTest.keyClick(view, "c", Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(QApplication.clipboard().text(), view.text())
+        QTest.mouseClick(pane, left, pos=place(1, 0))
+        self.assertEqual(view.text(), "")
 
     def test_figure(self):
         """A graph becomes a picture, with its caption as text below it."""
