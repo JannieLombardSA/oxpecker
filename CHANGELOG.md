@@ -9,6 +9,9 @@ All notable changes to Oxpecker are recorded in this file. Every version is avai
 - Projects: a project can be divided into sections. Notes, papers and statements can be placed in a section and moved between sections, individually or, for notes, several at once. Sections are optional. When a quotation, summary or paper is saved to a project, a section can be chosen.
 - Projects: every note about a paper shows its citation and full reference in the selected style, and can be copied with its citation. This also applies to existing notes.
 - Projects: notes can be saved as a Word (.docx) or LibreOffice (.odt) document, for the whole project or for one section, with a list of the works cited.
+- Academy: every lesson ends with a score and advice, and every course shows which lessons to look at again.
+- Academy: every lesson has an exercise. Written answers are assessed point by point, with an overall result, and can be improved and checked again.
+- Academy: the questions about the reader's own study say exactly what to write, with an example.
 - Projects: notes that report the findings of another study name that study, so that the original source can be cited.
 
 ### Changed

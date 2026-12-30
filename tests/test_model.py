@@ -17,6 +17,7 @@ from oxpecker.model import (
     download,
     evidence,
     explain,
+    feedback,
     guided,
     guided_chart,
     guided_report,
@@ -1821,6 +1822,67 @@ class Standard(unittest.TestCase):
             self.assertIn(course.for_step(step, True), seen)
         for name, term in words.terms().items():
             self.assertIn(term["lesson"], seen, name)
+
+    def test_exercises(self):
+        """Every lesson has an exercise, and says what a good answer has."""
+        for one in course.courses():
+            for key, lesson in zip(course.keys(one), one["lessons"]):
+                kinds = ["try"] + ["own"] * (one["key"] != "basics")
+                for kind in kinds:
+                    about = lesson[kind]
+                    sample = about["answer" if kind == "try" else "sample"]
+                    self.assertGreaterEqual(len(about["points"]), 2, key)
+                    for point in about["points"]:
+                        self.assertTrue(point.endswith("?"), point)
+                    # The app's own example must be long enough itself.
+                    self.assertEqual(
+                        feedback.cannot_judge(sample, about["ask"], "-"), ""
+                    )
+
+    def test_feedback(self):
+        """The app works out the result from what is said on each point."""
+        said = (
+            "1. YES - it names the veld.\n**2) Partly:** where is not said\n"
+            "3: NO \u2014 there is no reason.\nNEXT: Say why it matters."
+        )
+        got = feedback.read(said, 4)
+        self.assertEqual(got.states, ["yes", "partly", "no", "unsure"])
+        self.assertEqual(got.whys[2], "there is no reason.")
+        self.assertEqual(got.advice, "Say why it matters.")
+        self.assertEqual(got.verdict, feedback.NEAR)
+        self.assertEqual(feedback.read("Very good work!", 3).verdict, "")
+        # "Nothing" and "not" at the start of a sentence are no judgement.
+        self.assertEqual(feedback.read("In 1. nothing", 1).states, ["unsure"])
+        self.assertEqual(feedback.level(3, 3), feedback.GOOD)
+        self.assertEqual(feedback.level(2, 3), feedback.NEAR)
+        self.assertEqual(feedback.level(1, 3), feedback.BACK)
+        ask, sample = "What is the problem?", "The veld loses its grass here."
+        for answer, why in (
+            ("grass", "short"),
+            ("What is the problem??", "asked"),
+            ("the veld loses its grass here", "copied"),
+            ("Goats eat the young trees on the farm", ""),
+        ):
+            self.assertEqual(feedback.cannot_judge(answer, ask, sample), why)
+
+    def test_feedback_task(self):
+        """The model sees the points and the answer, and nothing is lost."""
+
+        class Teacher:
+            """A stand-in for the model."""
+
+            name = "test"
+
+            def ask(self, rules, task, afresh=False):
+                """Keep the task, and say yes to everything."""
+                self.task = task
+                return "1. YES - a\n2. YES - b"
+
+        one = Teacher()
+        got = feedback.judge(one, "Q?", "S", ["A?", "B?"], "Mine {x}")
+        self.assertEqual((got.verdict, got.by), (feedback.GOOD, "test"))
+        self.assertIn("ANSWER START\nMine {x}\nANSWER END", one.task)
+        self.assertIn("2. B?", one.task)
 
     def test_lesson_text(self):
         """The marks become HTML, and a table becomes one."""

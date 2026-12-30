@@ -1,0 +1,138 @@
+"""MODEL: tells a person how good an answer in the Academy is.
+
+A model that fits on an ordinary computer is too friendly if it is asked
+"is this good?". So it is only asked, for each point that a good answer has,
+whether that point is there. The app works out from this how it went. The
+limits between the three results are a choice made for this app, and are no
+mark for a university.
+"""
+
+import re
+from dataclasses import dataclass, field
+from difflib import SequenceMatcher
+
+from .words import say
+
+YES, PARTLY, NO, UNSURE = "yes", "partly", "no", "unsure"
+GOOD, NEAR, BACK = "good", "near", "back"  # on track, nearly, read it again
+WORTH = {YES: 1.0, PARTLY: 0.5, NO: 0.0}
+ON_TRACK, HALF = 0.8, 0.5  # from this share it is GOOD, or NEAR
+FEW_WORDS = 4  # with fewer words there is nothing to judge
+SAME = 0.85  # an answer this much like the sample was copied
+LONGEST = 3000  # letters of an answer that the model reads
+# "1. YES - it names the veld", "**2) Partly:** ...", "3: no"
+_LINE = re.compile(
+    r"^\W*(\d{1,2})\W+(yes|partly|partially|no|not)\b"
+    r"[\s*_:.,;\u2013\u2014-]*(.*)$",
+    re.I | re.M,
+)
+_NEXT = re.compile(r"^\W*next\b[\s*_:.\u2013\u2014-]*(.+)$", re.I | re.M)
+
+
+@dataclass
+class Feedback:
+    """How good an answer is, and why."""
+
+    states: list  # YES, PARTLY, NO or UNSURE for every point
+    whys: list = field(default_factory=list)  # one sentence for each
+    advice: str = ""  # the first thing to improve
+    by: str = ""  # the name of the model, or empty if the person judged
+
+    @property
+    def verdict(self):
+        """Return GOOD, NEAR or BACK, or an empty text if it is unclear."""
+        known = [WORTH[s] for s in self.states if s != UNSURE]
+        if len(known) * 2 <= len(self.states):
+            return ""  # the model said too little to be fair
+        return level(sum(known), len(known))
+
+
+def level(right, of):
+    """Return how good a result is.
+
+    Arguments:
+    right -- how much was right
+    of -- how much there was
+
+    Returns:
+    GOOD, NEAR or BACK.
+    """
+    share = right / of if of else 0
+    return GOOD if share >= ON_TRACK else NEAR if share >= HALF else BACK
+
+
+def _alike(one, other):
+    """Return how much two texts are the same, from 0 to 1.
+
+    Arguments:
+    one, other -- the texts
+    """
+    one, other = (" ".join(t.lower().split()) for t in (one, other))
+    return SequenceMatcher(None, one, other, autojunk=False).ratio()
+
+
+def cannot_judge(answer, ask, sample):
+    """Say why an answer can't be judged. No model is needed for this.
+
+    Arguments:
+    answer -- what the person wrote
+    ask -- what was asked
+    sample -- the answer that the app shows as an example
+
+    Returns:
+    "short", "asked" or "copied", or an empty text if it can be judged.
+    """
+    if len(answer.split()) < FEW_WORDS:
+        return "short"
+    if _alike(answer, ask) > SAME:
+        return "asked"
+    return "copied" if _alike(answer, sample) > SAME else ""
+
+
+def read(text, points):
+    """Read what the model said about every point.
+
+    Arguments:
+    text -- the answer of the model
+    points -- how many points there are
+
+    Returns:
+    A Feedback. A point that the model left out is UNSURE.
+    """
+    states, whys = [UNSURE] * points, [""] * points
+    for number, word, why in _LINE.findall(text):
+        i = int(number) - 1
+        if 0 <= i < points and states[i] == UNSURE:
+            low = word.lower()
+            part = PARTLY if low.startswith("part") else NO
+            states[i] = YES if low == "yes" else part
+            whys[i] = why.strip(" *_")
+    advice = _NEXT.search(text)
+    return Feedback(states, whys, advice[1].strip(" *_") if advice else "")
+
+
+def judge(helper, ask, sample, points, answer):
+    """Let the model judge an answer.
+
+    Arguments:
+    helper -- the local model
+    ask -- what was asked
+    sample -- a good answer, so the model knows what is meant
+    points -- what a good answer has, as questions
+    answer -- what the person wrote
+
+    Returns:
+    A Feedback.
+    """
+    listed = "\n".join(f"{i}. {p}" for i, p in enumerate(points, 1))
+    task = say(
+        "prompt.judge",
+        ask=ask,
+        sample=sample,
+        points=listed,
+        n=len(points),
+        answer=answer[:LONGEST],
+    )
+    out = read(helper.ask(say("prompt.judge_rules"), task), len(points))
+    out.by = helper.name
+    return out

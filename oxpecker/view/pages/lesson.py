@@ -3,18 +3,28 @@
 from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
 from ...model.words import say
+from ...viewmodel.attempt_vm import (
+    BACK,
+    GOOD,
+    NEAR,
+    OWN,
+    TRY,
+    AttemptViewModel,
+)
 from ..widgets import (
     Answer,
     Card,
     Fold,
     Halves,
-    Note,
     button,
     label,
     rich_label,
+    row,
     set_role,
 )
+from .attempt import Attempt
 
+SCORES = {GOOD: "good", NEAR: "warn", BACK: "danger"}
 WIDE = 1000  # from this width, reading and doing stand side by side
 
 
@@ -71,16 +81,18 @@ class Question(Card):
 class Lesson(QWidget):
     """The text, an example, something to try, and the questions."""
 
-    def __init__(self, vm, key, go_on):
+    def __init__(self, vm, key, go_on, again):
         """Make the lesson.
 
         Arguments:
         vm -- the CourseViewModel
         key -- the name of the lesson
         go_on -- called when the person wants to go on
+        again -- called to do the lesson again
         """
         super().__init__()
-        self.vm, self.key = vm, key
+        self.vm, self.key, self.again = vm, key, again
+        self.right = 0  # questions that were answered well at once
         course, i, lesson = vm.find(key)
         self.lesson, self.left = lesson, len(lesson["questions"])
         self.box = QVBoxLayout(self)
@@ -100,14 +112,16 @@ class Lesson(QWidget):
         read += self._example()
         words = say("learn.sources")
         read.append(Fold(words, words, rich_label(vm.sources(lesson))))
-        do = [*self._try(), *self._own()]
+        do = self._attempts()
         do.append(label(say("learn.check"), "heading"))
         for question in lesson["questions"]:
             do.append(Question(vm, question, self._answered))
         words = "learn.next" if vm.after(key) else "learn.finish"
         self.next = button(say(words), go_on, "main", "next")
         self.next.hide()
-        do.append(self.next)
+        self.score = Card()
+        self.score.hide()
+        do += [self.score, self.next]
         self.box.addWidget(Halves(read, do, WIDE))
 
     def _example(self):
@@ -119,49 +133,32 @@ class Lesson(QWidget):
         title = label(say("learn.example"), "heading")
         return [Card(title, text)]
 
-    def _try(self):
-        """Return what the person can try, in a list, if any.
-
-        A good answer is only shown when the person asks for it.
-        """
-        one = self.lesson.get("try")
-        if not one:
-            return []
-        more, less = say("learn.try_show"), say("learn.try_hide")
+    def _attempts(self):
+        """Return the exercises of the lesson: to try, and for own work."""
         return [
-            Card(
-                label(say("learn.try"), "heading"),
-                rich_label(self.vm.html(one["ask"])),
-                Note("", say("learn.own_hint"), 2),
-                Fold(more, less, rich_label(self.vm.html(one["answer"]))),
-            )
+            Attempt(AttemptViewModel(self.vm, self.key, kind), self.vm)
+            for kind in (TRY, OWN)
+            if self.lesson.get(kind)
         ]
 
-    def _own(self):
-        """Return the same about the person's own work, in a list, if any."""
-        own = self.lesson.get("own")
-        if not own:
-            return []
-        self.note = Note(self.vm.own(self.key), say("learn.own_hint"), 3)
-        self.note.textChanged.connect(
-            lambda: self.vm.write(self.key, self.note.toPlainText())
-        )
-        return [
-            Card(
-                label(say("learn.own"), "heading"),
-                label(own["ask"], "strong"),
-                label(say("learn.own_help"), "soft"),
-                self.note,
-            )
-        ]
-
-    def _answered(self, _right):
-        """Count the questions. After the last one the lesson is done.
+    def _answered(self, right):
+        """Count the questions. After the last one, say how it went.
 
         Arguments:
-        _right -- not needed: a wrong answer teaches as well
+        right -- True if the first answer was right
         """
         self.left -= 1
-        if not self.left:
-            self.vm.finish(self.key)
-            self.next.show()
+        self.right += int(right)
+        if self.left:
+            return
+        level = self.vm.finish(self.key, self.right)
+        of = len(self.lesson["questions"])
+        words = say("learn.score", n=self.right, of=of)
+        self.score.box.addWidget(label(words, "heading"))
+        self.score.box.addWidget(label(say(f"learn.score_{level}")))
+        if level != GOOD:
+            again = button(say("learn.do_again"), self.again, "", "read")
+            self.score.box.addLayout(row(again, None))
+        set_role(self.score, SCORES[level])
+        self.score.show()
+        self.next.show()

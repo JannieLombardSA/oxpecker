@@ -117,6 +117,9 @@ class LearnPage(Page):
                 button(say("learn.open"), look),
             ]
         line = say("learn.course_line", n=n, of=of, minutes=minutes)
+        right, asked, _ = self.vm.standing(one)
+        if asked:
+            line += " " + say("learn.right_of", n=right, of=asked)
         meter = row(Meter(n, of, 160), label(line, "soft"))
         meter.setStretch(1, 1)
         head = row(label(one["title"], "heading"), state)
@@ -125,12 +128,32 @@ class LearnPage(Page):
         role = "card" if first else "good"
         return Card(head, label(one["text"]), meter, Flow(*go), role=role)
 
-    def _finished_card(self, of):
-        """Return the card that says that a course is finished.
+    def _weak(self, one):
+        """Return a card with the lessons to look at again, or None.
 
         Arguments:
-        of -- how many lessons it has
+        one -- the course
         """
+        weak = self.vm.standing(one)[2]
+        if not weak:
+            return None
+        links = [
+            button(title, lambda k=key: self.open(k), "", "read")
+            for key, title in weak
+        ]
+        title = label(say("learn.weak"), "heading")
+        why = label(say("learn.weak_text"))
+        return Card(title, why, Flow(*links), role="warn")
+
+    def _finished_card(self, one):
+        """Return the card that says that a course is finished, and how well.
+
+        Arguments:
+        one -- the course
+        """
+        of = len(one["lessons"])
+        right, asked, _ = self.vm.standing(one)
+        score = say("learn.right_of", n=right, of=asked) if asked else ""
         after = self.vm.next_course()
         if after:
             words = say("learn.next_course", name=after["title"])
@@ -141,7 +164,7 @@ class LearnPage(Page):
             go = label(say("learn.all_finished"), "strong")
         return Card(
             label(say("learn.finished_title"), "heading"),
-            label(say("learn.finished_text", of=of)),
+            label(f"{say('learn.finished_text', of=of)} {score}".strip()),
             Flow(go),
             role="good",
         )
@@ -159,13 +182,18 @@ class LearnPage(Page):
         self.content.addWidget(label(one["title"], "title"))
         self.content.addWidget(label(one["text"]))
         if not first:
-            of = len(one["lessons"])
-            self.content.addWidget(self._finished_card(of))
+            self.content.addWidget(self._finished_card(one))
+        weak = self._weak(one)
+        if weak:
+            self.content.addWidget(weak)
         cards = []
         for i, (name, lesson) in enumerate(self.vm.lessons(one), 1):
             done = self.vm.done(name)
             minutes = say("learn.minutes", n=lesson["minutes"])
             tag = badge(say("learn.done")) if done else badge(minutes, "soft")
+            got = self.vm.result(name)
+            if got:
+                tag.setText(say("learn.done_with", n=got[0], of=got[1]))
             go = button(
                 say("learn.again" if done else "learn.start"),
                 lambda k=name: self.open(k),
@@ -193,7 +221,7 @@ class LearnPage(Page):
         self._start(action=back, words="learn.to_course", width=LESSON)
         after = self.vm.after(key)
         go_on = (lambda: self.open(after)) if after else back
-        self.lesson = Lesson(self.vm, key, go_on)
+        self.lesson = Lesson(self.vm, key, go_on, lambda: self.open(key))
         self.content.addWidget(self.lesson)
 
     # ---- practice ----

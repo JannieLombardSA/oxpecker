@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -48,6 +49,7 @@ from oxpecker.model.store import Store
 from oxpecker.model.words import say
 from oxpecker.view import printing, theme
 from oxpecker.view.main_window import MainWindow
+from oxpecker.view.pages.attempt import Attempt
 from oxpecker.view.pages.lesson import Question
 from oxpecker.view.pages.project_notes import NotesView
 from oxpecker.view.pages.record_form import PlaceForm, RecordForm
@@ -59,6 +61,7 @@ from oxpecker.view.paper_card import PaperCard, PaperStrip
 from oxpecker.view.widgets import Answer, Card
 from oxpecker.viewmodel import paper_vm
 from oxpecker.viewmodel.app_vm import AppViewModel
+from oxpecker.viewmodel.attempt_vm import BACK, GOOD
 from oxpecker.viewmodel.guided_vm import GuidedViewModel
 from oxpecker.viewmodel.summary_vm import SummaryViewModel
 
@@ -1261,7 +1264,9 @@ class Windows(unittest.TestCase):
         self.shot("62-lesson")
         page.verticalScrollBar().setValue(900)
         self.shot("63-lesson-middle")
-        page.lesson.note.setPlainText("No study from fenced mopane.")
+        page.lesson.findChildren(Attempt)[1].note.setPlainText(
+            "No study from fenced mopane."
+        )
         self._answer_all(page)
         page.verticalScrollBar().setValue(9999)
         self.shot("64-lesson-end")
@@ -1302,6 +1307,60 @@ class Windows(unittest.TestCase):
         self.assertEqual(
             self.w.pages["home"].learn_button.text(), say("home.learn_go_on")
         )
+
+    def test_feedback(self):
+        """An exercise is judged, by the model or by the person."""
+        self.w.go("learn")
+        page = self.w.pages["learn"]
+        page.open("question/why")
+        one, own = page.lesson.findChildren(Attempt)
+        one.note.setPlainText("grass")
+        one.go.click()
+        self.assertEqual(one.vm.wrong, say("feedback.short"))
+        text = "The veld at the waterholes is bare and erodes. How bare?"
+        one.note.setPlainText(text)
+        said = "1. YES - bare veld\n2. YES - it erodes\n3. PARTLY - how\n"
+        teacher = types.SimpleNamespace(
+            name="test", ask=lambda *_: said + "NEXT: Say how you measure."
+        )
+        real, self.app.helper = self.app.helper, lambda: teacher
+        one.go.click()
+        self.assertTrue(one.vm.waiting)
+        self.wait(lambda: not one.vm.waiting)
+        self.assertEqual(one.vm.result.verdict, GOOD)
+        said = "1. NO - no\n2. NO - no\n3. PARTLY - how\n4. NO - no\n"
+        own.note.setPlainText("Something with goats on a farm.")
+        own.go.click()
+        self.wait(lambda: not own.vm.waiting)
+        self.assertEqual(own.vm.result.verdict, BACK)
+        self.w.resize(1918, 1000)
+        self.shot("64b-feedback")
+        self.w.resize(1180, 800)
+        # What was said is still there when the lesson is opened again.
+        page.open("question/why")
+        one, own = page.lesson.findChildren(Attempt)
+        self.assertEqual(own.vm.result.verdict, BACK)
+        one.note.setPlainText(text + " And where?")
+        self.assertTrue(one.vm.is_old)
+        weak = page.vm.standing(page.vm.find("question/why")[0])[2]
+        self.assertEqual([key for key, _ in weak], ["question/why"])
+        page.show_course("question")
+        self.shot("61c-look-again")
+        # A model that says nothing useful, and no model at all.
+        page.open("question/why")
+        one, own = page.lesson.findChildren(Attempt)
+        said = "Well done!"
+        one.go.click()
+        self.wait(lambda: not one.vm.waiting)
+        self.assertTrue(one.vm.by_hand)
+        self.app.helper = lambda: None
+        own.go.click()
+        self.assertTrue(own.vm.by_hand)
+        page.verticalScrollBar().setValue(500)
+        self.shot("64c-by-hand")
+        own.vm.judge_by_hand([True, True, True, True])
+        self.assertEqual(own.vm.result.verdict, GOOD)
+        self.app.helper = real
 
     def test_answer_colours(self):
         """Green only ever means right, and red only ever means wrong."""

@@ -5,6 +5,7 @@ from datetime import date
 
 from ..model import course, explain, practice
 from ..model.evidence import linked
+from ..model.feedback import BACK, level
 from ..model.words import raw, say, terms
 
 
@@ -27,7 +28,9 @@ class CourseViewModel:
 
         Returns:
         A dictionary: "done" (names of lessons), "questions" (name -> [place,
-        date]), "own" (lesson -> text) and "marks".
+        date]), "own" and "tries" (lesson -> text), "attempts" (lesson
+        and kind -> what was good about it), "results" (lesson -> [right
+        answers, questions]) and "marks".
         """
         saved = self.app.store.settings["academy"]
         if not saved:
@@ -35,7 +38,10 @@ class CourseViewModel:
             first = course.keys(self.courses[0])
             old = self.app.store.settings["lessons"]
             saved = {"done": [first[i] for i in old if i < len(first)]}
-        return {"done": [], "questions": {}, "own": {}, "marks": []} | saved
+        empty = {"done": [], "marks": []}
+        for name in ("questions", "own", "tries", "attempts", "results"):
+            empty[name] = {}
+        return empty | saved
 
     def _save(self, **parts):
         """Save parts of the progress.
@@ -149,11 +155,15 @@ class CourseViewModel:
         made = (course.html(s) for s in course.sources(lesson))
         return "<br><br>".join(linked(s) for s in made)
 
-    def finish(self, key):
+    def finish(self, key, right=None):
         """Remember that a lesson is done, and plan its questions.
 
         Arguments:
         key -- its name
+        right -- how many questions were answered well at once, or None
+
+        Returns:
+        How good that is (GOOD, NEAR or BACK), or an empty text.
         """
         now = self.progress
         _, _, lesson = course.find(key)
@@ -162,7 +172,41 @@ class CourseViewModel:
             # A question that is on its way already keeps its place.
             asked.setdefault(f"{key}/{i}", practice.plan(0, today))
         done = now["done"] + ([] if key in now["done"] else [key])
-        self._save(done=done, questions=asked)
+        results = dict(now["results"])
+        if right is not None:
+            results[key] = [right, len(lesson["questions"])]
+        self._save(done=done, questions=asked, results=results)
+        return level(*results[key]) if key in results else ""
+
+    def result(self, key):
+        """Return [right answers, questions] of a lesson, or None.
+
+        Arguments:
+        key -- its name
+        """
+        return self.progress["results"].get(key)
+
+    def standing(self, one):
+        """Return how well a course goes.
+
+        Arguments:
+        one -- the course
+
+        Returns:
+        (right answers, questions, titles of lessons to look at again).
+        A lesson is one of those if too few answers were right, or if an
+        exercise was not there yet when it was last judged.
+        """
+        now, right, of, weak = self.progress, 0, 0, []
+        for key, lesson in self.lessons(one):
+            got = now["results"].get(key)
+            if got:
+                right, of = right + got[0], of + got[1]
+            tried = [now["attempts"].get(f"{key}/{k}") for k in ("try", "own")]
+            poor = any(a and a["verdict"] == BACK for a in tried)
+            if poor or (got and level(*got) == BACK):
+                weak.append((key, lesson["title"]))
+        return right, of, weak
 
     # ---- questions ----
     @staticmethod
@@ -217,6 +261,43 @@ class CourseViewModel:
         text -- the text
         """
         self._save(own=self.progress["own"] | {key: text})
+
+    def tried(self, key):
+        """Return what the person wrote in the exercise of a lesson.
+
+        Arguments:
+        key -- the name of the lesson
+        """
+        return self.progress["tries"].get(key, "")
+
+    def write_try(self, key, text):
+        """Save what the person wrote in the exercise of a lesson.
+
+        Arguments:
+        key -- the name of the lesson
+        text -- the text
+        """
+        self._save(tries=self.progress["tries"] | {key: text})
+
+    def attempt(self, key, kind):
+        """Return what was kept about an exercise, or None.
+
+        Arguments:
+        key -- the name of the lesson
+        kind -- "try" or "own"
+        """
+        return self.progress["attempts"].get(f"{key}/{kind}")
+
+    def keep_attempt(self, key, kind, values):
+        """Keep how good an exercise was.
+
+        Arguments:
+        key -- the name of the lesson
+        kind -- "try" or "own"
+        values -- the parts of the Feedback, with the answer
+        """
+        attempts = self.progress["attempts"] | {f"{key}/{kind}": values}
+        self._save(attempts=attempts)
 
     def mine(self):
         """Return everything the person wrote, in the order of the courses.

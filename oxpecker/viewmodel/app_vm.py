@@ -15,6 +15,7 @@ from ..model import (
     download,
     evidence,
     explain,
+    feedback,
     guided_report,
     layout,
     ollama,
@@ -72,6 +73,7 @@ class AppViewModel(QObject):
     words_read = pyqtSignal(str, list)  # PDF, the words of each page
     update_found = pyqtSignal(object, bool)  # a Release or None, was asked
     update_ready = pyqtSignal()  # installed; the app can start again
+    judged = pyqtSignal(object, object, str)  # ticket, Feedback, problem
     helper_news = pyqtSignal(object)  # words, (done, total), or True/False
     refused = pyqtSignal(dict)  # a paper that only a web browser can get
     in_browser = pyqtSignal(str, bool)  # what came of its download, well
@@ -893,6 +895,33 @@ class AppViewModel(QObject):
         # A lane of its own, so that it need not wait for the whole summary
         self.jobs.start(
             "talk", work, lambda got: self.answered.emit(ticket, *got)
+        )
+
+    def judge(self, helper, about, ticket):
+        """Let the model judge an answer in the Academy.
+
+        Arguments:
+        helper -- the local model
+        about -- (what was asked, a good answer, the points, the answer)
+        ticket -- comes back with the result, to know where it belongs
+        """
+
+        def work(_job):
+            """Judge it.
+
+            Arguments:
+            _job -- the running Job, which is not needed
+
+            Returns:
+            A generator of one (Feedback or None, problem).
+            """
+            try:
+                yield feedback.judge(helper, *about), ""
+            except NetError as e:
+                yield None, str(e)
+
+        self.jobs.start(
+            "talk", work, lambda got: self.judged.emit(ticket, *got)
         )
 
     def explain(self, helper, text, around, title):

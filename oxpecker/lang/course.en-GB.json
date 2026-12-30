@@ -1,5 +1,5 @@
 {
- "about": "The courses of the Academy. **bold**, *slanted*, and [[kappa]] for a term with a question mark. A line that starts and ends with | is a row of a table. steps: which lesson belongs to a step of the guided review; map_steps: the same for a scoping review. sources: published books and peer-reviewed papers only, each one checked.",
+ "about": "The courses of the Academy. **bold**, *slanted*, and [[kappa]] for a term with a question mark. A line that starts and ends with | is a row of a table. steps: which lesson belongs to a step of the guided review; map_steps: the same for a scoping review. sources: published books and peer-reviewed papers only, each one checked. points: what a good answer has, as questions that are answered with yes. own: about the study of the reader, with a sample.",
  "steps": {
   "question": "question/parts",
   "rules": "choosing/rules",
@@ -35,6 +35,15 @@
       "One study can be wrong, or only true for one farm. Ten studies that agree are much stronger. Ten that disagree tell you something too: it depends on something, and now you can find out what."
      ],
      "picture": "Opinion  →  one study  →  many studies together",
+     "try": {
+      "ask": "A farmer asks: “Do I get more grass if I remove the cattle for a year?” In two or three sentences, say why you would look at the literature before you answer.",
+      "answer": "One farm in one year can be an exception, for example because it rained well. If I look at many studies, I see what mostly happens, and in which places it does not. I also see if someone has answered this already.",
+      "points": [
+       "Does it say that one case, or one opinion, can be wrong or an exception?",
+       "Does it say that many studies together show more than one?",
+       "Is it about this question of grass and cattle, and not only about research in general?"
+      ]
+     },
      "questions": [
       {
        "ask": "Why look at many studies, and not just one good one?",
@@ -89,6 +98,15 @@
       "You will also hear “**systematic review**”. That is the strictest kind, and it needs at least two people who work separately. If you work alone, call yours a **systematised** or structured review. That is honest, and normal for a master's degree."
      ],
      "picture": "Rules first  →  find everything  →  choose by the rules  →  write it all down",
+     "try": {
+      "ask": "Someone says: “I read ten good papers that I found on Google. That is a structured review.” What is missing? Name at least two things.",
+      "answer": "There were no rules made beforehand about which papers count. Nothing says where and with which words was searched, so nobody can do it again. It also does not say which papers were left out, and why.",
+      "points": [
+       "Does it say that rules were not made beforehand?",
+       "Does it say that the search was not written down, or can't be repeated?",
+       "Does it name at least two different things that are missing?"
+      ]
+     },
      "questions": [
       {
        "ask": "You do a careful review on your own. What do you call it?",
@@ -146,6 +164,16 @@
       "In books this is called **PICO** or **PECO**. You do not need to remember that. The app asks you the four parts."
      ],
      "picture": "Who or what + what happens + compared with + what you measure",
+     "try": {
+      "ask": "Turn this topic into one clear question: “Fire and birds”.",
+      "answer": "What effect does a fire in winter have on the number of ground-nesting birds in savanna, compared with savanna that did not burn?",
+      "points": [
+       "Is it one question that can be answered, and not a topic?",
+       "Does it say which birds, or what is studied?",
+       "Does it say what is measured, such as numbers or nests?",
+       "Does it say what is compared, or where?"
+      ]
+     },
      "questions": [
       {
        "ask": "Which one is a clear question?",
@@ -200,6 +228,15 @@
       "The app **fixes** your rules with a date. You can still change them, but you must say why, and the report shows it. Changing your mind is fine. Hiding it is not."
      ],
      "picture": "Rules  →  fixed with a date  →  only then the papers",
+     "try": {
+      "ask": "Write three rules for papers about this question: “Does removing bush bring back grass?”",
+      "answer": "1. The study was done in African savanna. 2. Bush was removed, by hand, machine, fire or chemicals. 3. It measured grass before and after, or compared with a place where nothing was removed.",
+      "points": [
+       "Are there at least three rules?",
+       "Can someone else check each rule by looking in the paper?",
+       "Are there no words such as good, important or relevant, which mean something else to everyone?"
+      ]
+     },
      "questions": [
       {
        "ask": "Halfway through you see that one of your rules is bad. What do you do?",
@@ -255,6 +292,15 @@
       "Do not search in one place only. The app searches OpenAlex and Zenodo. Add at least one other database, such as Scopus, through your university library."
      ],
      "picture": "Same meaning: OR.   Must both be there: AND.",
+     "try": {
+      "ask": "You look for papers about “warthog damage to fences”. Write at least four other words or names that you would also search for.",
+      "answer": "Phacochoerus africanus, common warthog, fence holes, burrowing under fences, fence permeability, fence maintenance.",
+      "points": [
+       "Are there at least four different words or names?",
+       "Is the scientific name of the warthog there (Phacochoerus africanus)?",
+       "Are there other words for the damage or for the fence, and not only for the animal?"
+      ]
+     },
      "questions": [
       {
        "ask": "Your search misses a paper you know. What does that tell you?",
@@ -309,6 +355,14 @@
       "In between, you sort a small part again without seeing your first answers. It is even better if a colleague does it. If the answers differ a lot, your rules are not clear enough."
      ],
      "picture": "400 found  →  60 kept  →  12 in the review",
+     "try": {
+      "ask": "Your rule is: “wild black rhino in Africa”. You see this title: “Diet of black rhinoceros in European zoos”. What do you do in the first sort, and why?",
+      "answer": "I leave it out. The animals are in zoos in Europe, so it breaks two of my rules: wild, and in Africa.",
+      "points": [
+       "Does it say that the paper is left out?",
+       "Does it give the reason from the rule: a zoo, or not in Africa?"
+      ]
+     },
      "questions": [
       {
        "ask": "The summary does not say if the study was done in Africa. What do you choose?",
@@ -364,6 +418,14 @@
       "Do not add this up to a mark out of ten. One big fault can matter more than six good points. Say in words how much you will lean on the study."
      ],
      "picture": "50 squares in 1 field = 1 sample.   5 squares in 10 fields = 10 samples.",
+     "try": {
+      "ask": "A study counted 40 small plots inside one burnt camp and found more grass than before. It says: “Fire brings more grass.” Name two weak points.",
+      "answer": "It is only one fire, however many plots there are. There was no camp that did not burn, so good rain could be the reason as well.",
+      "points": [
+       "Does it say that it is really only one fire or one camp, and not forty?",
+       "Does it say that there was nothing to compare with, such as a camp that did not burn, or that something else such as rain could be the reason?"
+      ]
+     },
      "questions": [
       {
        "ask": "A study counts grass in 40 squares, all inside one cleared field. How many separate samples of clearing is that?",
@@ -420,6 +482,16 @@
       "And if there is no answer, say so. “We do not know this yet” is an honest result, and may be your own next study."
      ],
      "picture": "What  +  how much  +  where  +  how sure",
+     "try": {
+      "ask": "Five studies: three in wet areas found more grass after clearing. Two in dry areas found no difference. Write two sentences that say what they show together.",
+      "answer": "Clearing led to more grass in the three wet areas, but not in the two dry ones. This suggests that rain decides whether clearing helps, but with only five studies that is not certain.",
+      "points": [
+       "Does it say what the studies show together, and not one after the other?",
+       "Does it say that the result differs between wet and dry areas?",
+       "Does it give a possible reason, or say how certain it is?",
+       "Does it avoid only counting (three for, two against)?"
+      ]
+     },
      "questions": [
       {
        "ask": "Which sentence is best?",
@@ -485,10 +557,22 @@
      "example": "**Problem:** Black rhino are moved to new reserves to start new groups. Some reserves turn out to be less suitable than people thought, and then animals die or have to be moved again.\n\n**Question:** What is known about how to judge whether a reserve is suitable for black rhino?\n\nThe problem says why it matters. The question says what you will find out.",
      "try": {
       "ask": "On a reserve the waterholes are used more and more, and the veld around them is bare. Write the problem in one sentence, and then a question.",
-      "answer": "**Problem:** The veld around the waterholes loses its grass cover, and this could make erosion worse.\n**Question:** How does grass cover change with the distance from a waterhole?\n\nYours can differ. Check two things: does the problem say why it matters, and can the question be answered by measuring?"
+      "answer": "**Problem:** The veld around the waterholes loses its grass cover, and this could make erosion worse.\n**Question:** How does grass cover change with the distance from a waterhole?\n\nYours can differ. Check two things: does the problem say why it matters, and can the question be answered by measuring?",
+      "points": [
+       "Does it name the problem: the veld around the waterholes loses its cover?",
+       "Does it say why that matters?",
+       "Is there a question that can be answered by measuring?"
+      ]
      },
      "own": {
-      "ask": "What is going on, where, and why does it matter?"
+      "ask": "What is the problem behind the study that you want to do? Write two or three sentences: what is going on, where, and why it matters.",
+      "sample": "Black rhino are moved to new reserves. Some reserves turn out to be less suitable than people thought, and then animals die or have to be moved again. This costs lives and money.",
+      "points": [
+       "Does it say what is going on?",
+       "Does it say where, or for which animals or plants?",
+       "Does it say why it matters, and to whom?",
+       "Is it a problem, and not already a plan or an answer?"
+      ]
      },
      "questions": [
       {
@@ -569,10 +653,23 @@
      "example": "**Vague:** Rhinos and habitat.\n\n**Who or what:** black rhino\n**What about it:** how people judge whether habitat is suitable\n**Where:** private reserves in southern Africa\n\n**Clear:** What is known about how to judge whether habitat on private reserves in southern Africa is suitable for black rhino?",
      "try": {
       "ask": "Take the topic “game fences and antelope”. Write one narrow question and one broad question about it.",
-      "answer": "**Narrow:** What effect does a game fence have on the distance that kudu move in a day, compared with places without a fence?\n**Broad:** What is known about how game fences change the movements of antelope in southern Africa?"
+      "answer": "**Narrow:** What effect does a game fence have on the distance that kudu move in a day, compared with places without a fence?\n**Broad:** What is known about how game fences change the movements of antelope in southern Africa?",
+      "points": [
+       "Is there a narrow question that asks what effect something has?",
+       "Does the narrow question compare with something?",
+       "Is there a broad question that asks what is known?",
+       "Do both say which animals, and what is measured or asked about them?"
+      ]
      },
      "own": {
-      "ask": "Write your question with its parts: who or what, what about it, and where. Or, for a narrow question: who or what, what happens, compared with what, and what you measure."
+      "ask": "Write the question of your own study in one sentence. Use the parts from this lesson: who or what, what about it, and where. If you ask what something does, also say compared with what, and what you measure.",
+      "sample": "What is known about how to judge whether habitat on private reserves in southern Africa is suitable for black rhino?",
+      "points": [
+       "Is it one question, in one sentence?",
+       "Does it say who or what is studied?",
+       "Does it say what about it, or what happens to it?",
+       "Does it say where, or compared with what?"
+      ]
      },
      "questions": [
       {
@@ -652,10 +749,21 @@
      "example": "A study at Mkhuze looked at whether black rhino use the land in the way that a model of carrying capacity expects. They did not. The kind of question is **relate**: do the places that the model ranks highest match the places where the rhino are?\n\nIt does not show why the rhino chose otherwise. That would be the next question.",
      "try": {
       "ask": "What kind is each of these? 1. How many warthogs are there? 2. Are there more warthogs near the lodge than far from it? 3. Does feeding at the lodge cause more warthogs there?",
-      "answer": "1. Describe. 2. Compare. 3. Cause.\n\nWith the numbers from question 2 alone you can't answer question 3. There may simply be more grass near the lodge."
+      "answer": "1. Describe. 2. Compare. 3. Cause.\n\nWith the numbers from question 2 alone you can't answer question 3. There may simply be more grass near the lodge.",
+      "points": [
+       "Is the first one called describing?",
+       "Is the second one called comparing?",
+       "Is the third one called a cause?"
+      ]
      },
      "own": {
-      "ask": "Which kind is your question? What would you need to answer it?"
+      "ask": "Look at the question that you wrote in the last lesson. Is it describe, explore, relate, compare or cause? Say why, and what you would have to do to answer it.",
+      "sample": "It is describe: I want to know what others have used to judge habitat. I have to find the studies and note what each one used. I do not have to measure anything yet.",
+      "points": [
+       "Does it name one of the five kinds?",
+       "Does it say why it is that kind?",
+       "Does it say what must be done to answer it?"
+      ]
      },
      "questions": [
       {
@@ -737,10 +845,21 @@
      "example": "**Before:** Is Limpopo-Lipadi good for black rhino?\n\n“Good” can't be measured, and it only interests one reserve.\n\n**After:** How suitable is semi-arid mopane and riverine veld for black rhino, judged by browse, water and space?\n\n**Smaller questions:**\n1. What do published studies use to judge whether a place is suitable?\n2. How much browse is there in each type of veld?\n3. How does that compare with places where black rhino do well?",
      "try": {
       "ask": "Test this question with the six points: “Does tourism disturb wildlife?”",
-      "answer": "• Clear? Not yet: which tourism, and which animals?\n• Open? Yes.\n• Can you do it? Not all of it.\n• Can you measure it? “Disturb” must become something, such as how far an impala runs from a vehicle.\n• New? Not in this form.\n• Worth it? Yes.\n\n**Better:** At what distance do impala run from a game drive vehicle, and does this differ between busy and quiet roads?"
+      "answer": "• Clear? Not yet: which tourism, and which animals?\n• Open? Yes.\n• Can you do it? Not all of it.\n• Can you measure it? “Disturb” must become something, such as how far an impala runs from a vehicle.\n• New? Not in this form.\n• Worth it? Yes.\n\n**Better:** At what distance do impala run from a game drive vehicle, and does this differ between busy and quiet roads?",
+      "points": [
+       "Does it say that “disturb” can't be measured as it stands?",
+       "Does it say that it must be clear which tourism or which animals?",
+       "Is there a better question, with something that can be measured?"
+      ]
      },
      "own": {
-      "ask": "Test your question with the six points. What do you have to change?"
+      "ask": "Take the question of your own study and hold it against the six points: clear, open, you can do it, you can measure it, new, and worth it. Which point is the weakest, and how will you change the question?",
+      "sample": "The weakest is “you can measure it”. “Suitable” can mean anything. I change it to: how much browse, water and space is there, compared with places where black rhino do well?",
+      "points": [
+       "Does it name at least one weak point?",
+       "Does it say what is wrong with it?",
+       "Does it say how the question changes?"
+      ]
      },
      "questions": [
       {
@@ -846,10 +965,21 @@
      "example": "**Question:** What is known about suitable habitat for black rhino?\n\n**Part 1:** black rhino, black rhinoceros, hook-lipped rhinoceros, *Diceros bicornis*\n**Part 2:** habitat, browse, forage, carrying capacity, home range, introduction, translocation, reintroduction\n\nThe setting “private reserves” is left out on purpose. Many good papers are about parks, and you can still learn from them.",
      "try": {
       "ask": "Write the names for: “What is known about wild dogs that leave a reserve?”",
-      "answer": "**Part 1:** wild dog, painted dog, painted wolf, *Lycaon pictus*\n**Part 2:** dispersal, escape, breakout, movement, boundary, fence, livestock conflict\n\nDid you have the scientific name, and the word dispersal? Those two find papers that everyday words miss."
+      "answer": "**Part 1:** wild dog, painted dog, painted wolf, *Lycaon pictus*\n**Part 2:** dispersal, escape, breakout, movement, boundary, fence, livestock conflict\n\nDid you have the scientific name, and the word dispersal? Those two find papers that everyday words miss.",
+      "points": [
+       "Is the scientific name there (Lycaon pictus)?",
+       "Is there at least one other common name, such as painted dog?",
+       "Are there other words for leaving, such as dispersal, escape or movement?"
+      ]
      },
      "own": {
-      "ask": "Write every name you can think of for each part of your question."
+      "ask": "Take the parts of your question. For each part, write every other name that you can think of: common names, scientific names, old names, and American spelling.",
+      "sample": "Black rhino: black rhinoceros, hook-lipped rhinoceros, Diceros bicornis. Habitat: browse, forage, carrying capacity, home range, vegetation.",
+      "points": [
+       "Are there words for at least two parts of the question?",
+       "Is there more than one name for each part?",
+       "Is there a scientific name, if it is about a plant or animal?"
+      ]
      },
      "questions": [
       {
@@ -926,10 +1056,21 @@
      "example": "A plan for black rhino:\n\n1. OpenAlex and Zenodo, through this app\n2. Scopus, through the university library, as a RIS file\n3. Sabinet, for journals from southern Africa\n4. Google Scholar, the first 200 titles, for reports\n5. The library of the Rhino Resource Center",
      "try": {
       "ask": "You study a fence in the Tuli area. Your library has only Scopus. Which places do you use?",
-      "answer": "This app (OpenAlex and Zenodo), Scopus through the library, and Google Scholar for reports. Then the websites of organisations that work there, and people who know the area.\n\nWrite down that you had no Web of Science. That is not a shame, it is information."
+      "answer": "This app (OpenAlex and Zenodo), Scopus through the library, and Google Scholar for reports. Then the websites of organisations that work there, and people who know the area.\n\nWrite down that you had no Web of Science. That is not a shame, it is information.",
+      "points": [
+       "Are there at least two databases, such as OpenAlex through this app and Scopus?",
+       "Is there a place for reports, such as Google Scholar or websites of organisations?",
+       "Does it say what could not be searched?"
+      ]
      },
      "own": {
-      "ask": "Where will you search? Which of these does your library have?"
+      "ask": "Name the places where you will search for your study. Look on the website of your library, or ask there, which databases you may use.",
+      "sample": "OpenAlex and Zenodo through this app, Scopus and Sabinet through my university, Google Scholar for reports, and the Rhino Resource Center.",
+      "points": [
+       "Are there at least two databases?",
+       "Is there at least one place for reports or theses?",
+       "Does it say how you get into a database that is not free?"
+      ]
      },
      "questions": [
       {
@@ -1009,10 +1150,21 @@
      "example": "**Test list:** eight papers. The search finds six.\n\nOne of the two that are missing speaks of *reintroduction*, while the search only has *introduction*. That word is added, and now it finds seven.\n\nThe other is a report that is in no database. For that there is the next lesson.\n\n(These numbers are made up, to show how it works.)",
      "try": {
       "ask": "You search for “elephant AND tree damage”. A paper you know has the title “Impact of *Loxodonta africana* on woody vegetation”. Why is it missing, and what do you add?",
-      "answer": "It uses the scientific name, and says *woody vegetation* instead of *trees*. Add: *Loxodonta africana*, woody vegetation, woody plants, and impact."
+      "answer": "It uses the scientific name, and says *woody vegetation* instead of *trees*. Add: *Loxodonta africana*, woody vegetation, woody plants, and impact.",
+      "points": [
+       "Does it say that the title uses the scientific name?",
+       "Does it say that it uses woody vegetation instead of trees?",
+       "Does it add these words to the search?"
+      ]
      },
      "own": {
-      "ask": "Which five papers must your search find? Who can you ask?"
+      "ask": "Name five papers that your search has to find. You can take them from the reference list of a good paper. If you do not know five yet, write whom you will ask.",
+      "sample": "Buk and Knight 2010, Morgan 2009, Lush 2015, Plotz 2016 and Linklater 2008. I will ask my supervisor whether an important one is missing.",
+      "points": [
+       "Are there real papers, with names and years, or a person to ask?",
+       "Are there about five, or a plan to get there?",
+       "Do they come from somewhere else than the search itself?"
+      ]
      },
      "questions": [
       {
@@ -1091,10 +1243,20 @@
      "example": "**Place:** Rhino Resource Center\n**When:** 3 February\n**How:** went through every issue of Pachyderm from 2000, and searched the titles for *range expansion*, *introduction* and *suitability*\n**Found:** 6 documents, of which 2 were in the review already\n\n(The numbers are made up.)",
      "try": {
       "ask": "You look for what is known about boreholes on game reserves. Name three places outside the databases, and say how you would search each.",
-      "answer": "For example:\n1. The website of the parks authority: all management plans, looking for *water* and *borehole*.\n2. The library of a university with nature conservation: theses with *waterhole* or *water provision*.\n3. The reference lists of the five best papers.\n\nDid you say how, and not only where?"
+      "answer": "For example:\n1. The website of the parks authority: all management plans, looking for *water* and *borehole*.\n2. The library of a university with nature conservation: theses with *waterhole* or *water provision*.\n3. The reference lists of the five best papers.\n\nDid you say how, and not only where?",
+      "points": [
+       "Are there three different places?",
+       "Does it say how each one would be searched, such as which words or years?",
+       "Are they places outside the databases?"
+      ]
      },
      "own": {
-      "ask": "Which organisations, websites or people have something about your subject?"
+      "ask": "Who works with your subject outside the universities? Name two or three organisations, websites or people, and say how you will look there.",
+      "sample": "The Rhino Resource Center: all issues of Pachyderm from 2000. The parks authority: management plans with the word browse. The vet of our reserve: ask which reports he knows.",
+      "points": [
+       "Are there at least two organisations, websites or people?",
+       "Does it say how you will look or what you will ask?"
+      ]
      },
      "questions": [
       {
@@ -1173,10 +1335,20 @@
      "example": "| 12 January | Scopus | TITLE-ABS-KEY((“black rhino*” OR “Diceros bicornis”) AND (habitat OR browse)) | from 1990 | 143 papers |\n\nThis is one line of a record. Everything that someone needs is in it. (The number is made up.)",
      "try": {
       "ask": "What is missing in this line: “Searched Web of Science for rhino habitat, found 80 papers”?",
-      "answer": "The date, the exact words with AND and OR, and whether there were limits, such as the years or the language."
+      "answer": "The date, the exact words with AND and OR, and whether there were limits, such as the years or the language.",
+      "points": [
+       "Does it say that the date is missing?",
+       "Does it say that the exact words are missing?",
+       "Does it say that the limits are missing, such as the years?"
+      ]
      },
      "own": {
-      "ask": "Where will you keep your record, and who can see it if you are not there?"
+      "ask": "Where will you write down your searches, so that they are not lost? And who else can get to them?",
+      "sample": "In this app, and once a week I copy the folder to my external drive. My supervisor gets the table with searches.",
+      "points": [
+       "Does it name a place for the record?",
+       "Is there a copy, or another person who can get to it?"
+      ]
      },
      "questions": [
       {
@@ -1263,10 +1435,23 @@
      "example": "**Weak:** Recent papers of good quality about rhino.\n\n**Strong:**\n• about black rhino that live in the wild\n• published from 1990\n• says something about habitat, food, water, space or an introduction\n• says where it was done\n• a study, thesis, report or guideline",
      "try": {
       "ask": "Make this rule better: “Relevant papers about fire.”",
-      "answer": "For example: *Measured what happened to grass or trees after a fire; in African savanna; says when the fire was; from 1980.*\n\nCan your colleague use it without phoning you?"
+      "answer": "For example: *Measured what happened to grass or trees after a fire; in African savanna; says when the fire was; from 1980.*\n\nCan your colleague use it without phoning you?",
+      "points": [
+       "Does it say what must have been measured or studied?",
+       "Does it say where, or in what kind of veld?",
+       "Can someone else check each part?",
+       "Is the word relevant gone?"
+      ]
      },
      "own": {
-      "ask": "Write your rules. Read them as if you were someone else: is anything open to more than one meaning?"
+      "ask": "Write the rules for your own review: which papers count, and which do not? Think of who or what, where, which years, which language and which kinds of documents.",
+      "sample": "Wild black rhino, not in zoos. In Africa. From 1990. English or Afrikaans. Studies, theses, reports and guidelines that say something about habitat, food, water or space.",
+      "points": [
+       "Is there a rule for who or what is studied?",
+       "Is there a rule for where?",
+       "Is there a rule for the kind of document, the years or the language?",
+       "Can someone else check every rule?"
+      ]
      },
      "questions": [
       {
@@ -1347,10 +1532,20 @@
      "example": "212 found\n− 30 doubles = **182** to sort\n− 157 left out by title and summary = **25** to read\n− 2 that could not be got = **23** read\n− 9 left out (5 wrong place, 4 not about habitat) = **14** in the review\n\n(The numbers are made up. Check them: they add up.)",
      "try": {
       "ask": "Title: “Notes on large mammals of the Shashe area”. The summary says nothing about rhino. What do you do in round one?",
-      "answer": "Not sure, so it stays. *Large mammals* can include rhino. In round two you see it in a minute."
+      "answer": "Not sure, so it stays. *Large mammals* can include rhino. In round two you see it in a minute.",
+      "points": [
+       "Does it say that the paper stays in for now?",
+       "Does it say why: large mammals can include rhino, or you are not sure?"
+      ]
      },
      "own": {
-      "ask": "How many papers can you sort in an hour, and how many hours do you have? Is your search small enough for that?"
+      "ask": "Make a sum. If you sort 100 titles in an hour, how many hours do you have before you must start to read, and how many papers can you then sort? Is your search small enough?",
+      "sample": "I have 2 hours an evening, 4 evenings a week, for 2 weeks: 16 hours, so 1 600 titles. My search gives 212, so that is fine.",
+      "points": [
+       "Is there a number of hours?",
+       "Is there a number of papers?",
+       "Does it say whether that is enough?"
+      ]
      },
      "questions": [
       {
@@ -1431,10 +1626,20 @@
      "example": "You sort 60 papers again after three weeks. You choose the same for 55 of them. That is **92%**.\n\nOf the five that differ, four are about rhino that were moved, but the paper says nothing about habitat. The rule was not clear. You add: *papers about moving rhino count if they describe the place*. Then you look at all such papers again.\n\n(The numbers are made up.)",
      "try": {
       "ask": "Write two sentences for your methods about sorting alone.",
-      "answer": "For example: *One person sorted the titles and summaries, and read the papers that were kept. To check this, a random sample of 60 papers was sorted again after three weeks; the choices agreed on 92% (kappa 0.78). Papers may have been missed, because no second person sorted all of them.*"
+      "answer": "For example: *One person sorted the titles and summaries, and read the papers that were kept. To check this, a random sample of 60 papers was sorted again after three weeks; the choices agreed on 92% (kappa 0.78). Papers may have been missed, because no second person sorted all of them.*",
+      "points": [
+       "Does it say that one person chose the papers?",
+       "Does it say how this was checked, such as sorting a part again?",
+       "Does it say that papers may have been missed?"
+      ]
      },
      "own": {
-      "ask": "Who could sort fifty papers for you? When will you ask?"
+      "ask": "Who could sort fifty of your papers as a check? Write a name, or what kind of person, and when you will ask. If there is nobody, write when you will sort them again yourself.",
+      "sample": "My supervisor, or a friend who also studied nature conservation. I ask in February. If they can't, I sort fifty again after three weeks.",
+      "points": [
+       "Is there a person, or a plan to do it yourself?",
+       "Does it say when?"
+      ]
      },
      "questions": [
       {
@@ -1542,10 +1747,21 @@
      "example": "**For an MSc on black rhino at a reserve:** first a scoping review. What do studies use to judge a place? That gives you a list, such as browse, water, space, and other rhino.\n\nThen your own fieldwork: you measure those things on the reserve.\n\nThe review shows **what** you must measure, and why. The fieldwork gives the numbers.",
      "try": {
       "ask": "Your supervisor says: “Why not a systematic review?” What do you answer?",
-      "answer": "For example: *I do not ask whether one method works better. I ask which ones have been used, where, and what is missing. For that a scoping review is the right kind. I also work alone, and a systematic review needs two people.*"
+      "answer": "For example: *I do not ask whether one method works better. I ask which ones have been used, where, and what is missing. For that a scoping review is the right kind. I also work alone, and a systematic review needs two people.*",
+      "points": [
+       "Does it say that the question asks what is known, and not what works?",
+       "Does it say that a systematic review needs two people or a narrow question?",
+       "Is it polite, and does it answer the supervisor?"
+      ]
      },
      "own": {
-      "ask": "Why does your question need a scoping review, or why not? Write what you would tell your supervisor."
+      "ask": "Do you need a scoping review for your study, or something else? Write what you would say to your supervisor, in two or three sentences.",
+      "sample": "I need a scoping review. I first want to know what others used to judge habitat for black rhino, and where the gaps are. I do not ask which method works best.",
+      "points": [
+       "Does it say which kind of review?",
+       "Does it give a reason that fits the question?",
+       "Could a supervisor understand it without this lesson?"
+      ]
      },
      "questions": [
       {
@@ -1627,10 +1843,22 @@
      "example": "**Question:** What is known about how to judge whether habitat on private reserves in southern Africa is suitable for black rhino?\n**Why:** Rhino are moved to new places, and some places turn out to be less suitable.\n**Papers:** wild black rhino; Africa; from 1990; studies, theses, reports, guidelines.\n**Search:** OpenAlex, Zenodo, Scopus, Sabinet, the Rhino Resource Center.\n**Sorting:** one person; 60 papers again after three weeks; supervisor does 30.\n**Fields:** country, veld, study design, method, what was measured, criteria.\n**Results:** tables with counts, and a list of gaps.",
      "try": {
       "ask": "Which part of the example would a critical reader ask about first?",
-      "answer": "Probably *from 1990*. Why that year? Give a reason, such as: before that, few black rhino were moved to private land. If you have no reason, leave the limit out."
+      "answer": "Probably *from 1990*. Why that year? Give a reason, such as: before that, few black rhino were moved to private land. If you have no reason, leave the limit out.",
+      "points": [
+       "Does it name one part of the plan?",
+       "Does it say why a reader would ask about it?"
+      ]
      },
      "own": {
-      "ask": "Write your plan in seven lines, as in the example."
+      "ask": "Write the plan of your own review in seven lines: question, why, which papers, where you search, who sorts, which fields, and how you show the results.",
+      "sample": "Question: what is known about judging habitat for black rhino? Why: some reserves turn out unsuitable. Papers: wild, Africa, from 1990. Search: OpenAlex, Scopus, Sabinet. Sorting: me, and 50 again after three weeks. Fields: country, veld, design, method. Results: tables and a list of gaps.",
+      "points": [
+       "Is the question there, and why it matters?",
+       "Does it say which papers count?",
+       "Does it say where you search?",
+       "Does it say who sorts, and how that is checked?",
+       "Does it say which fields, or how the results are shown?"
+      ]
      },
      "questions": [
       {
@@ -1712,10 +1940,21 @@
      "example": "One line from a table, for a study in Kenya:\n\n**Country:** Kenya\n**Study design:** Model or map\n**Method:** a model that predicts where rhino are, checked with plots\n**Key measure:** 69% of the plots with rhino were predicted correctly\n**Criteria:** browse was the most important\n**Page of each answer:** noted next to it",
      "try": {
       "ask": "You study fences and antelope. Choose four fields to count and two to describe.",
-      "answer": "**Count:** country; kind of fence; animal; study design.\n**Describe:** what was measured, and the main result.\n\nFor each one, can you say what you will do with it?"
+      "answer": "**Count:** country; kind of fence; animal; study design.\n**Describe:** what was measured, and the main result.\n\nFor each one, can you say what you will do with it?",
+      "points": [
+       "Are there four fields that can be counted, such as country or kind of fence?",
+       "Are there two fields that are described in words?",
+       "Is the study design there?"
+      ]
      },
      "own": {
-      "ask": "Which fields will you use, and what will you do with each?"
+      "ask": "Which fields will you fill in for every paper in your review? Write four or more, and behind each one what you will do with it.",
+      "sample": "Country: to see where nobody looked. Kind of veld: to compare with our reserve. Study design: to see how strong it is. What was measured: to choose what I measure.",
+      "points": [
+       "Are there at least four fields?",
+       "Does it say what you will do with them?",
+       "Is the study design there?"
+      ]
      },
      "questions": [
       {
@@ -1814,10 +2053,20 @@
      "example": "| | Park | Private reserve |\n| Count | 6 | 2 |\n| Model | 4 | 0 |\n| Before and after | 1 | 0 |\n\n**What you see:** no model was made for a private reserve. Only one study measured before and after.\n**Does it matter?** Yes. Private reserves are smaller and fenced, and a model from a large park may not hold there.\n\n(The numbers are made up.)",
      "try": {
       "ask": "Nine of ten studies about a plant were done in the wet season. Write one sentence with the gap, and one with why it matters.",
-      "answer": "*Only one of the ten studies was done in the dry season. That matters, because in the dry season there is the least food, and that decides how many animals a place can feed.*"
+      "answer": "*Only one of the ten studies was done in the dry season. That matters, because in the dry season there is the least food, and that decides how many animals a place can feed.*",
+      "points": [
+       "Does one sentence say what is missing: studies in the dry season?",
+       "Does one sentence say why that matters?",
+       "Does it avoid saying what is true about the plant?"
+      ]
      },
      "own": {
-      "ask": "Which gap do you expect? What would change if someone filled it?"
+      "ask": "What do you think nobody has studied yet about your subject? And who could do something with it if they knew? A guess is fine: you will check it later.",
+      "sample": "I expect few studies from small, fenced reserves. If we knew more, a manager could decide with more confidence whether rhino can be brought in.",
+      "points": [
+       "Does it name something that may be missing?",
+       "Does it say who could use it, or what would change?"
+      ]
      },
      "questions": [
       {
@@ -1914,10 +2163,22 @@
      "example": "**List:** *Study A measured browse in plots. Study B measured browse from tracks. Study C used satellite images.*\n\n**Together:** *Browse was measured in three ways: in plots, along tracks, and from satellite images. Only one study compared them, so it is not known whether the values can be put side by side.*",
      "try": {
       "ask": "Write the title and the first two sentences for a scoping review about water points and elephant.",
-      "answer": "**Title:** Water points and elephant in southern African savanna: a scoping review\n\n*Water points are used to spread elephant over a reserve, but they can also lead to damage around the water. This review shows what has been studied about this, where and how, and what is still missing.*"
+      "answer": "**Title:** Water points and elephant in southern African savanna: a scoping review\n\n*Water points are used to spread elephant over a reserve, but they can also lead to damage around the water. This review shows what has been studied about this, where and how, and what is still missing.*",
+      "points": [
+       "Does the title say that it is a scoping review?",
+       "Do the sentences say why the subject matters?",
+       "Do they say what the review will show?"
+      ]
      },
      "own": {
-      "ask": "Write the title and the first two sentences of your review."
+      "ask": "Write the title of your own review, and the first two sentences.",
+      "sample": "How to judge habitat for black rhino: a scoping review. Black rhino are moved to new reserves, but not every reserve suits them. This review shows how others have judged a place, and what is still missing.",
+      "points": [
+       "Does the title name the subject?",
+       "Does the title say what kind of review it is?",
+       "Do the sentences say why it matters?",
+       "Do they say what the review will show?"
+      ]
      },
      "questions": [
       {
@@ -2005,10 +2266,23 @@
      "example": "In four lines:\n\n**What:** find out how suitable the veld on a private reserve is for black rhino.\n**Why:** rhino are moved to new places, and some do not suit them.\n**How:** a scoping review of what others used to judge a place, and then measuring those things in the field.\n**Can I:** I work on the reserve, I have the vehicle, and I need two dry seasons.",
      "try": {
       "ask": "Your proposal has a problem, an aim, methods and a list of references. Which important things are missing?",
-      "answer": "What is known already, with the gap. How you will work out the results. Permits and ethics. The limits. Time and money."
+      "answer": "What is known already, with the gap. How you will work out the results. Permits and ethics. The limits. Time and money.",
+      "points": [
+       "Does it name what is known already, or the gap?",
+       "Does it name how the results are worked out?",
+       "Does it name permits or ethics?",
+       "Does it name time, money or the limits?"
+      ]
      },
      "own": {
-      "ask": "Write your proposal in four lines: what, why, how, and can I."
+      "ask": "Write your study in four lines, for someone who does not know you: what you will do, why it matters, how you will do it, and why you are able to do it.",
+      "sample": "What: find out how suitable our veld is for black rhino. Why: some reserves turn out unsuitable. How: a scoping review, then measuring browse and water. Can I: I work on the reserve and have a vehicle.",
+      "points": [
+       "Does it say what?",
+       "Does it say why it matters?",
+       "Does it say how?",
+       "Does it say why you can do it, such as access, time or money?"
+      ]
      },
      "questions": [
       {
@@ -2087,10 +2361,23 @@
      "example": "**Aim:** The aim of this study is to assess how suitable the veld on a semi-arid private reserve is for black rhino.\n\n**Main question:** How suitable is the veld on a semi-arid private reserve for black rhino?\n\n**Smaller questions:**\n1. Which criteria do published studies use for suitable veld?\n2. What does each type of veld on the reserve score on these criteria?\n3. How does that compare with places where black rhino live?\n\n*Suitable* and *veld* come back everywhere. That is on purpose.",
      "try": {
       "ask": "Make an aim, a main question and two smaller questions about gemsbok and salt licks.",
-      "answer": "**Aim:** to compare how often gemsbok visit natural and artificial salt licks in the dry season.\n**Main question:** How often do gemsbok visit natural and artificial salt licks in the dry season?\n1. How many visits a night does each kind of lick get?\n2. How long does a visit to each kind last?"
+      "answer": "**Aim:** to compare how often gemsbok visit natural and artificial salt licks in the dry season.\n**Main question:** How often do gemsbok visit natural and artificial salt licks in the dry season?\n1. How many visits a night does each kind of lick get?\n2. How long does a visit to each kind last?",
+      "points": [
+       "Does the aim start with what the study will do, with a word such as compare or describe?",
+       "Does the main question say the same as the aim?",
+       "Are there two smaller questions?",
+       "Do the same words come back, such as gemsbok and salt licks?"
+      ]
      },
      "own": {
-      "ask": "Write your aim, your main question, and two to four smaller questions. Do the same words come back?"
+      "ask": "Write the aim of your study in one sentence that starts with “The aim of this study is to…”. Below it the main question, and two to four smaller questions.",
+      "sample": "The aim of this study is to assess how suitable the veld on a private reserve is for black rhino. Main question: how suitable is it? 1. Which criteria do others use? 2. What does our veld score on these?",
+      "points": [
+       "Does the aim say what you will do, with a word such as describe, compare or assess?",
+       "Does the main question say the same as the aim?",
+       "Are there two to four smaller questions?",
+       "Do the same words come back?"
+      ]
      },
      "questions": [
       {
@@ -2171,10 +2458,24 @@
      "example": "| Small question | What | Where and how many | When | Work out |\n| Score of each type of veld | browse up to 2 m, water, slope | 30 plots at random in each of 4 types | end of the dry season | mean and spread for each type |\n\nOne line for every question. This one is made up, but each part is filled in.",
      "try": {
       "ask": "You want to know if a new waterhole changes the grass. What do you measure, where and when?",
-      "answer": "Grass cover **before** the water is there and **after**, near the new waterhole, and at the same distances from a place **without** water. More than one waterhole if you can. All in the same month of the year."
+      "answer": "Grass cover **before** the water is there and **after**, near the new waterhole, and at the same distances from a place **without** water. More than one waterhole if you can. All in the same month of the year.",
+      "points": [
+       "Does it measure before and after?",
+       "Does it compare with a place without water?",
+       "Does it say what is measured?",
+       "Does it say where or how far from the water?"
+      ]
      },
      "own": {
-      "ask": "Make the line for your first small question: what, where and how many, when, and how you work it out."
+      "ask": "Take your first small question. Write what you will measure, where and how many times, in which season, and how you will work it out.",
+      "sample": "Browse up to 2 metres, in 30 plots that are chosen at random in each of 4 kinds of veld, at the end of the dry season. I work out the mean and the spread for each kind.",
+      "points": [
+       "Does it say what is measured?",
+       "Does it say where and how many?",
+       "Does it say when?",
+       "Does it say how it is worked out?",
+       "Is there something to compare?"
+      ]
      },
      "questions": [
       {
@@ -2273,10 +2574,21 @@
      "example": "**Borders that I chose:** one reserve, because I work there and know it. End of the dry season, because then there is the least food.\n\n**Weaknesses:** there is only one reserve, so the results are about this one. One dry season can be unusual, so I compare its rain with the years before.\n\n**Permission:** asked in January, needed by May.",
      "try": {
       "ask": "Name one border that you choose, and one weakness, for a study of birds at a dam.",
-      "answer": "**Border:** only waterbirds, because they depend on the dam.\n**Weakness:** the counts are in the morning, so birds that come at night are missed. What to do: count on two nights as well."
+      "answer": "**Border:** only waterbirds, because they depend on the dam.\n**Weakness:** the counts are in the morning, so birds that come at night are missed. What to do: count on two nights as well.",
+      "points": [
+       "Is there a border that is chosen, with a reason?",
+       "Is there a weakness that can't be helped?",
+       "Are the two not mixed up?"
+      ]
      },
      "own": {
-      "ask": "Which permissions do you need, from whom, and when must you have them? Which borders do you choose, and what are your weaknesses?"
+      "ask": "Which permission do you need for your study, and from whom? Then name one border that you choose yourself, and one weakness that you can't help.",
+      "sample": "Permission from the wildlife department, the ethics committee and our general manager, before May. Border: only the dry season. Weakness: only one reserve, so it may not hold elsewhere.",
+      "points": [
+       "Does it say which permission, and from whom?",
+       "Does it name a border that you choose?",
+       "Does it name a weakness?"
+      ]
      },
      "questions": [
       {
@@ -2355,10 +2667,21 @@
      "example": "**As a list:** *Buk and Knight (2010) studied the diet of black rhino. Morgan et al. (2009) studied habitat use at Mkhuze.*\n\n**By subject:** *How much browse there is does not tell everything. In each of three arid parks, three plant species made up more than 65% of what black rhino ate, and how common a plant was explained only part of the choice (Buk and Knight 2010). At Mkhuze, rhino did not use the land in the order that a model of carrying capacity gave (Morgan et al. 2009). To judge a new place, it is therefore not enough to measure how much browse there is.*\n\nThe second one says something. The last sentence is yours.",
      "try": {
       "ask": "Put these together in two sentences: A found more birds near water in Namibia. B found the same in Kenya. C found no difference in a wet year.",
-      "answer": "For example: *In two dry areas there were more birds near water (A, B). In a wet year this difference was gone (C), which suggests that water mainly matters when it is scarce.*"
+      "answer": "For example: *In two dry areas there were more birds near water (A, B). In a wet year this difference was gone (C), which suggests that water mainly matters when it is scarce.*",
+      "points": [
+       "Does it put A and B together, and not one after the other?",
+       "Does it say that C found something else?",
+       "Does it give a possible reason, such as the wet year?"
+      ]
      },
      "own": {
-      "ask": "Which three or four subjects will your chapter have? What is the last sentence, just before your aim?"
+      "ask": "Name the three or four subjects for the chapter about the literature. Then write its last sentence: what is still not known, so that your aim can follow.",
+      "sample": "Diet, water, space, and how others judged habitat. Last sentence: it is therefore not known whether these criteria also hold on a small, fenced reserve.",
+      "points": [
+       "Are there three or four subjects, and not names of authors?",
+       "Does the last sentence say what is not known?",
+       "Could the aim follow after it?"
+      ]
      },
      "questions": [
       {
@@ -2459,10 +2782,22 @@
      "example": "*Dear Professor …*\n\n*I work on a private reserve in the Tuli area, and would like to do an MSc on how suitable the veld is for black rhino. I read your paper on … and think that my idea fits with it, because …*\n\n*I have started a scoping review of how others judge a place, and put my question on one page (attached). The reserve gives me access, a vehicle and maps of the vegetation.*\n\n*Could I have half an hour of your time?*",
      "try": {
       "ask": "A supervisor says: “Nice, but too wide.” What do you ask?",
-      "answer": "*Which part would you take out first?* And: *What would be enough for an MSc?*\n\nThen you go home with something that you can do, and not only with a no."
+      "answer": "*Which part would you take out first?* And: *What would be enough for an MSc?*\n\nThen you go home with something that you can do, and not only with a no.",
+      "points": [
+       "Does it ask which part to take out, or what is enough?",
+       "Is it a question, and not a defence?"
+      ]
      },
      "own": {
-      "ask": "Write your page: the problem, the question, what you found, how you want to do it, and what you have."
+      "ask": "Write the page that you take to the first talk with a supervisor: the problem, your question, what you found so far, how you want to do it, and what you already have.",
+      "sample": "Problem: some reserves turn out unsuitable for black rhino. Question: how do we judge a place beforehand? Found: 14 papers, most from parks. How: a scoping review, then fieldwork. I have: access, a vehicle, vegetation maps.",
+      "points": [
+       "Is the problem there?",
+       "Is the question there?",
+       "Does it say what you found, or that you have not searched yet?",
+       "Does it say how you want to do it?",
+       "Does it say what you already have?"
+      ]
      },
      "questions": [
       {
