@@ -44,7 +44,9 @@ jobs:
         run: python3 -m unittest -v
 
       - name: Build the package
-        run: mkdir dist && sh tools/build_deb.sh dist
+        run: |
+          mkdir dist && sh tools/build_deb.sh dist
+          python3 tools/newest.py dist/*.deb linux
 
       - uses: actions/upload-artifact@v4
         with:
@@ -137,4 +139,6 @@ jobs:
         shell: pwsh
         run: |
           $Version = python -c "import copris; print(copris.__version__)"
-          gh release upload "v$Version" (Get-Item dist/*.exe).FullName --clobber
+          $Setup = (Get-Item dist/*.exe).FullName
+          python tools/newest.py $Setup windows
+          gh release upload "v$Version" $Setup dist/newest-windows.json --clobber

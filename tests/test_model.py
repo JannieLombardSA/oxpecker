@@ -50,7 +50,7 @@ from copris.model.sources import Sources
 from copris.model.store import Store
 from copris.model.system import WINDOWS
 from copris.model.words import say
-from tools import check_standard
+from tools import check_standard, newest
 
 DOI = "10.1177/1758835920922055"
 # Shapes and values as returned by the live services.
@@ -636,20 +636,36 @@ class Docs(unittest.TestCase):
         """Only a newer package from the app's own page is offered."""
         home = "https://github.com/JannieLombardSA/oxpecker/releases/download/"
 
-        def answer(tag, address):
+        def answer(version, address):
             """Return a stand-in for GitHub."""
-            part = {
-                "name": "copris" + update.KIND,
-                "browser_download_url": address,
-                "digest": "sha256:ab",
-            }
-            return lambda _: {"tag_name": tag, "assets": [part], "body": "N"}
+            facts = {"version": version, "sha256": "ab", "address": address}
+            return lambda _: facts
 
-        self.assertIsNone(update.look(answer("v0.9.0", home + "a.deb")))
-        got = update.look(answer("v99.10.0", home + "a.deb"))
+        file = f"a{update.KIND}"
+        self.assertIsNone(update.look(answer("0.9.0", home + file)))
+        got = update.look(answer("99.10.0", home + file))
         self.assertEqual((got.version, got.checksum), ("99.10.0", "ab"))
-        with self.assertRaises(NetError):
-            update.look(answer("v99.0.0", "https://bad.example/a.deb"))
+        for bad in (f"https://bad.example/{file}", home + "a.txt"):
+            with self.assertRaises(NetError):
+                update.look(answer("99.0.0", bad))
+
+        def missing(_):
+            """There is no package for this system yet."""
+            raise NotFound("404")
+
+        self.assertIsNone(update.look(missing))
+
+    def test_newest_file(self):
+        """The file in a release fits what installed copies expect."""
+        with tempfile.TemporaryDirectory() as folder:
+            package = Path(folder) / f"copris_99.0.0{update.KIND}"
+            package.write_bytes(b"package")
+            log = "## 99.0.0\n\n### Added\n\n- A.\n\n## 98.0.0\n\n- B.\n"
+            facts = newest.describe(package, "linux", "99.0.0", log)
+        got = update.look(lambda _: facts)
+        self.assertEqual(got.version, "99.0.0")
+        self.assertEqual(got.notes, "### Added\n\n- A.")
+        self.assertEqual(len(got.checksum), 64)
 
     def test_ollama_choice(self):
         """A good model of a fitting size is chosen, tiny ones never."""

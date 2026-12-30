@@ -2,6 +2,14 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.8.1
+
+### Fixed
+
+- Settings: looking for updates failed with "error 403" on connections that share an internet address with other people, such as mobile networks. The app no longer uses the service of GitHub that has this limit.
+- Settings: when looking for updates does not work, the page says so instead of "Looking…".
+- The bar at the top and the record show the name Claude or ChatGPT instead of a technical name.
+
 ## 1.8.0
 
 ### Added

@@ -35,6 +35,7 @@ class SettingsViewModel(QObject):
         self.restart_words = say(f"update.restart{ON}")
         app.update_found.connect(self._found)
         app.update_ready.connect(self._ready)
+        app.update_problem.connect(self._problem)
         app.jobs.busy.connect(self._busy)
 
     # ---- settings ----
@@ -165,6 +166,11 @@ class SettingsViewModel(QObject):
         self.text = say(f"update.getting{ON}")
         self.changed.emit()
         self.app.update(self.release)
+
+    def _problem(self):
+        """Say that it did not work, in place of "Looking"."""
+        self.text = say("update.problem")
+        self.changed.emit()
 
     def _ready(self):
         """Say that it is installed."""

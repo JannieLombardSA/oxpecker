@@ -9,19 +9,21 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .. import __version__
-from .net import NetError, get_json
+from .net import NetError, NotFound, get_json
 from .system import WINDOWS
 from .words import say
 
-LATEST = (
-    "https://api.github.com/repos/JannieLombardSA/oxpecker/releases/latest"
-)
 # The package may only come from here. The app was called Oxpecker before, and
 # GitHub sends the old address on when the project gets its new name.
-_HOMES = tuple(
-    f"https://github.com/JannieLombardSA/{name}/releases/download/"
+_PLACES = tuple(
+    f"https://github.com/JannieLombardSA/{name}/releases/"
     for name in ("oxpecker", "copris")
 )
+SYSTEM = "windows" if WINDOWS else "linux"
+# A small file that is part of every release (see tools/newest.py). GitHub
+# allows only 60 questions an hour to its other service, and people with a
+# mobile connection often share one address.
+NEWEST = f"{_PLACES[0]}latest/download/newest-{SYSTEM}.json"
 KIND = ".exe" if WINDOWS else ".deb"  # the package for this system
 CHUNK = 1 << 16  # bytes read at a time
 
@@ -57,20 +59,16 @@ def look(fetch=get_json):
     Returns:
     A Release, or None if this one is the newest.
     """
-    got = fetch(LATEST)
-    if _numbers(got["tag_name"]) <= _numbers(__version__):
+    try:
+        got = fetch(NEWEST)
+    except NotFound:
+        return None  # the newest release has no package for this system yet
+    version, address = got["version"], got["address"]
+    if _numbers(version) <= _numbers(__version__):
         return None
-    for part in got.get("assets", []):
-        address = part["browser_download_url"]
-        kind, _, checksum = (part.get("digest") or "").partition(":")
-        if (
-            part["name"].endswith(KIND)
-            and address.startswith(_HOMES)
-            and kind == "sha256"
-        ):
-            version = got["tag_name"].lstrip("v")
-            return Release(version, got.get("body") or "", address, checksum)
-    raise NetError(say("update.no_package"))
+    if not address.startswith(_PLACES) or not address.endswith(KIND):
+        raise NetError(say("update.no_package"))
+    return Release(version, got.get("notes") or "", address, got["sha256"])
 
 
 def fetch(release):

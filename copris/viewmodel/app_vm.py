@@ -95,6 +95,7 @@ class AppViewModel(QObject):
     words_read = pyqtSignal(str, list)  # PDF, the words of each page
     update_found = pyqtSignal(object, bool)  # a Release or None, was asked
     update_ready = pyqtSignal()  # installed; the app can start again
+    update_problem = pyqtSignal()  # looking or installing did not work
     judged = pyqtSignal(object, object, str)  # ticket, Feedback, problem
     helper_news = pyqtSignal(object)  # words, (done, total), or True/False
     refused = pyqtSignal(dict)  # a paper that only a web browser can get
@@ -882,7 +883,16 @@ class AppViewModel(QObject):
             self.store.save_settings(looked_for_update=today)
             self.update_found.emit(found, asked)
 
-        self.jobs.start("update", work, show)
+        def over(well):
+            """Let the page say so if it did not work.
+
+            Arguments:
+            well -- False if there was a problem
+            """
+            if not well:
+                self.update_problem.emit()
+
+        self.jobs.start("update", work, show, over)
 
     def update(self, release):
         """Download and install a newer version.
@@ -904,7 +914,18 @@ class AppViewModel(QObject):
             update.install(self.package)
             yield True
 
-        self.jobs.start("update", work, lambda _: self.update_ready.emit())
+        def over(well):
+            """Let the page say so if it did not work.
+
+            Arguments:
+            well -- False if there was a problem
+            """
+            if not well:
+                self.update_problem.emit()
+
+        self.jobs.start(
+            "update", work, lambda _: self.update_ready.emit(), over
+        )
 
     def replace(self):
         """Let the new version take over once the app has closed.

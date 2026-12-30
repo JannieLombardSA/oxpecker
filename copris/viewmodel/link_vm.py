@@ -15,7 +15,7 @@ from ..model import link, link_setup, test_library
 from ..model.link import DELETE, PERMISSIONS
 from ..model.link_relay import words
 from ..model.link_server import LinkServer
-from ..model.words import say
+from ..model.words import raw, say
 from .link_desk import Desk
 
 WAIT = 100  # seconds until a request is given up
@@ -54,6 +54,18 @@ class Ticket:
         why -- the reason, in words
         """
         self.answer(words(why, wrong=True))
+
+
+def _name_of(who):
+    """Return the name under which people know an assistant.
+
+    Arguments:
+    who -- what it calls itself, for example "claude-ai"
+    """
+    for part, name in raw("link.known").items():
+        if part in who.lower():
+            return name
+    return who or say("link.unknown")
 
 
 class LinkViewModel(QObject):
@@ -213,7 +225,7 @@ class LinkViewModel(QObject):
         The answer.
         """
         ticket = Ticket(
-            str(request.get("who") or say("link.unknown")),
+            _name_of(str(request.get("who") or "")),
             str(request.get("tool")),
             dict(request.get("args") or {}),
         )
