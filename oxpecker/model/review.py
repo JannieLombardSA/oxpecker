@@ -188,6 +188,35 @@ def basic_paper(work):
     }
 
 
+def by_hand(facts, place):
+    """Make a paper from what a person typed in.
+
+    Arguments:
+    facts -- title, authors (a list), year, publisher, type and link
+    place -- where the person found it
+
+    Returns:
+    A paper dictionary, as from basic_paper().
+    """
+    paper = basic_paper({"display_name": " ".join(facts["title"].split())})
+    # "https://doi.org/10.1234/ab" -> "10.1234/ab"
+    doi = re.search(r"10\.\d{4,9}/\S+", facts["link"])
+    # "June 2019" -> 2019
+    year = re.search(r"\b(1[89]|20)\d\d\b", facts["year"])
+    paper |= {
+        "doi": doi.group(0).lower().rstrip(".") if doi else "",
+        "authors": [
+            " ".join(a.split()) for a in facts["authors"] if a.strip()
+        ],
+        "year": int(year.group(0)) if year else "",
+        "journal": facts["publisher"].strip(),
+        "type": facts["type"],
+        "page": facts["link"].strip(),
+        "sources": [place],
+    }
+    return {**paper, "id": paper_key(paper)}
+
+
 def accepted(work):
     """Tell whether a search result is an article in a journal or a thesis.
 
@@ -734,10 +763,42 @@ _RIS = {
     "review": "JOUR",
     "preprint": "UNPB",
     "thesis": "THES",
+    "dissertation": "THES",
+    "conference-paper": "CONF",
     "report": "RPRT",
+    "guideline": "RPRT",
+    "book": "BOOK",
+    "book-chapter": "CHAP",
+}
+# What a document is, in the words of the guided review
+DOCUMENTS = ("journal", "thesis", "report", "guideline", "book", "other")
+_DOCUMENTS = {
+    "article": "journal",
+    "review": "journal",
+    "letter": "journal",
+    "editorial": "journal",
+    "thesis": "thesis",
+    "dissertation": "thesis",
+    "report": "report",
+    "guideline": "guideline",
+    "book": "book",
+    "book-chapter": "book",
 }
 # "Brian W. van Wilgen": these belong to the surname
 _PARTICLES = set("van von de der den du la le di da ter ten".split())
+
+
+def document(paper):
+    """Return what kind of document a paper is.
+
+    Arguments:
+    paper -- a paper dictionary
+
+    Returns:
+    One of DOCUMENTS, or an empty text if nobody said what it is.
+    """
+    kind = paper.get("type", "")
+    return _DOCUMENTS.get(kind, "other") if kind else ""
 
 
 def surname_first(name):

@@ -4,6 +4,8 @@ Pages never style themselves. They put these blocks together, and the style
 file decides how a "title", a "card" or a "main" button looks.
 """
 
+import sys
+
 from PyQt6.QtCore import QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
@@ -23,8 +25,9 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ..model.words import say
+from ..model.words import TERM_LINK, has_terms, marked, say
 from . import theme
+from .explanation import explain
 
 # Labels that carry a message: they are not shown while there is none
 MESSAGES = ("good", "warn", "danger")
@@ -34,7 +37,29 @@ SHORT = 24  # letters; a text this short never needs a second line
 
 
 class Text(QLabel):
-    """A piece of text that knows how high it is."""
+    """A piece of text that knows how high it is, and explains terms."""
+
+    def __init__(self, text=""):
+        """Make the text.
+
+        Arguments:
+        text -- what it says
+        """
+        super().__init__(text)
+        self.box = None  # the explanation that was opened last
+        self.linkActivated.connect(self._follow)
+
+    def _follow(self, link):
+        """Explain a term, or open a link in the web browser.
+
+        Arguments:
+        link -- the link that was clicked
+        """
+        if link.startswith(TERM_LINK):
+            name = link.removeprefix(TERM_LINK)
+            self.box = explain(name, self, sys.modules[__name__])
+        else:
+            QDesktopServices.openUrl(QUrl(link))
 
     def heightForWidth(self, width):
         """Return the height at a width (called by Qt).
@@ -51,9 +76,15 @@ class Text(QLabel):
         Arguments:
         text -- the new text
         """
-        super().setText(text)
-        if self.textFormat() == Qt.TextFormat.PlainText:
+        if self.property("plain"):
+            # A term with a question mark needs a link, and that needs HTML.
+            rich = has_terms(text)
+            kinds = Qt.TextFormat
+            self.setTextFormat(kinds.RichText if rich else kinds.PlainText)
             self.setWordWrap(len(text) > SHORT)
+            super().setText(marked(text) if rich else text)
+        else:
+            super().setText(text)
         if self.property("role") in MESSAGES:
             self.setVisible(bool(text))
 
@@ -62,18 +93,24 @@ def label(text, role="", wide=False):
     """Make a piece of text.
 
     Arguments:
-    text -- plain text
+    text -- plain text, in which [[kappa]] is a term with a question mark
     role -- how it looks: "title", "heading", "strong", "soft", ...
     wide -- True to let a line run over the whole width
 
     Returns:
     A QLabel that wraps and whose text can be copied.
     """
-    out = Text(text)
-    out.setTextFormat(Qt.TextFormat.PlainText)
-    out.setWordWrap(len(text) > SHORT or not text)
-    out.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    out = Text()
+    out.setProperty("plain", True)
     out.setProperty("role", role)
+    out.setText(text)
+    out.setWordWrap(len(text) > SHORT or not text)
+    can = Qt.TextInteractionFlag
+    out.setTextInteractionFlags(
+        can.TextSelectableByMouse
+        | can.LinksAccessibleByMouse
+        | can.LinksAccessibleByKeyboard
+    )
     if not wide and role not in ("title", "heading"):
         out.setMaximumWidth(theme.LINE + 160)
     if role in MESSAGES and not text:
@@ -88,12 +125,17 @@ def rich_label(html):
     html -- safe HTML
 
     Returns:
-    A QLabel. Links open in the web browser.
+    A QLabel. Links open in the web browser, and terms are explained.
     """
     out = Text(html)
     out.setTextFormat(Qt.TextFormat.RichText)
     out.setWordWrap(True)
-    out.setOpenExternalLinks(True)
+    can = Qt.TextInteractionFlag
+    out.setTextInteractionFlags(
+        can.TextSelectableByMouse
+        | can.LinksAccessibleByMouse
+        | can.LinksAccessibleByKeyboard
+    )
     out.setMaximumWidth(theme.LINE + 160)
     return out
 

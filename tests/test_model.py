@@ -5,6 +5,7 @@ import tempfile
 import types
 import unittest
 import zipfile
+from datetime import date
 from pathlib import Path
 
 from oxpecker.model import (
@@ -16,10 +17,12 @@ from oxpecker.model import (
     evidence,
     explain,
     guided,
+    guided_chart,
     guided_report,
     imports,
     ollama,
     passages,
+    practice,
     projects,
     references,
     review,
@@ -1486,6 +1489,180 @@ class Guided(unittest.TestCase):
         )
 
 
+class Scoping(unittest.TestCase):
+    """The scoping review, and documents from outside the databases."""
+
+    def setUp(self):
+        """Start a scoping review."""
+        self.store = GuidedStore(sqlite3.connect(":memory:"))
+        self.id = self.store.create("Rhino", guided.MAP)
+        self.data = self.store.load(self.id)
+
+    @staticmethod
+    def paper(title, doi="", year=2010, **more):
+        """Make a paper."""
+        work = {"display_name": title, "publication_year": year, **more}
+        return review.basic_paper(work) | {"doi": doi}
+
+    @staticmethod
+    def facts(title, **more):
+        """Return what a person types about a document."""
+        empty = {"authors": ["J Anderson"], "year": "2018", "publisher": ""}
+        return {"title": title, "type": "report", "link": "", **empty, **more}
+
+    def test_old_review(self):
+        """A review of an older version stays what it was."""
+        old = guided.new_review("Old")
+        code = guided.fingerprint(old)
+        for new in ("kind", "pcc", "chart", "chart_text", "others", "gaps"):
+            old.pop(new)
+        self.store.save(self.id, old)
+        data = self.store.load(self.id)
+        self.assertFalse(guided.is_map(data))
+        self.assertIn("judge", guided.steps(data))
+        self.assertNotIn("chart", guided.steps(data))
+        self.assertEqual(guided.fingerprint(data), code)
+
+    def test_question(self):
+        """The three parts become one question."""
+        self.data["pcc"] = {
+            "population": "black rhino",
+            "concept": "suitable habitat",
+            "context": "private reserves",
+        }
+        text = guided.question_text(guided.asked(self.data))
+        self.assertTrue(text.startswith("What is known about suitable"), text)
+        for part in self.data["pcc"].values():
+            self.assertIn(part, text)
+        self.assertIn("rhino in private", text)
+        self.data["pcc"]["context"] = "on private reserves"
+        text = guided.question_text(guided.asked(self.data))
+        self.assertIn("rhino on private", text)
+        self.data["pcc"]["concept"] = ""
+        self.assertEqual(guided.question_text(guided.asked(self.data)), "")
+
+    def test_plan_holds_the_fields(self):
+        """Other fields are another plan."""
+        codes = {guided.fingerprint(self.data)}
+        self.data["chart"] = "Country"
+        codes.add(guided.fingerprint(self.data))
+        self.data["chart_text"] = "Criteria"
+        codes.add(guided.fingerprint(self.data))
+        self.assertEqual(len(codes), 3)
+        self.assertEqual(
+            guided_chart.fields(self.data),
+            [guided_chart.design(), "Country", "Criteria"],
+        )
+
+    def test_flow_keeps_the_groups_apart(self):
+        """What came from a website does not count as a database."""
+        d, s = self.data, self.store
+        papers = [self.paper(f"Paper {i}", f"10.1/{i}") for i in range(6)]
+        s.add(self.id, papers)
+        d["search"] = {"when": "", "query": "a", "n": 8, "counts": {"A": 8}}
+        d["others"] = [
+            {"name": "B", "kind": "website", "when": "", "how": "", "typed": 3}
+        ]
+        for title in ("Guideline", "Plan"):
+            s.add(
+                self.id,
+                [review.by_hand(self.facts(title), "B")],
+                guided.OTHER,
+            )
+        for r in s.records(self.id):
+            s.decide(self.id, r["key"], first="keep", final="in")
+        n = guided.flow(d, s.records(self.id))
+        inside, outside = (
+            n["groups"][g] for g in (guided.DATABASES, guided.OTHER)
+        )
+        self.assertEqual((inside["found"], inside["doubles"]), (8, 2))
+        self.assertEqual((outside["found"], outside["doubles"]), (3, 1))
+        self.assertEqual((inside["included"], outside["included"]), (6, 2))
+        self.assertEqual((n["found"], n["doubles"], n["included"]), (11, 3, 8))
+        self.assertIn("PRISMA 2020", guided_report.report(d, s.records(1), []))
+
+    def test_two_searches(self):
+        """All searches that were used count, so no number is below zero."""
+        d, s = self.data, self.store
+        used = {"when": "", "query": "a", "known": 0, "used": "Yes"}
+        d["tries"] = [
+            {**used, "n": 10, "counts": {"A": 10}},
+            {**used, "n": 4, "counts": {"A": 4}},
+        ]
+        d["search"] = {k: d["tries"][1][k] for k in ("when", "query", "n")}
+        d["search"]["counts"] = {"A": 4}
+        s.add(self.id, [self.paper(f"P {i}", f"10.1/{i}") for i in range(14)])
+        n = guided.flow(d, s.records(self.id))
+        self.assertEqual((n["found"], n["doubles"]), (14, 0))
+
+    def test_doubles(self):
+        """Found by the title, also in one file; another year is another."""
+        s = self.store
+        both = [
+            self.paper("Rhino in the Tuli", "10.1/a"),
+            self.paper("Rhino in the  Tuli."),
+        ]
+        self.assertEqual(s.add(self.id, both), 1)
+        known = s.papers(self.id)
+        self.assertTrue(known.namesake(self.facts("RHINO in the Tuli")))
+        self.assertFalse(known.namesake(self.facts("Rhino at Mkhuze")))
+        plans = [self.paper("Management plan", year=y) for y in (2005, 2015)]
+        self.assertEqual(s.add(self.id, plans), 2)
+        self.assertEqual(s.add(self.id, plans), 0)
+        # A person says that it differs, though the year is the same.
+        other = s.papers(self.id).apart(plans[0])
+        self.assertEqual(s.add(self.id, [other]), 1)
+        self.assertEqual(len(s.records(self.id)), 4)
+
+    def test_documents(self):
+        """The kind of document is kept, on the way in and out."""
+        ris = "TY  - THES\nTI  - A thesis\nPY  - 2011\nER  - \n"
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.ris"
+            path.write_text(ris, "utf-8")
+            (thesis,) = imports.read(path, "Library")
+        self.assertIn("TY  - THES", review.ris([thesis]))
+        report = review.by_hand(self.facts("Plan", year="June 2018"), "B")
+        self.assertEqual((report["year"], report["sources"]), (2018, ["B"]))
+        self.assertIn("TY  - RPRT", review.ris([report]))
+        self.assertEqual(review.document(self.paper("?") | {"type": ""}), "")
+
+    def test_counts_and_tables(self):
+        """Every answer counts, and the table has a column for each field."""
+        d, s = self.data, self.store
+        d.update(chart="Country", chart_text="Criteria")
+        s.add(self.id, [self.paper(f"P {i}", f"10.1/{i}") for i in range(3)])
+        places = ("Botswana; Namibia", "botswana", "")
+        for r, place in zip(s.records(self.id), places):
+            filled = {
+                guided_chart.design(): {"value": "Survey", "page": "3"},
+                "Country": {"value": place, "page": "", "none": not place},
+                "Criteria": {"value": "=browse", "page": "4"},
+            }
+            s.decide(self.id, r["key"], first="keep", final="in")
+            s.decide(self.id, r["key"], notes={"chart": filled})
+        records = s.records(self.id)
+        self.assertTrue(all(guided_chart.complete(d, r) for r in records))
+        self.assertEqual(
+            guided_chart.counts(records, "Country"),
+            [("Botswana", 2), ("Namibia", 1), (say("chart.none"), 1)],
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            guided_report.write_tables(folder, d, records, [])
+            table = next(
+                t
+                for f in Path(folder).iterdir()
+                if "Criteria" in (t := f.read_text("utf-8-sig"))
+            )
+        head = table.splitlines()[0]
+        for field in guided_chart.fields(d):
+            self.assertIn(field, head)
+        self.assertIn("'=browse", table)
+        page = guided_report.report(d, records, [])
+        self.assertIn("PRISMA-ScR", page)
+        self.assertNotIn("reported with ROSES", page)
+
+
 class Standard(unittest.TestCase):
     """The coding standard and the words."""
 
@@ -1502,7 +1679,7 @@ class Standard(unittest.TestCase):
             for v in values:
                 if isinstance(v, str):
                     yield v
-                else:
+                elif not isinstance(v, int):
                     yield from texts(v)
 
         class Any(dict):
@@ -1518,12 +1695,54 @@ class Standard(unittest.TestCase):
             t.format_map(Any())
 
     def test_course(self):
-        """Every lesson has one right answer and a source."""
-        for lesson in course.lessons():
-            self.assertEqual(sum(right for _, right in lesson["answers"]), 1)
-            self.assertIn("https://", lesson["source"])
-        for step in guided.STEPS:
-            self.assertTrue(0 <= course.for_step(step) < course.size())
+        """Every lesson can be answered, has sources, and leads somewhere."""
+        seen = set()
+        for one in course.courses():
+            for key, lesson in zip(course.keys(one), one["lessons"]):
+                self.assertNotIn(key, seen)
+                seen.add(key)
+                self.assertGreaterEqual(len(lesson["questions"]), 2, key)
+                for q in lesson["questions"]:
+                    self.assertEqual(sum(r for _, r in q["answers"]), 1, key)
+                    self.assertTrue(q["because"], key)
+                self.assertTrue(course.sources(lesson), key)
+                for source in course.sources(lesson):
+                    self.assertRegex(source, r"https://doi\.org/10\.|ISBN")
+        steps = [guided.steps(guided.new_review("", k)) for k in guided.KINDS]
+        for step in steps[0]:
+            self.assertIn(course.for_step(step), seen)
+        for step in steps[1]:
+            self.assertIn(course.for_step(step, True), seen)
+        for name, term in words.terms().items():
+            self.assertIn(term["lesson"], seen, name)
+
+    def test_lesson_text(self):
+        """The marks become HTML, and a table becomes one."""
+        out = course.html("**A** *b* < c\n| 1 | 2 |\n| 3 | 4 |\nend")
+        self.assertIn("<b>A</b> <i>b</i> &lt; c", out)
+        self.assertEqual((out.count("<table"), out.count("<tr>")), (1, 2))
+        self.assertTrue(out.endswith("end"))
+
+    def test_terms(self):
+        """A marked term gets a question mark, and stays safe."""
+        out = words.marked("See [[kappa]] and [[ris|a <file>]].")
+        self.assertIn(f'href="{words.TERM_LINK}kappa"', out)
+        self.assertIn("a &lt;file&gt;", out)
+        self.assertNotIn("[[", out)
+
+    def test_practice(self):
+        """A question comes back after a day, a week and a month."""
+        first = date(2027, 1, 1)
+        one = practice.plan(0, first)
+        self.assertEqual(one, [0, "2027-01-02"])
+        self.assertEqual(practice.due({"q": one}, first), [])
+        self.assertEqual(practice.due({"q": one}, date(2027, 1, 3)), ["q"])
+        second = practice.answered(one, True, date(2027, 1, 2))
+        self.assertEqual(second, [1, "2027-01-09"])
+        wrong = practice.answered(second, False, date(2027, 1, 9))
+        self.assertEqual(wrong, [0, "2027-01-10"])
+        last = practice.answered([2, "2027-01-09"], True, date(2027, 2, 6))
+        self.assertEqual(practice.due({"q": last}, date(2030, 1, 1)), [])
 
 
 if __name__ == "__main__":

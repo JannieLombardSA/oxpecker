@@ -41,16 +41,17 @@ class GuidedStore:
         )
         db.commit()
 
-    def create(self, name):
+    def create(self, name, kind=guided.SYSTEMATIC):
         """Start a review.
 
         Arguments:
         name -- what the person calls it
+        kind -- one of guided.KINDS
 
         Returns:
         Its number.
         """
-        data = json.dumps(guided.new_review(name))
+        data = json.dumps(guided.new_review(name, kind))
         done = self.db.execute(
             "INSERT INTO guided(changed, data) VALUES(?, ?)", (now(), data)
         )
@@ -109,24 +110,41 @@ class GuidedStore:
         q = "SELECT at, what, detail FROM guided_log WHERE review = ?"
         return list(self.db.execute(q, (review,)))
 
-    def add(self, review, papers):
+    def papers(self, review):
+        """Return the papers of a review, to recognise doubles.
+
+        Arguments:
+        review -- its number
+
+        Returns:
+        A guided.Known.
+        """
+        q = "SELECT paper FROM guided_records WHERE review = ?"
+        rows = self.db.execute(q, (review,))
+        return guided.Known(json.loads(r[0]) for r in rows)
+
+    def add(self, review, papers, group=guided.DATABASES):
         """Add papers to a review. Papers already in it stay as they are.
 
         Arguments:
         review -- its number
         papers -- paper dictionaries, best match first
+        group -- guided.DATABASES or OTHER: where they come from
 
         Returns:
         How many were new.
         """
-        q = "SELECT paper FROM guided_records WHERE review = ?"
-        have = [json.loads(r[0]) for r in self.db.execute(q, (review,))]
-        new = 0
+        have, new = self.papers(review), 0
         for p in papers:
-            # known_found() also compares titles, so a copy without a DOI is
-            # recognised.
-            if have and guided.known_found([p], have)[0]:
-                continue
+            # Titles are compared as well, so a copy without a DOI is found.
+            # With "plain", a person compared it with its namesake already.
+            if "plain" not in p:
+                if have.has(p):
+                    continue
+                if not p["doi"] and have.namesake(p):
+                    p = have.apart(p)
+            p = {**p, "group": group}
+            have.add(p)
             self.db.execute(
                 "INSERT OR IGNORE INTO guided_records(review, key, paper) "
                 "VALUES(?, ?, ?)",

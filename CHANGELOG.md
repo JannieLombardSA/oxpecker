@@ -2,6 +2,31 @@
 
 All notable changes to Oxpecker are recorded in this file. Every version is available for Linux and Windows from 1.3.0 onwards.
 
+## 1.6.0
+
+### Added
+
+- Guided review: a second kind of review, the scoping review. It has a question in three parts (population, concept, context), fields that are fixed in the plan and filled in for every paper, tables with the number of papers for each answer, and a section on knowledge gaps. The report includes the PRISMA-ScR checklist and states that one person did the review.
+- Guided review: reports, guidelines, books and theses that are in no database can be added by hand or from a file. The place, date and method of each search outside the databases are recorded.
+- Guided review: the flow diagram, tables and report show records from databases and from other places separately.
+- Guided review: the type of each document is shown in the report and the tables.
+- Academy: six courses with 31 lessons on literature reviews, research questions, searching, selecting papers, scoping reviews and research proposals. Lessons contain a worked example, an exercise, a section for the reader's own project and questions that return after a day, a week and a month. All sources are peer-reviewed papers or published books.
+- Academy: a list of all explained terms, an overview of the reader's own answers, and a form to assess a draft with adjustable criteria and weights.
+- Explanations: technical terms carry a question mark that opens an explanation with an example.
+
+### Changed
+
+- The page *Learn* is now called *Academy*. Progress in the earlier course is kept.
+- Each step of the guided review links to the lesson about that step.
+- Links in texts use the colours of the selected appearance.
+
+### Fixed
+
+- Guided review: after a second search was used, the flow diagram counted the papers of the last search only, which could result in a negative number of duplicates.
+- Guided review: duplicates within one imported file were not recognised when only one of the two records had a DOI.
+- Guided review: documents with the same title from different years, such as annual reports, were treated as duplicates.
+- References: theses, reports and books were exported to RIS as a general document type.
+
 ## 1.5.2
 
 ### Changed

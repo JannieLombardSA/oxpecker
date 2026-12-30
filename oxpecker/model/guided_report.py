@@ -4,7 +4,7 @@ import csv
 from pathlib import Path
 
 from .. import __version__
-from . import guided, review
+from . import guided, guided_chart, review
 from .checker import short_authors
 from .evidence import PAGE, rich
 from .words import count, raw, say
@@ -13,22 +13,30 @@ from .words import count, raw, say
 INK = "style='color:#2b2520'"
 
 
-def flow_html(numbers):
-    """Draw the flow diagram.
-
-    The layout follows the PRISMA 2020 flow diagram (Page et al. 2021, BMJ
-    372:n71, licence CC BY 4.0), redrawn here in plain words.
+def _cell(text, colour="#e3eee6", width=""):
+    """Return one box of the flow diagram.
 
     Arguments:
-    numbers -- the counts from guided.flow()
+    text -- what is in it
+    colour -- its background
+    width -- for example "46%", or an empty text
+    """
+    size = f" width='{width}'" if width else ""
+    return f"<td{size} bgcolor='{colour}' {INK}>{rich(text)}</td>"
+
+
+def _column(numbers, title=""):
+    """Draw the flow of one group of papers.
+
+    Arguments:
+    numbers -- the counts of the group, as from guided.flow()
+    title -- the name of the group, or an empty text
 
     Returns:
     HTML with one row for each stage: what goes on at the left, what is left
     out at the right.
     """
-    sources = "\n".join(
-        f"{name}: {n}" for name, n in numbers["sources"].items()
-    )
+    sources = "\n".join(f"{k}: {n}" for k, n in numbers["sources"].items())
     why = "\n".join(f"{name}: {n}" for name, n in numbers["why"].items())
     rows = [
         ("found", "doubles", sources),
@@ -38,31 +46,84 @@ def flow_html(numbers):
         ("included", "", ""),
     ]
     out = []
+    if title:
+        out.append(f"<tr><td colspan='3'><b>{rich(title)}</b></td></tr>")
     for left, right, extra in rows:
         a = say(f"flow.{left}", n=numbers[left])
         if extra:
             a += "\n" + extra
-        b = say(f"flow.{right}", n=numbers[right]) if right else ""
-        if right == "out_read" and why:
-            b += "\n" + why
-        arrow = "\u2192" if right else ""
-        out.append(
-            f"<tr><td width='46%' bgcolor='#e3eee6' {INK}>{rich(a)}</td>"
-            f"<td width='6%' align='center'>{arrow}</td>"
-            + (
-                f"<td bgcolor='#f3ece0' {INK}>{rich(b)}</td>"
-                if right
-                else "<td/>"
-            )
-            + "</tr>"
-        )
-        if left != "included":
+        line = _cell(a, width="46%")
+        if right:
+            b = say(f"flow.{right}", n=numbers[right])
+            if right == "out_read" and why:
+                b += "\n" + why
+            line += "<td width='6%' align='center'>\u2192</td>"
+            line += _cell(b, "#f3ece0")
+        else:
+            line += "<td/><td/>"
+        out.append(f"<tr>{line}</tr>")
+        if right:
             out.append("<tr><td align='center'>\u2193</td><td/><td/></tr>")
     return (
         "<table width='100%' cellpadding='8' cellspacing='0'>"
         + "".join(out)
         + "</table>"
     )
+
+
+def flow_html(numbers):
+    """Draw the flow diagram.
+
+    The layout follows the PRISMA 2020 flow diagram (Page et al. 2021, BMJ
+    372:n71, licence CC BY 4.0), redrawn here in plain words. As there,
+    papers from databases and papers found in other ways stay apart until
+    the end.
+
+    Arguments:
+    numbers -- the counts from guided.flow()
+
+    Returns:
+    HTML.
+    """
+    if not numbers["groups"]:
+        return _column(numbers)
+    halves = "".join(
+        f"<td width='50%' valign='top'>{_column(part, say(f'flow.{name}'))}"
+        "</td>"
+        for name, part in numbers["groups"].items()
+    )
+    whole = _cell(say("flow.whole", n=numbers["included"]))
+    return (
+        f"<table width='100%' cellspacing='6'><tr>{halves}</tr></table>"
+        f"<table width='100%' cellpadding='8'><tr>{whole}</tr></table>"
+    )
+
+
+def counts_html(data, records):
+    """Show how many papers there are for every answer to every field.
+
+    Arguments:
+    data -- the content of the review
+    records -- its records
+
+    Returns:
+    HTML with one table for each field that is counted.
+    """
+    papers = guided.included(records)
+    out = [f"<p><b>{rich(say('chart.banner'))}</b></p>"]
+    for field in guided_chart.counted(data):
+        rows = "".join(
+            f"<tr><td width='70%'>{rich(answer)}</td><td>{n}</td></tr>"
+            for answer, n in guided_chart.counts(papers, field)
+        )
+        head = _cell(field) + _cell(say("chart.papers"))
+        out.append(
+            "<table width='100%' cellpadding='6' cellspacing='0' border='1' "
+            f"style='border-collapse:collapse'><tr>{head}</tr>{rows}</table>"
+            "<br>"
+        )
+    out.append(f"<p>{rich(say('chart.more_than', n=len(papers)))}</p>")
+    return "".join(out)
 
 
 def together_html(records):
@@ -120,8 +181,8 @@ def methods(data, records):
     A list of paragraphs. Nothing is claimed that was not done.
     """
     n = guided.flow(data, records)
-    search = data["search"]
-    out = [say("methods.kind")]
+    search, is_map = data["search"], guided.is_map(data)
+    out = [say("methods.kind_map" if is_map else "methods.kind")]
     out.append(
         say(
             "methods.plan",
@@ -132,17 +193,23 @@ def methods(data, records):
     if data["databases"]:
         out.append(say("methods.databases", names=data["databases"]))
     if search:
+        from_databases = n["groups"].get(guided.DATABASES, n)
         out.append(
             say(
                 "methods.search",
                 when=search["when"],
-                sources=", ".join(n["sources"]),
-                query=search["query"],
+                sources=", ".join(from_databases["sources"]),
+                query=" / ".join(
+                    t["query"] for t in guided.used_searches(data)
+                ),
                 year=data["year"],
-                found=n["found"],
-                doubles=n["doubles"],
+                found=from_databases["found"],
+                doubles=from_databases["doubles"],
             )
         )
+    for place in data["others"]:
+        key = {k: place[k] for k in ("name", "when", "how")}
+        out.append(say("methods.place", **key))
     if data["known"]:
         out.append(
             say(
@@ -164,17 +231,65 @@ def methods(data, records):
     else:
         out.append(say("methods.no_double", why=data["double_skip"]))
     out.append(say("methods.read", n=n["read"], no_copy=n["no_copy"]))
-    out.append(say("methods.judge"))
+    if is_map:
+        names = ", ".join(guided_chart.fields(data))
+        out.append(say("methods.chart", names=names))
+        out.append(say("methods.alone"))
+    else:
+        out.append(say("methods.judge"))
     if data["combine"]:
         out.append(say("methods.combine", how=data["combine"]))
-    out.append(say("methods.no_sum"))
+    out.append(say("methods.no_sum_map" if is_map else "methods.no_sum"))
     return out
 
 
-def _included(records):
-    """Write the papers in the review, with notes and judgement.
+def _judged(record):
+    """Return the notes on a paper and how strong it is, line by line.
 
     Arguments:
+    record -- one record of a systematic review
+    """
+    rows = [
+        f"<b>{say('note.' + f['key'])}:</b> {rich(record['notes'][f['key']])}"
+        for f in raw("judge.notes")
+        if record["notes"].get(f["key"])
+    ]
+    for item in raw("judge.items"):
+        answer = record["judge"].get(item["key"])
+        if answer:
+            why = record["judge"].get(item["key"] + "_why", "")
+            rows.append(
+                f"<b>{item['title']}:</b> {say('judge.' + answer)}"
+                + (f" \u2013 {rich(why)}" if why else "")
+            )
+    overall = record["judge"].get("overall")
+    if overall:
+        rows.append(f"<b>{say('judge.overall_' + overall)}</b>")
+    return rows
+
+
+def _charted(data, record):
+    """Return what a paper says in every field, line by line.
+
+    Arguments:
+    data -- the content of a scoping review
+    record -- one of its records
+    """
+    kind = review.document(record["paper"]) or "unknown"
+    rows = [f"<b>{say('document.title')}:</b> {say('document.' + kind)}"]
+    for field in guided_chart.fields(data):
+        page = guided_chart.answers(record).get(field, {}).get("page")
+        where = f" ({say('chart.page', n=page)})" if page else ""
+        text = rich(guided_chart.shown(record, field) + where)
+        rows.append(f"<b>{rich(field)}:</b> {text}")
+    return rows
+
+
+def _included(data, records):
+    """Write the papers in the review, with what was noted about each.
+
+    Arguments:
+    data -- the content of the review
     records -- the review's records
 
     Returns:
@@ -184,27 +299,33 @@ def _included(records):
     for r in guided.included(records):
         p = r["paper"]
         line = f"{short_authors(p['authors'], 6)} ({p['year']}). "
-        line += f"{p['title']}. {p['journal']}."
+        line += f"{p['title']}."
+        line += f" {p['journal']}." if p["journal"] else ""
         if p["doi"]:
             line += f" https://doi.org/{p['doi']}"
-        rows = [
-            f"<b>{say('note.' + f['key'])}:</b> {rich(r['notes'][f['key']])}"
-            for f in raw("judge.notes")
-            if r["notes"].get(f["key"])
-        ]
-        for item in raw("judge.items"):
-            answer = r["judge"].get(item["key"])
-            if answer:
-                why = r["judge"].get(item["key"] + "_why", "")
-                rows.append(
-                    f"<b>{item['title']}:</b> {say('judge.' + answer)}"
-                    + (f" \u2013 {rich(why)}" if why else "")
-                )
-        overall = r["judge"].get("overall")
-        if overall:
-            rows.append(f"<b>{say('judge.overall_' + overall)}</b>")
+        elif p["page"]:
+            line += f" {p['page']}"
+        rows = _charted(data, r) if guided.is_map(data) else _judged(r)
         out.append(f"<p>{rich(line)}<br>{'<br>'.join(rows)}</p>")
     return "".join(out) or f"<p>{say('word.none')}</p>"
+
+
+def checklist_html():
+    """Show where every item of PRISMA-ScR is, and what is still to write.
+
+    Returns:
+    HTML: one row for each item of the checklist for scoping reviews.
+    """
+    rows = "".join(
+        f"<tr><td>{n}</td><td>{rich(item)}</td><td>{rich(where)}</td></tr>"
+        for n, (item, where) in enumerate(raw("report.scr_items"), 1)
+    )
+    head = "".join(_cell(x) for x in raw("report.scr_columns"))
+    return (
+        f"<p>{rich(say('report.scr_text'))}</p>"
+        "<table width='100%' cellpadding='5' cellspacing='0' border='1' "
+        f"style='border-collapse:collapse'><tr>{head}</tr>{rows}</table>"
+    )
 
 
 def report(data, records, log):
@@ -225,7 +346,26 @@ def report(data, records, log):
         for r in records
         if r["final"] == guided.OUT
     ]
-    question = guided.question_text(data["question"])
+    question, is_map = guided.question_text(guided.asked(data)), guided.is_map(
+        data
+    )
+    none = say("word.none")
+    if is_map:
+        results = [
+            ("counts", counts_html(data, records)),
+            ("gaps", rich(data["gaps"]) or none),
+        ]
+        last = [
+            ("scr", checklist_html()),
+            ("standards", rich(say("report.standards_map"))),
+        ]
+    else:
+        results = [
+            ("together", together_html(records)),
+            ("agree", rich(data["agree"]) or none),
+            ("differ", rich(data["differ"]) or none),
+        ]
+        last = [("standards", rich(say("report.standards_text")))]
     parts = [
         ("question", rich(question)),
         ("rules", rich(data["include"])),
@@ -235,14 +375,12 @@ def report(data, records, log):
         ),
         ("changes", rich("\n".join(changes)) or say("word.none")),
         ("flow", flow_html(guided.flow(data, records))),
-        ("papers", _included(records)),
-        ("together", together_html(records)),
-        ("agree", rich(data["agree"]) or say("word.none")),
-        ("differ", rich(data["differ"]) or say("word.none")),
+        ("papers", _included(data, records)),
+        *results,
         ("limits", rich(data["limits"]) or say("word.none")),
         ("answer", rich(data["answer"]) or say("word.none")),
         ("left_out", rich("\n".join(left_out)) or say("word.none")),
-        ("standards", rich(say("report.standards_text"))),
+        *last,
     ]
     body = f"<h1>{rich(data['name'])}</h1>"
     body += f"<p>{say('report.made', version=__version__)}</p>"
@@ -279,6 +417,93 @@ def write_table(path, heading, rows):
         out.writerows([safe_cell(v) for v in row] for row in rows)
 
 
+def _document(record):
+    """Return the kind of document a record is, in words.
+
+    Arguments:
+    record -- one record of the review
+    """
+    return say(f"document.{review.document(record['paper']) or 'unknown'}")
+
+
+def _searches(data):
+    """List every search, in the databases and in other places.
+
+    Arguments:
+    data -- the content of the review
+
+    Returns:
+    Rows for the columns in "report.search_columns".
+    """
+    inside, outside = say("flow.databases"), say("flow.other")
+    rows = [
+        (t["when"], inside, "OpenAlex, Zenodo", t["query"], t["n"])
+        + (t["known"], t["used"])
+        for t in data["tries"]
+    ]
+    for i in data["imports"]:
+        place = outside if i.get("group") == guided.OTHER else inside
+        used = say("word.yes")
+        rows.append((i["when"], place, i["name"], i["file"], i["n"], "", used))
+    for p in data["others"]:
+        n = p.get("typed", 0)
+        rows.append((p["when"], outside, p["name"], p["how"], n, "", ""))
+    return rows
+
+
+def _judge_table(_data, records):
+    """Return the table of the papers in a systematic review.
+
+    Arguments:
+    _data -- not needed: every systematic review has the same columns
+    records -- its records
+
+    Returns:
+    (the names of the columns, the rows).
+    """
+    fields = [f["key"] for f in raw("judge.notes")]
+    items = [i["key"] for i in raw("judge.items")]
+    rows = [
+        (
+            r["paper"]["title"],
+            r["paper"]["doi"],
+            *(r["notes"].get(k, "") for k in fields),
+            r["judge"].get("direction", ""),
+            *(r["judge"].get(k, "") for k in items),
+            r["judge"].get("overall", ""),
+        )
+        for r in guided.included(records)
+    ]
+    return ["title", "doi", *fields, "direction", *items, "overall"], rows
+
+
+def _chart_table(data, records):
+    """Return the table of the papers in a scoping review.
+
+    Arguments:
+    data -- the content of the review
+    records -- its records
+
+    Returns:
+    (the names of the columns, the rows). Every field has a second column
+    for the page it was found on.
+    """
+    fields = guided_chart.fields(data)
+    heading = [*raw("report.paper_columns")]
+    for field in fields:
+        heading += [field, say("chart.page_of", field=field)]
+    rows = []
+    for r in guided.included(records):
+        p, filled = r["paper"], guided_chart.answers(r)
+        row = [p["title"], "; ".join(p["authors"]), p["year"], p["doi"]]
+        row.append(_document(r))
+        for field in fields:
+            page = filled.get(field, {}).get("page", "")
+            row += [guided_chart.shown(r, field), page]
+        rows.append(row)
+    return heading, rows
+
+
 def write_tables(folder, data, records, log):
     """Write everything behind the report as separate files.
 
@@ -297,10 +522,7 @@ def write_tables(folder, data, records, log):
     write_table(
         folder / names["searches"],
         raw("report.search_columns"),
-        [
-            (t["when"], t["query"], t["n"], t["known"], t["used"])
-            for t in data["tries"]
-        ],
+        _searches(data),
     )
     write_table(
         folder / names["decisions"],
@@ -311,6 +533,8 @@ def write_tables(folder, data, records, log):
                 "; ".join(r["paper"]["authors"]),
                 r["paper"]["year"],
                 r["paper"]["doi"],
+                _document(r),
+                say(f"flow.{guided.group_of(r)}"),
                 r["first"],
                 r["first_reason"],
                 r["check"],
@@ -320,23 +544,8 @@ def write_tables(folder, data, records, log):
             for r in records
         ],
     )
-    fields = [f["key"] for f in raw("judge.notes")]
-    items = [i["key"] for i in raw("judge.items")]
-    write_table(
-        folder / names["papers"],
-        ["title", "doi", *fields, "direction", *items, "overall"],
-        [
-            (
-                r["paper"]["title"],
-                r["paper"]["doi"],
-                *(r["notes"].get(k, "") for k in fields),
-                r["judge"].get("direction", ""),
-                *(r["judge"].get(k, "") for k in items),
-                r["judge"].get("overall", ""),
-            )
-            for r in guided.included(records)
-        ],
-    )
+    make = _chart_table if guided.is_map(data) else _judge_table
+    write_table(folder / names["papers"], *make(data, records))
     write_table(folder / names["log"], raw("report.log_columns"), log)
     papers = [r["paper"] for r in guided.included(records)]
     (folder / names["references"]).write_text(

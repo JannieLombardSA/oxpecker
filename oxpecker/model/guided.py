@@ -10,8 +10,13 @@ import hashlib
 import json
 import random
 
-from .words import count, say
+from . import guided_chart
+from .words import count, raw, say
 
+# The two kinds of review. A map (a scoping review) shows what has been
+# studied. A systematic review says what the results are and how sure.
+SYSTEMATIC, MAP = "systematic", "map"
+KINDS = (SYSTEMATIC, MAP)
 STEPS = (
     "question",
     "rules",
@@ -32,6 +37,14 @@ PHASES = {
     "use": ("judge", "together", "report"),
 }
 
+# The parts of the question, for each kind of review
+ASKED = {
+    SYSTEMATIC: ("who", "what", "versus", "measure"),
+    MAP: ("population", "concept", "context"),
+}
+# Where papers come from: a database, or any other way of looking
+DATABASES, OTHER = "databases", "other"
+
 # Decisions a person can take
 KEEP, OUT, UNSURE = "keep", "out", "unsure"
 INCLUDE, NO_COPY = "in", "no_copy"
@@ -44,48 +57,113 @@ SAMPLE_LEAST, SAMPLE_SHARE, SAMPLE_MOST = 50, 0.10, 200
 SEARCH_LIMIT = 2000
 
 
-def new_review(name):
+def new_review(name, kind=SYSTEMATIC):
     """Return the empty content of a new review.
 
     Arguments:
     name -- what the person calls it
+    kind -- one of KINDS. Reviews of older versions have none, and are
+        systematic.
     """
+    part = "guided.map.rules" if kind == MAP else "guided.rules"
     return {
         "name": name,
-        "question": {"who": "", "what": "", "versus": "", "measure": ""},
+        "kind": kind,
+        "question": dict.fromkeys(ASKED[SYSTEMATIC], ""),
+        "pcc": dict.fromkeys(ASKED[MAP], ""),
         "include": "",
-        "reasons": say("guided.rules.reasons_start"),
+        "reasons": say(f"{part}.reasons_start"),
         "year": 1950,
         "databases": "",  # where the person plans to look
-        "combine": say("guided.rules.combine_start"),
+        "combine": say(f"{part}.combine_start"),
+        "chart": say("chart.start"),  # the fields that are counted
+        "chart_text": say("chart.start_text"),  # those that are described
         "plan": {},  # when it was fixed, and its fingerprint
         "known": [],
         "known_skip": "",
         "tries": [],  # every search that was tried
         "search": {},  # the one that was used
         "imports": [],
+        "others": [],  # places outside the databases, and how they were used
         "sample": [],
         "sample_by": "",
         "double_skip": "",
         "agree": "",
         "differ": "",
+        "gaps": "",
         "limits": "",
         "answer": "",
         "where": "question",  # the step that was open last
     }
 
 
-def question_text(question):
-    """Write the four answers as one question.
+def is_map(data):
+    """Return True if this is a scoping review.
 
     Arguments:
-    question -- a dictionary with who, what, versus and measure
+    data -- the content of the review
+    """
+    return data.get("kind") == MAP
+
+
+def steps(data):
+    """Return the steps of a review, in order.
+
+    Arguments:
+    data -- the content of the review
 
     Returns:
-    For example "In savanna grass, what does bush clearing do to grass
-    cover, compared with land that was not cleared?".
+    STEPS, in which a scoping review fills in fields instead of judging.
+    """
+    if not is_map(data):
+        return STEPS
+    return tuple("chart" if s == "judge" else s for s in STEPS)
+
+
+def phases(data):
+    """Return which steps belong together, as in PHASES.
+
+    Arguments:
+    data -- the content of the review
+    """
+    mine = steps(data)
+    return {
+        name: tuple(mine[STEPS.index(s)] for s in part)
+        for name, part in PHASES.items()
+    }
+
+
+def asked(data):
+    """Return the answers that make up the question of a review.
+
+    Arguments:
+    data -- the content of the review
+    """
+    return data["pcc"] if is_map(data) else data["question"]
+
+
+def question_text(question):
+    """Write the answers as one question.
+
+    Arguments:
+    question -- a dictionary with who, what, versus and measure, or with
+        population, concept and context
+
+    Returns:
+    For example "What effect does bush clearing have on grass cover of
+    savanna grass, compared with land that was not cleared?".
     """
     q = {k: v.strip().rstrip(".?") for k, v in question.items()}
+    if "population" in q:
+        if not q["population"] or not q["concept"]:
+            return ""
+        words = "guided.map.question"
+        if not q["context"]:
+            return say(f"{words}.short", **q)
+        # "private reserves" needs "in". "on private reserves" does not.
+        if q["context"].lower().split()[0] not in raw(f"{words}.place_words"):
+            q["context"] = say(f"{words}.place", place=q["context"])
+        return say(f"{words}.whole", **q)
     if not q["who"] or not q["measure"]:
         return ""
     if not q["what"]:
@@ -114,6 +192,10 @@ def fingerprint(data):
     """
     parts = {k: data[k] for k in ("question", "include", "reasons", "year")}
     parts |= {k: data[k] for k in ("databases", "combine") if data.get(k)}
+    if is_map(data):
+        # Only here, so the code of an older review stays the same
+        parts |= {k: data[k] for k in ("kind", "chart", "chart_text")}
+        parts["question"] = data["pcc"]
     text = json.dumps(parts, sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
@@ -199,9 +281,13 @@ def missing(data, records, step):
         + len(unsettled(data, records)),
         "read": sum(not r["final"] for r in kept(records)),
         "judge": sum(not judged(r) for r in included(records)),
+        "chart": sum(
+            not guided_chart.complete(data, r) for r in included(records)
+        ),
     }
+    written = ("gaps", "answer") if is_map(data) else ("answer",)
     ready = {
-        "question": bool(question_text(data["question"])),
+        "question": bool(question_text(asked(data))),
         "rules": bool(data["plan"]),
         "known": bool(data["known"] or data["known_skip"]),
         "search": bool(data["search"]),
@@ -210,14 +296,28 @@ def missing(data, records, step):
         or (bool(data["sample"]) and not left["double"]),
         "read": bool(records) and not left["read"],
         "judge": not left["judge"],
-        "together": bool(data["answer"].strip()),
+        "chart": not left["chart"],
+        "together": all(data[k].strip() for k in written),
         "report": True,
     }
     if ready[step]:
         return ""
     if left.get(step):
         return count(f"guided.{step}.left", left[step])
-    return say(f"guided.{step}.missing")
+    return words(data, step, "missing")
+
+
+def words(data, step, part):
+    """Return the words of a step, which can differ for a scoping review.
+
+    Arguments:
+    data -- the content of the review
+    step -- one of its steps
+    part -- "title", "what", "why", "example", "name" or "missing"
+    """
+    own = f"guided.map.{step}.{part}"
+    text = say(own) if is_map(data) else own
+    return say(f"guided.{step}.{part}") if text == own else text
 
 
 def open_step(data, records):
@@ -227,7 +327,7 @@ def open_step(data, records):
     data -- the content of the review
     records -- its records
     """
-    for step in STEPS:
+    for step in steps(data):
         if missing(data, records, step):
             return step
     return STEPS[-1]
@@ -241,8 +341,10 @@ def reachable(data, records, step):
     records -- its records
     step -- one of STEPS
     """
-    first = STEPS.index(open_step(data, records))
-    return STEPS.index(step) <= first
+    mine = steps(data)
+    if step not in mine:
+        return False
+    return mine.index(step) <= mine.index(open_step(data, records))
 
 
 def sample_keys(records, seed):
@@ -328,22 +430,176 @@ def known_found(known, papers):
     (found, lost): two lists of known papers.
     """
     dois = {p["doi"] for p in papers if p["doi"]}
-    titles = {_bare(p["title"]) for p in papers}
+    titles = {_bare(p) for p in papers}
     found = [
         k
         for k in known
-        if (k["doi"] and k["doi"] in dois) or _bare(k["title"]) in titles
+        if (k["doi"] and k["doi"] in dois) or _bare(k) in titles
     ]
     return found, [k for k in known if k not in found]
 
 
-def _bare(title):
-    """Return a title as small letters and digits only.
+def _bare(paper):
+    """Return the title of a paper as small letters and digits only.
 
     Arguments:
-    title -- the title
+    paper -- a paper dictionary. "plain" holds its own title, if something
+        was added to tell it from another one.
     """
+    title = paper.get("plain") or paper["title"]
     return "".join(c for c in title.lower() if c.isalnum())
+
+
+class Known:
+    """The papers that are there already, to recognise a double quickly."""
+
+    def __init__(self, papers):
+        """Remember the papers.
+
+        Arguments:
+        papers -- paper dictionaries
+        """
+        self.dois, self.titles, self.names = set(), {}, set()
+        for p in papers:
+            self.add(p)
+
+    def add(self, paper):
+        """Remember one more paper.
+
+        Arguments:
+        paper -- the paper dictionary
+        """
+        if paper["doi"]:
+            self.dois.add(paper["doi"])
+        self.titles.setdefault(_bare(paper), []).append(paper)
+        self.names.add(paper["title"].lower())
+
+    def namesake(self, paper):
+        """Return a paper with the same title, or None.
+
+        Arguments:
+        paper -- the paper dictionary
+        """
+        return next(iter(self.titles.get(_bare(paper), [])), None)
+
+    def apart(self, paper):
+        """Give a paper a title that tells it from its namesake.
+
+        Arguments:
+        paper -- a paper dictionary
+
+        Returns:
+        A copy with the year behind the title, and a number if that is not
+        enough. A paper without a DOI is kept under its title.
+        """
+        plain, year = paper["title"], paper["year"]
+        title, n = f"{plain} ({year})" if year else f"{plain} (2)", 2
+        while title.lower() in self.names:
+            title = f"{plain} ({year}, {n})" if year else f"{plain} ({n})"
+            n += 1
+        return {**paper, "title": title, "plain": plain}
+
+    def has(self, paper):
+        """Return True if a paper is there already.
+
+        Arguments:
+        paper -- the paper dictionary
+
+        A title can belong to more than one document, such as a report that
+        comes out every year. Without a DOI, another year is therefore
+        another document.
+        """
+        if paper["doi"] and paper["doi"] in self.dois:
+            return True
+        return any(
+            p["doi"]
+            or paper["doi"]
+            or not (p["year"] and paper["year"])
+            or str(p["year"]) == str(paper["year"])
+            for p in self.titles.get(_bare(paper), [])
+        )
+
+
+def group_of(record):
+    """Return where a record came from first: DATABASES or OTHER.
+
+    Arguments:
+    record -- one record of the review
+    """
+    return record["paper"].get("group", DATABASES)
+
+
+def used_searches(data):
+    """Return the searches whose papers were taken into the review.
+
+    Arguments:
+    data -- the content of the review
+    """
+    return [t for t in data["tries"] if t.get("used")] or (
+        [data["search"]] if data["search"] else []
+    )
+
+
+def _found(data):
+    """Count what every source gave.
+
+    Arguments:
+    data -- the content of the review
+
+    Returns:
+    A dictionary: DATABASES and OTHER, each with {source: papers}.
+    """
+    out = {DATABASES: {}, OTHER: {}}
+
+    def add(group, name, n):
+        """Add papers to a source.
+
+        Arguments:
+        group -- DATABASES or OTHER
+        name -- the source
+        n -- how many
+        """
+        out[group][name] = out[group].get(name, 0) + n
+
+    # Every search that was used counts, not only the last one.
+    for one in used_searches(data):
+        for name, n in one.get("counts", {}).items():
+            add(DATABASES, name, n)
+    for i in data["imports"]:
+        add(i.get("group", DATABASES), i["name"], i["n"])
+    for place in data["others"]:
+        add(OTHER, place["name"], place.get("typed", 0))
+    return out
+
+
+def _stages(counts, records):
+    """Count the papers of one group at every stage.
+
+    Arguments:
+    counts -- what every source gave
+    records -- the records of this group
+
+    Returns:
+    A dictionary of numbers, as in flow().
+    """
+    found, full = sum(counts.values()), kept(records)
+    why = {}
+    for r in full:
+        if r["final"] == OUT:
+            why[r["final_reason"]] = why.get(r["final_reason"], 0) + 1
+    return {
+        "sources": counts,
+        "found": found,
+        "doubles": found - len(records),
+        "sorted": sum(bool(r["first"]) for r in records),
+        "out_first": sum(r["first"] == OUT for r in records),
+        "wanted": len(full),
+        "no_copy": sum(r["final"] == NO_COPY for r in full),
+        "read": sum(r["final"] in (INCLUDE, OUT) for r in full),
+        "out_read": sum(why.values()),
+        "why": why,
+        "included": len(included(records)),
+    }
 
 
 def flow(data, records):
@@ -354,29 +610,18 @@ def flow(data, records):
     records -- its records
 
     Returns:
-    A dictionary of numbers. "why" holds how many papers were left out
-    after reading, by reason.
+    A dictionary of numbers for the whole review. "why" holds how many
+    papers were left out after reading, by reason. "groups" holds the same
+    numbers for DATABASES and OTHER, or nothing if only databases were used.
     """
-    counts = dict(data["search"].get("counts", {}))
-    for i in data["imports"]:
-        counts[i["name"]] = counts.get(i["name"], 0) + i["n"]
-    found = sum(counts.values())
-    full = kept(records)
-    why = {}
-    for r in full:
-        if r["final"] == OUT:
-            why[r["final_reason"]] = why.get(r["final_reason"], 0) + 1
-    no_copy = sum(r["final"] == NO_COPY for r in full)
-    return {
-        "sources": counts,
-        "found": found,
-        "doubles": found - len(records),
-        "sorted": sum(bool(r["first"]) for r in records),
-        "out_first": sum(r["first"] == OUT for r in records),
-        "wanted": len(full),
-        "no_copy": no_copy,
-        "read": sum(r["final"] in (INCLUDE, OUT) for r in full),
-        "out_read": sum(why.values()),
-        "why": why,
-        "included": len(included(records)),
+    found = _found(data)
+    parts = {
+        g: _stages(found[g], [r for r in records if group_of(r) == g])
+        for g in (DATABASES, OTHER)
     }
+    whole = _stages(found[DATABASES] | found[OTHER], records)
+    # A place and a database can have the same name
+    whole["found"] = sum(p["found"] for p in parts.values())
+    whole["doubles"] = whole["found"] - len(records)
+    whole["groups"] = parts if data["others"] else {}
+    return whole

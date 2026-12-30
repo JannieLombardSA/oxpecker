@@ -22,6 +22,7 @@ QLabel[role="picture"] {{ background: {tint}; border-radius: {radius}; padding: 
 #side QPushButton:focus {{ border: 2px solid {side_ink}; }}
 
 QFrame[role="card"] {{ background: {card}; border: 1px solid {line}; border-radius: {radius}; }}
+QFrame[role="explain"] {{ background: {card}; border: 2px solid {accent}; border-radius: {radius}; }}
 QFrame[role="card"][chosen="true"] {{ border: 2px solid {accent}; }}
 QFrame[role="good"] {{ background: {tint}; border: 1px solid {accent}; border-radius: {radius}; }}
 QFrame[role="warn"] {{ background: {warn_tint}; border: 1px solid {warn}; border-radius: {radius}; }}

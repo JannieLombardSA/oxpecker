@@ -11,6 +11,7 @@ from ..model import (
     course,
     documents,
     guided,
+    guided_chart,
     guided_report,
     imports,
     review,
@@ -21,7 +22,10 @@ from ..model.net import NetError
 from ..model.store import now
 from ..model.words import say
 
-STEPS, PHASES = guided.STEPS, guided.PHASES
+LAST = guided.STEPS[-1]
+KINDS, MAP = guided.KINDS, guided.MAP
+DATABASES, OTHER = guided.DATABASES, guided.OTHER
+DOCUMENTS = review.DOCUMENTS
 KEEP, OUT, UNSURE = guided.KEEP, guided.OUT, guided.UNSURE
 INCLUDE, NO_COPY = guided.INCLUDE, guided.NO_COPY
 DIRECTIONS = guided.DIRECTIONS
@@ -55,7 +59,7 @@ class GuidedViewModel(QObject):
         (number, name, step it is at), or None.
         """
         for number, _, name, step in self.reviews()[:1]:
-            if step != STEPS[-1]:
+            if step != LAST:
                 return number, name, step
         return None
 
@@ -70,13 +74,80 @@ class GuidedViewModel(QObject):
             for number, changed, data in self.store.all()
         ]
 
-    def create(self, name):
+    def create(self, name, kind=guided.SYSTEMATIC):
         """Start a review and open it.
 
         Arguments:
         name -- what the person calls it
+        kind -- one of KINDS
         """
-        self.open(self.store.create(name.strip()))
+        self.open(self.store.create(name.strip(), kind))
+
+    def place_of(self, number):
+        """Return how far a review is.
+
+        Arguments:
+        number -- its number
+
+        Returns:
+        (the number of the step it is at, how many steps, its name, the
+        words for its kind).
+        """
+        data = self.store.load(number)
+        mine = guided.steps(data)
+        at = data["where"] if data["where"] in mine else mine[0]
+        name = guided.words(data, at, "name")
+        kind = say(f"guided.kind.{data['kind']}")
+        return mine.index(at) + 1, len(mine), name, kind
+
+    # ---- the kind of review ----
+    @property
+    def is_map(self):
+        """Return True if this is a scoping review."""
+        return guided.is_map(self.data)
+
+    @property
+    def steps(self):
+        """Return the steps of this review, in order."""
+        return guided.steps(self.data)
+
+    @property
+    def phases(self):
+        """Return which steps belong together."""
+        return guided.phases(self.data)
+
+    def words(self, step, part):
+        """Return the words of a step for this kind of review.
+
+        Arguments:
+        step -- one of its steps
+        part -- "title", "what", "why", "example" or "name"
+        """
+        return guided.words(self.data, step, part)
+
+    def change_kind(self, kind):
+        """Make this the other kind of review.
+
+        Arguments:
+        kind -- one of KINDS
+
+        Nothing that was filled in is lost: it comes back with the old kind.
+        """
+        if kind == self.data["kind"]:
+            return
+        fresh, old = guided.new_review("", kind), guided.new_review(
+            "", self.data["kind"]
+        )
+        # What the person never touched becomes what suits the new kind.
+        same = {
+            k: fresh[k]
+            for k in ("reasons", "combine")
+            if self.data[k] == old[k]
+        }
+        self.save(kind=kind, plan={}, **same)
+        name = say(f"guided.kind.{kind}")
+        self.note("plan", say("guided.rules.logged_kind", kind=name))
+        self.changed.emit()
 
     def open(self, number):
         """Open a review.
@@ -134,24 +205,41 @@ class GuidedViewModel(QObject):
         Arguments:
         step -- one of STEPS
         """
+        if step not in self.steps:
+            # "judge" in one kind of review is "chart" in the other
+            other = {"judge": "chart", "chart": "judge"}
+            step = other.get(step, self.steps[0])
         if self.reachable(step):
             return step
         return guided.open_step(self.data, self.records)
 
-    @staticmethod
-    def lesson_of(step):
-        """Return the number of the lesson about a step.
+    def lesson_of(self, step):
+        """Return the key of the lesson about a step.
 
         Arguments:
-        step -- one of STEPS
+        step -- one of the steps
         """
-        return course.for_step(step)
+        return course.for_step(step, self.is_map)
 
     # ---- plan ----
     @property
     def question(self):
-        """Return the four answers as one question, or an empty text."""
-        return guided.question_text(self.data["question"])
+        """Return the answers as one question, or an empty text."""
+        return guided.question_text(self.answers)
+
+    @property
+    def answers(self):
+        """Return the answers that make up the question."""
+        return guided.asked(self.data)
+
+    def answer(self, answers):
+        """Save the answers that make up the question.
+
+        Arguments:
+        answers -- a dictionary with the same names as self.answers
+        """
+        self.save(**{"pcc" if self.is_map else "question": answers})
+        self.changed.emit()
 
     def reasons(self):
         """Return the reasons for leaving a paper out."""
@@ -169,8 +257,7 @@ class GuidedViewModel(QObject):
         False if something is still empty.
         """
         d = self.data
-        question = guided.question_text(d["question"])
-        if not (question and d["include"].strip() and guided.reasons(d)):
+        if not (self.question and d["include"].strip() and guided.reasons(d)):
             return False
         code = guided.fingerprint(d)
         self.save(plan={"when": now(), "code": code})
@@ -251,18 +338,21 @@ class GuidedViewModel(QObject):
         self.changed.emit()
 
     # ---- search ----
-    def words(self):
+    def search_words(self):
         """Return the search words to start with, as (must, side)."""
         if self.data.get("draft"):
             return tuple(self.data["draft"])  # typed, but not tried yet
         if self.data["tries"]:
             last = self.data["tries"][-1]
             return last["must"], last["side"]
-        q = self.data["question"]
-        subjects, _ = tp.parse(q["who"])
-        # Only what is studied must be there. What happens to it and what is
-        # measured are side words, or the search would be too narrow.
-        more, sides = tp.parse(f"{q['what']} {q['measure']}")
+        q = self.answers
+        names = ("population", "concept", "context")
+        if not self.is_map:
+            names = ("who", "what", "measure")
+        subjects, _ = tp.parse(q[names[0]])
+        # Only what is studied must be there. The rest are side words, or
+        # the search would be too narrow.
+        more, sides = tp.parse(f"{q[names[1]]} {q[names[2]]}")
         names = [n for g in more for n in g] + sides
         return tp.to_text(subjects, list(dict.fromkeys(names)))
 
@@ -403,12 +493,13 @@ class GuidedViewModel(QObject):
         self.reload()
         return True
 
-    def bring_in(self, path, name):
+    def bring_in(self, path, name, group=guided.DATABASES):
         """Add the papers from another database.
 
         Arguments:
         path -- the exported file
-        name -- the database it came from
+        name -- the database it came from, or the name of another place
+        group -- guided.DATABASES or OTHER
 
         Returns:
         (message, went well).
@@ -418,12 +509,13 @@ class GuidedViewModel(QObject):
             content = Path(path).read_bytes()
         except (ValueError, OSError) as e:
             return str(e), False
-        new = self.store.add(self.id, papers)
+        new = self.store.add(self.id, papers, group)
         entry = {
             "name": name,
             "file": Path(path).name,
             "when": now(),
             "n": len(papers),
+            "group": group,
             # Shows later that this very file was used
             "code": hashlib.sha256(content).hexdigest(),
         }
@@ -431,6 +523,92 @@ class GuidedViewModel(QObject):
         self.note("imported", f"{name} | {entry['file']} | {entry['code']}")
         self.reload()
         return say("guided.search.imported", n=len(papers), new=new), True
+
+    # ---- outside the databases ----
+    def places(self):
+        """Return the places outside the databases that were searched.
+
+        Returns:
+        A list of (name, kind in words, when, how, papers it gave).
+        """
+        sources = guided.flow(self.data, self.records)
+        found = sources["groups"].get(OTHER, {}).get("sources", {})
+        return [
+            (
+                p["name"],
+                say(f"place.kinds.{p['kind']}"),
+                p["when"],
+                p["how"],
+                found.get(p["name"], 0),
+            )
+            for p in self.data["others"]
+        ]
+
+    def add_place(self, name, kind, when, how):
+        """Record where else the person looked, and how.
+
+        Arguments:
+        name -- for example "Rhino Resource Center"
+        kind -- one of the names in "place.kinds"
+        when, how -- so that someone else could do it again
+
+        Returns:
+        False if something is missing, or the name is there already.
+        """
+        name, how = " ".join(name.split()), how.strip()
+        there = {p["name"].lower() for p in self.data["others"]}
+        if not name or not how or name.lower() in there:
+            return False
+        one = {"name": name, "kind": kind, "when": when, "how": how}
+        self.save(others=[*self.data["others"], {**one, "typed": 0}])
+        self.note("place", f"{name} | {when} | {how}")
+        self.changed.emit()
+        return True
+
+    def namesake(self, facts):
+        """Return the title of a paper that this could be a double of.
+
+        Arguments:
+        facts -- what was typed in the form, with at least "title"
+
+        Returns:
+        The authors, title and year of that paper, or an empty text.
+        """
+        other = self.store.papers(self.id).namesake(facts)
+        if not other:
+            return ""
+        who = checker.short_authors(other["authors"])
+        return f"{who} ({other['year']}). {other['title']}"
+
+    def add_by_hand(self, facts, place, double=False):
+        """Add a document that is in no database.
+
+        Arguments:
+        facts -- title, authors, year, publisher, type and link
+        place -- the name of the place where it was found
+        double -- True if the person says it is the same as one that is
+            there: it is then counted, and not added
+
+        Returns:
+        The paper that was added, or None.
+        """
+        paper = review.by_hand(facts, place)
+        others = [dict(p) for p in self.data["others"]]
+        for p in others:
+            if p["name"] == place:
+                p["typed"] = p.get("typed", 0) + 1
+        what = "double" if double else "typed in"
+        if not double:
+            known = self.store.papers(self.id)
+            if known.has(paper):
+                # The person looked at both, and says that they differ.
+                paper = known.apart(paper)
+                paper["id"] = review.paper_key(paper)
+            self.store.add(self.id, [paper], OTHER)
+        self.save(others=others)
+        self.note(what, f"{place} | {paper['title']}")
+        self.reload()
+        return None if double else paper
 
     # ---- choosing ----
     def sorted_so_far(self):
@@ -470,8 +648,11 @@ class GuidedViewModel(QObject):
         return sorted(kept, key=lambda r: bool(r["final"]))
 
     def included(self):
-        """Return the papers in the review, each with True if judged."""
+        """Return the papers in the review, each with True if done."""
         records = guided.included(self.records)
+        if self.is_map:
+            done = guided_chart.complete
+            return [(r, done(self.data, r)) for r in records]
         return [(r, guided.judged(r)) for r in records]
 
     def next_unsorted(self):
@@ -581,9 +762,43 @@ class GuidedViewModel(QObject):
         """
         self._decide(key, judge=answers, notes=notes)
 
+    # ---- the fields of a scoping review ----
+    @property
+    def fields(self):
+        """Return the fields to fill in, the study design first."""
+        return guided_chart.fields(self.data)
+
+    @staticmethod
+    def designs():
+        """Return the study designs to choose from."""
+        return guided_chart.designs()
+
+    @staticmethod
+    def filled_in(record):
+        """Return the answers for a paper, by field.
+
+        Arguments:
+        record -- one record of the review
+        """
+        return guided_chart.answers(record)
+
+    def fill_in(self, key, answers):
+        """Save what a paper says in every field.
+
+        Arguments:
+        key -- the paper's key
+        answers -- field -> {"value", "page", "none"}
+        """
+        notes = next(r["notes"] for r in self.records if r["key"] == key)
+        # Answers to a field that was taken out of the plan stay on record.
+        old = notes.get("chart", {})
+        self._decide(key, notes={**notes, "chart": {**old, **answers}})
+
     # ---- bringing it together ----
     def together_html(self):
-        """Return the papers side by side, as an HTML table."""
+        """Return the papers side by side, or the counts, as HTML."""
+        if self.is_map:
+            return guided_report.counts_html(self.data, self.records)
         return guided_report.together_html(self.records)
 
     def disagree(self):

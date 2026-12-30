@@ -37,7 +37,9 @@ _KINDS = {
     "dissertation": "thesis",
     "conference-paper": "paper-conference",
     "book": "book",
+    "book-chapter": "chapter",
     "report": "report",
+    "guideline": "report",
     "webpage": "webpage",
 }
 # What Crossref calls things, and what a style calls them

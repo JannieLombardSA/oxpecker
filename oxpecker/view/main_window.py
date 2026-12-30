@@ -321,15 +321,15 @@ class MainWindow(QMainWindow):
         if not starts_itself:
             os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
 
-    def lesson(self, number):
-        """Open a lesson of the course.
+    def lesson(self, key):
+        """Open a lesson of the Academy.
 
         Arguments:
-        number -- its number, from 0
+        key -- its name, for example "scoping/chart"
         """
         self._show("learn")
         self.back.show()  # it was opened from a step of the review
-        self.pages["learn"].open(number)
+        self.pages["learn"].open(key)
 
     def show_list(self, name):
         """Show the page for checking a reference list.

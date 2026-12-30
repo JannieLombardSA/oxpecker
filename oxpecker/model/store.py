@@ -25,7 +25,8 @@ DEFAULTS = {
     "group_by": "subject",  # how the library is divided
     "groups": {},  # which groups of the library are open
     "looked_for_update": "",  # the last day it was done
-    "lessons": [],  # numbers of the course lessons that are finished
+    "lessons": [],  # lessons that were done before there was an Academy
+    "academy": {},  # lessons, questions, own answers and marks
     "last_read": "",
 }
 # Columns added since the first version, so an older library still opens.

@@ -114,6 +114,51 @@ def words(source, where, known):
     return problems
 
 
+def unexplained(known, terms):
+    """Check that no hard word is shown without a question mark.
+
+    Arguments:
+    known -- the content of the language file
+    terms -- the content of the file with terms
+
+    Returns:
+    A list of problems.
+    """
+    problems = []
+
+    def look(key, value):
+        """Look at one entry and everything in it.
+
+        Arguments:
+        key -- its path
+        value -- a text, list or group
+        """
+        if isinstance(value, dict):
+            for name, one in value.items():
+                look(f"{key}.{name}", one)
+        elif isinstance(value, list):
+            for one in value:
+                look(key, one)
+        elif isinstance(value, str):
+            # "[[kappa|Cohen's kappa]]" has its question mark
+            bare = re.sub(r"\[\[.*?\]\]", "", value)
+            for name in re.findall(r"\[\[(\w+)", value):
+                if name not in terms:
+                    problems.append(f"{key}: no term {name}")
+            for term in terms.values():
+                for word in term["words"]:
+                    # Not "{kappa}" and not "*.ris", which are no words
+                    hard = rf"(?i)(?<![.{{\w]){re.escape(word)}(?!\w)"
+                    if re.search(hard, bare):
+                        problems.append(f"{key}: {word} is not explained")
+
+    # The report is read on paper, and a prompt only by the model.
+    for name, group in known.items():
+        if name not in ("methods", "report", "prompt"):
+            look(name, group)
+    return problems
+
+
 def styles(source, where):
     """Check that pages do not style themselves.
 
@@ -206,7 +251,8 @@ def run():
     A list of problems, empty if everything is in order.
     """
     known = json.loads((APP / "lang" / "en-GB.json").read_text("utf-8"))
-    problems = []
+    terms = json.loads((APP / "lang" / "terms.en-GB.json").read_text("utf-8"))
+    problems = unexplained(known, terms["terms"])
     for folder in (APP, ROOT / "tools"):
         for path in sorted(folder.rglob("*.py")):
             if path.read_text("utf-8").strip():

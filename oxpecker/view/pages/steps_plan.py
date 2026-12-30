@@ -12,32 +12,38 @@ from PyQt6.QtWidgets import (
 
 from ...model.words import raw, say
 from ...viewmodel import paper_vm
+from ...viewmodel.guided_vm import DATABASES, OTHER
 from ..widgets import Card, Flow, Note, button, clear, label, row
+from .record_form import PlaceForm, RecordForm
 from .steps_common import Step, ask_why
 from .string_form import StringForm
 
-# The questions of step 1: name in the review, name in the language file
-_QUESTIONS = (
-    ("who", "who"),
-    ("what", "happens"),
-    ("versus", "versus"),
-    ("measure", "measure"),
-)
+# The questions of step 1: name in the review -> name in the language file
+_QUESTIONS = {
+    "who": "question.who",
+    "what": "question.happens",
+    "versus": "question.versus",
+    "measure": "question.measure",
+    "population": "map.question.population",
+    "concept": "map.question.concept",
+    "context": "map.question.context",
+}
 
 
 class QuestionStep(Step):
-    """Four short questions that become one clear question."""
+    """Three or four short questions that become one clear question."""
 
     def build(self):
         """Put the parts of the step on the page."""
         self.fields = {}
-        for name, words in _QUESTIONS:
-            box = QLineEdit(self.vm.data["question"][name])
-            box.setPlaceholderText(say(f"guided.question.{words}_hint"))
+        for name, answer in self.vm.answers.items():
+            words = _QUESTIONS[name]
+            box = QLineEdit(answer)
+            box.setPlaceholderText(say(f"guided.{words}_hint"))
             box.setEnabled(not self.vm.fixed)
             box.textEdited.connect(self._typed)
             self.fields[name] = box
-            title = label(say(f"guided.question.{words}"), "strong")
+            title = label(say(f"guided.{words}"), "strong")
             self.box.addWidget(title)
             self.box.addWidget(box)
         self.result = label("", "heading")
@@ -47,20 +53,26 @@ class QuestionStep(Step):
             role="good",
         )
         self.box.addWidget(self.card)
+        self.warning = label("", "warn")
+        self.box.addWidget(self.warning)
         self._show()
 
     def _typed(self, *_):
         """Save what was typed and show the question."""
         answers = {k: v.text() for k, v in self.fields.items()}
-        self.vm.save(question=answers)
+        self.vm.answer(answers)
         self._show()
-        self.vm.changed.emit()
 
     def _show(self):
         """Show the question as it is now."""
         text = self.vm.question
         self.card.setVisible(bool(text))
         self.result.setText(text)
+        # Not on every page: an effect is just what the other kind asks.
+        effect = raw("guided.map.question.effect_words")
+        asks = self.vm.is_map and any(w in text.lower() for w in effect)
+        words = say("guided.map.question.warning") if asks else ""
+        self.warning.setText(words)
 
 
 class RulesStep(Step):
@@ -89,6 +101,15 @@ class RulesStep(Step):
         self.box.addWidget(self.databases)
         self.box.addWidget(label(say("guided.rules.combine"), "strong"))
         self.box.addWidget(self.combine)
+        self.locked = [
+            self.include,
+            self.reasons,
+            self.year,
+            self.databases,
+            self.combine,
+        ]
+        if self.vm.is_map:
+            self._ask_fields()
         self.foot = QVBoxLayout()
         self.box.addLayout(self.foot)
         self.include.textChanged.connect(self._typed)
@@ -97,6 +118,20 @@ class RulesStep(Step):
         self.databases.textChanged.connect(self._typed)
         self.combine.textChanged.connect(self._typed)
         self.follow(self._draw)
+
+    def _ask_fields(self):
+        """Ask what will be noted about every paper of a scoping review."""
+        self.box.addWidget(label(say("chart.title"), "heading"))
+        self.box.addWidget(label(say("chart.help"), "soft"))
+        for name, words in (("chart", "counted"), ("chart_text", "words")):
+            box = Note(self.vm.data[name], "", 5)
+            box.textChanged.connect(
+                lambda n=name, b=box: self.vm.save(**{n: b.toPlainText()})
+            )
+            self.locked.append(box)
+            self.box.addWidget(label(say(f"chart.{words}"), "strong"))
+            self.box.addWidget(label(say(f"chart.{words}_help"), "soft"))
+            self.box.addWidget(box)
 
     def _typed(self, *_):
         """Save what was typed."""
@@ -112,13 +147,7 @@ class RulesStep(Step):
         """Show whether the plan is fixed."""
         clear(self.foot)
         fixed, plan = self.vm.fixed, self.vm.data["plan"]
-        for field in (
-            self.include,
-            self.reasons,
-            self.year,
-            self.databases,
-            self.combine,
-        ):
+        for field in self.locked:
             field.setEnabled(not fixed)
         if fixed:
             text = say("guided.rules.locked", **plan)
@@ -227,7 +256,7 @@ class SearchStep(Step):
 
     def build(self):
         """Put the parts of the step on the page."""
-        must, side = self.vm.words()
+        must, side = self.vm.search_words()
         self.must, self.side = QLineEdit(must), QLineEdit(side)
         for name, box in (("must", self.must), ("side", self.side)):
             self.box.addWidget(label(say(f"find.{name}"), "strong"))
@@ -245,10 +274,22 @@ class SearchStep(Step):
         self.box.addWidget(label(say("guided.search.import_help"), "soft"))
         bring = button(say("guided.search.import"), self._import, "", "file")
         self.box.addLayout(row(bring, None))
+        self.box.addWidget(label(say("guided.search.other_title"), "heading"))
+        self.box.addWidget(label(say("guided.search.other_help"), "soft"))
+        place = button(
+            say("guided.search.other_place"), self._note_place, "", "add"
+        )
+        hand = button(
+            say("guided.search.other_add"), self._add_by_hand, "", "add"
+        )
+        self.box.addLayout(Flow(place, hand))
+        self.others = QVBoxLayout()
+        self.box.addLayout(self.others)
         self.message = label("", "good")
         self.box.addWidget(self.message)
         self.app.jobs.busy.connect(self._busy)
         self.follow(self._draw)
+        self.follow(self._draw_others)
 
     def _busy(self, lane, on):
         """Block the button while a search runs.
@@ -335,12 +376,71 @@ class SearchStep(Step):
         )
         if not path:
             return
-        name, ok = QInputDialog.getText(
-            self, say("app.name"), say("guided.search.import_name")
-        )
-        if ok and name.strip():
-            text, well = self.vm.bring_in(path, name.strip())
+        name, group = self._whose_file()
+        if name:
+            text, well = self.vm.bring_in(path, name, group)
             if well:
                 self.message.setText(text)
             else:
                 QMessageBox.warning(self, say("app.name"), text)
+
+    def _whose_file(self):
+        """Ask where the papers in a file come from.
+
+        Returns:
+        (the name of the place, its group). The name is empty if the person
+        did not say it.
+        """
+        inside = say("guided.search.import_database")
+        places = [name for name, *_ in self.vm.places()]
+        if places:
+            name, ok = QInputDialog.getItem(
+                self,
+                say("app.name"),
+                say("guided.search.import_from"),
+                [inside, *places],
+                0,
+                False,
+            )
+            if not ok:
+                return "", ""
+            if name != inside:
+                return name, OTHER
+        name, ok = QInputDialog.getText(
+            self, say("app.name"), say("guided.search.import_name")
+        )
+        return (name.strip() if ok else ""), DATABASES
+
+    def _draw_others(self):
+        """Show the places outside the databases, and what they gave."""
+        clear(self.others)
+        for name, kind, when, how, n in self.vm.places():
+            line = say(
+                "guided.search.place_line",
+                name=name,
+                kind=kind,
+                when=when,
+                how=how,
+                n=n,
+            )
+            self.others.addWidget(Card(label(line)))
+
+    def _note_place(self):
+        """Write down where else the person looked.
+
+        Returns:
+        True if a place was added.
+        """
+        return bool(PlaceForm(self, self.vm).exec())
+
+    def _add_by_hand(self):
+        """Add a report, guideline or book that is in no database."""
+        if not self.vm.places():
+            QMessageBox.information(
+                self, say("app.name"), say("record.no_place")
+            )
+            if not self._note_place():
+                return
+        form = RecordForm(self, self.vm, self.app)
+        if form.exec():
+            self.message.setText(form.said)

@@ -1,10 +1,2565 @@
-{"lessons": [
- {"title": "What is a literature review?", "minutes": 2, "step": "", "text": ["Someone asks you: \u201cIf we clear the bush, will the grass come back?\u201d You could give your opinion. Or you could look at what others have already measured.", "A **literature review** is the second one. You collect the studies on a question, and say what they show together.", "One study can be wrong, or only true for one farm. Ten studies that agree are much stronger. Ten that disagree tell you something too: it depends on something, and now you can find out what."], "picture": "Opinion  \u2192  one study  \u2192  many studies together", "ask": "Why look at many studies, and not just one good one?", "answers": [["One study can be wrong, or only true for one place", true], ["Many studies make the review longer", false], ["One study is never any good", false]], "because": "A single study can be right, but you can't know that from the study alone.", "source": "Collaboration for Environmental Evidence, Guidelines and Standards, version 5.1. https://environmentalevidence.org/information-for-authors/"},
- {"title": "What makes it \u201cstructured\u201d?", "minutes": 2, "step": "", "text": ["In an ordinary review you read what you happen to find, and write about it. The trouble is that you may only find, or remember, the papers you agree with.", "In a **structured review** you set the rules first, look for all the papers, and write down every choice. Someone else could follow your notes and check them.", "Think of a patrol. \u201cWe drove around and saw nothing\u201d is a story. A patrol with a route, times and a record is evidence.", "You will also hear \u201c**systematic review**\u201d. That is the strictest kind, and it needs at least two people who work separately. If you work alone, call yours a **systematised** or structured review. That is honest, and normal for a master's degree."], "picture": "Rules first  \u2192  find everything  \u2192  choose by the rules  \u2192  write it all down", "ask": "You do a careful review on your own. What do you call it?", "answers": [["A systematised or structured review", true], ["A full systematic review", false], ["My opinion", false]], "because": "A full systematic review needs a second person who works separately.", "source": "University of the Free State Library, Evidence synthesis guide. https://ufs.libguides.com/c.php?g=726557&p=9854753"},
- {"title": "Ask a clear question", "minutes": 3, "step": "question", "text": ["\u201cTell me about bush encroachment\u201d is a topic, not a question. You would never be finished.", "A good question has up to four parts:", "\u2022 **Who or what**: savanna grass\n\u2022 **What happens to it**: the bush is cleared\n\u2022 **Compared with**: land that was not cleared\n\u2022 **What you measure**: grass cover", "Together: *What effect does bush clearing have on the cover of savanna grass, compared with land that was not cleared?*", "Now you can hold any paper next to it and ask: does this help to answer it?", "In books this is called **PICO** or **PECO**. You do not need to remember that. The app asks you the four parts."], "picture": "Who or what + what happens + compared with + what you measure", "ask": "Which one is a clear question?", "answers": [["What effect does fire have on the number of tree seedlings, compared with no fire?", true], ["Fire in the savanna", false], ["Is fire good or bad?", false]], "because": "It says what is studied, what happens to it, compared with what, and what is measured.", "source": "CEE Guidelines, version 5.1. https://environmentalevidence.org/information-for-authors/"},
- {"title": "Make the rules first", "minutes": 2, "step": "rules", "text": ["Before you look at a single paper, decide which ones you will use. For example: only field studies, only African savanna, only studies that measured grass.", "Why first? Because once you have seen the results, it is very tempting to find a reason to leave out the paper that does not suit you. Everyone does this, often without noticing.", "The app **fixes** your rules with a date. You can still change them, but you must say why, and the report shows it. Changing your mind is fine. Hiding it is not."], "picture": "Rules  \u2192  fixed with a date  \u2192  only then the papers", "ask": "Halfway through you see that one of your rules is bad. What do you do?", "answers": [["Change it, and write down why", true], ["Change it and say nothing", false], ["Never change it, even if it is wrong", false]], "because": "A change is no problem, as long as everyone can see it.", "source": "CEE Guidelines, version 5.1. https://environmentalevidence.org/information-for-authors/"},
- {"title": "Search so that you miss nothing", "minutes": 3, "step": "search", "text": ["People use different words for the same thing: *bush clearing*, *brush control*, *bush thinning*. If you only search for one, you miss the others.", "So you search with **or** between words that mean the same, and **and** between things that must both be there:", "(grass **or** herbaceous) **and** (bush clearing **or** brush control)", "How do you know if it works? Take a few papers you **already know** belong in the review, and see if the search finds them. If it misses one, look at the words in its title and add them.", "Do not search in one place only. The app searches OpenAlex and Zenodo. Add at least one other database, such as Scopus, through your university library."], "picture": "Same meaning: OR.   Must both be there: AND.", "ask": "Your search misses a paper you know. What does that tell you?", "answers": [["It is probably missing others too, so change the words", true], ["That paper must be bad", false], ["Nothing, one paper does not matter", false]], "because": "You only noticed this one because you knew it. You can't see the others it missed.", "source": "CEE Guidelines, section 4. https://environmentalevidence.org/information-for-authors/4-conducting-a-search/"},
- {"title": "Choose the papers", "minutes": 3, "step": "sort", "text": ["You may have 400 papers now. You do not have to read them all. You choose in two rounds.", "**Round 1, the quick sort.** Read only the title and the summary. Keep it, leave it out, or say you are not sure. This takes less than a minute for each paper.", "**Round 2, the real read.** Get the papers you kept, and check them against your rules. If you leave one out now, you must say why.", "In between, you sort a small part again without seeing your first answers. It is even better if a colleague does it. If the answers differ a lot, your rules are not clear enough."], "picture": "400 found  \u2192  60 kept  \u2192  12 in the review", "ask": "The summary does not say if the study was done in Africa. What do you choose?", "answers": [["Not sure, and look at the paper later", true], ["Leave it out", false], ["Keep it, and never check", false]], "because": "If you leave it out now, you will never know. It costs little to look later.", "source": "CEE Guidelines, version 5.1. https://environmentalevidence.org/information-for-authors/"},
- {"title": "Is it a strong study?", "minutes": 3, "step": "judge", "text": ["That a paper was published does not make it strong. You ask each one the same questions.", "**Could something else explain it?** The cleared land has more grass. But was it also closer to the river?", "**Was the choice fair?** Did they pick the best-looking plots?", "**Are the samples really separate?** Fifty small squares in one burnt field are one fire, not fifty. This mistake is so common in ecology that it has a name: **pseudoreplication**.", "Do not add this up to a mark out of ten. One big fault can matter more than six good points. Say in words how much you will lean on the study."], "picture": "50 squares in 1 field = 1 sample.   5 squares in 10 fields = 10 samples.", "ask": "A study counts grass in 40 squares, all inside one cleared field. How many separate samples of clearing is that?", "answers": [["One", true], ["Forty", false], ["It depends on the size of the squares", false]], "because": "There was one clearing. The squares only measure that one field more precisely.", "source": "Hurlbert (1984) Ecological Monographs 54: 187-211. https://doi.org/10.2307/1942661"},
- {"title": "Say what they show together", "minutes": 2, "step": "report", "text": ["Now you put it together. Do not write \u201cPaper 1 says this, paper 2 says that\u201d. Answer your question.", "Do not just count: \u201c5 for, 2 against\u201d. Two strong studies can weigh more than five weak ones. Say how **large** the effect is, where it holds, and how sure you are.", "If the papers disagree, look for the reason. Rain? Soil? How long they measured? That is often the most useful thing you find.", "And if there is no answer, say so. \u201cWe do not know this yet\u201d is an honest result, and may be your own next study."], "picture": "What  +  how much  +  where  +  how sure", "ask": "Which sentence is best?", "answers": [["Clearing raised grass cover in 6 of 8 studies, mostly in wetter areas; the two strongest found about a third more", true], ["6 studies are for and 2 are against, so it works", false], ["All the papers were interesting", false]], "because": "It says how much, where, and how strong the evidence is.", "source": "Campbell et al. (2020) BMJ 368: l6890 (SWiM). https://doi.org/10.1136/bmj.l6890"}
-]}
+{
+ "about": "The courses of the Academy. **bold**, *slanted*, and [[kappa]] for a term with a question mark. A line that starts and ends with | is a row of a table. steps: which lesson belongs to a step of the guided review; map_steps: the same for a scoping review. sources: published books and peer-reviewed papers only, each one checked.",
+ "steps": {
+  "question": "question/parts",
+  "rules": "choosing/rules",
+  "known": "searching/test",
+  "search": "searching/words",
+  "sort": "choosing/steps",
+  "double": "choosing/alone",
+  "read": "choosing/steps",
+  "judge": "basics/judge",
+  "together": "proposal/review",
+  "report": "basics/together"
+ },
+ "map_steps": {
+  "rules": "scoping/plan",
+  "chart": "scoping/chart",
+  "together": "scoping/gaps",
+  "report": "scoping/report"
+ },
+ "courses": [
+  {
+   "key": "basics",
+   "title": "Start here: what is a review?",
+   "text": "The whole road in eight short lessons. Take this one first if everything is new.",
+   "lessons": [
+    {
+     "key": "start",
+     "title": "What is a literature review?",
+     "minutes": 2,
+     "aim": "say why one study is not enough",
+     "text": [
+      "Someone asks you: “If we clear the bush, will the grass come back?” You could give your opinion. Or you could look at what others have already measured.",
+      "A **literature review** is the second one. You collect the studies on a question, and say what they show together.",
+      "One study can be wrong, or only true for one farm. Ten studies that agree are much stronger. Ten that disagree tell you something too: it depends on something, and now you can find out what."
+     ],
+     "picture": "Opinion  →  one study  →  many studies together",
+     "questions": [
+      {
+       "ask": "Why look at many studies, and not just one good one?",
+       "answers": [
+        [
+         "One study can be wrong, or only true for one place",
+         true
+        ],
+        [
+         "Many studies make the review longer",
+         false
+        ],
+        [
+         "One study is never any good",
+         false
+        ]
+       ],
+       "because": "A single study can be right, but you can't know that from the study alone."
+      },
+      {
+       "ask": "What is the best reason to start with a literature review?",
+       "answers": [
+        [
+         "You see what is known, and what is still missing",
+         true
+        ],
+        [
+         "You can fill the first chapter quickly",
+         false
+        ],
+        [
+         "You can show how much you have read",
+         false
+        ]
+       ],
+       "because": "What is missing is the reason for your own research."
+      }
+     ],
+     "sources": [
+      "pautasso"
+     ]
+    },
+    {
+     "key": "structured",
+     "title": "What makes it “structured”?",
+     "minutes": 2,
+     "aim": "say what makes a review structured, and what you may call it",
+     "text": [
+      "In an ordinary review you read what you happen to find, and write about it. The trouble is that you may only find, or remember, the papers you agree with.",
+      "In a **structured review** you set the rules first, look for all the papers, and write down every choice. Someone else could follow your notes and check them.",
+      "Think of a patrol. “We drove around and saw nothing” is a story. A patrol with a route, times and a record is evidence.",
+      "You will also hear “**systematic review**”. That is the strictest kind, and it needs at least two people who work separately. If you work alone, call yours a **systematised** or structured review. That is honest, and normal for a master's degree."
+     ],
+     "picture": "Rules first  →  find everything  →  choose by the rules  →  write it all down",
+     "questions": [
+      {
+       "ask": "You do a careful review on your own. What do you call it?",
+       "answers": [
+        [
+         "A systematised or structured review",
+         true
+        ],
+        [
+         "A full systematic review",
+         false
+        ],
+        [
+         "My opinion",
+         false
+        ]
+       ],
+       "because": "A full systematic review needs a second person who works separately."
+      },
+      {
+       "ask": "What makes a review “structured”?",
+       "answers": [
+        [
+         "Fixed rules, and a record of every decision",
+         true
+        ],
+        [
+         "Headings and a table of contents",
+         false
+        ],
+        [
+         "That it uses only famous journals",
+         false
+        ]
+       ],
+       "because": "Someone else must be able to do the same, and see what you did."
+      }
+     ],
+     "sources": [
+      "james",
+      "waffenschmidt"
+     ]
+    },
+    {
+     "key": "question",
+     "title": "Ask a clear question",
+     "minutes": 3,
+     "aim": "turn a topic into a question",
+     "text": [
+      "“Tell me about bush encroachment” is a topic, not a question. You would never be finished.",
+      "A good question has up to four parts:",
+      "• **Who or what**: savanna grass\n• **What happens to it**: the bush is cleared\n• **Compared with**: land that was not cleared\n• **What you measure**: grass cover",
+      "Together: *What effect does bush clearing have on the cover of savanna grass, compared with land that was not cleared?*",
+      "Now you can hold any paper next to it and ask: does this help to answer it?",
+      "In books this is called **PICO** or **PECO**. You do not need to remember that. The app asks you the four parts."
+     ],
+     "picture": "Who or what + what happens + compared with + what you measure",
+     "questions": [
+      {
+       "ask": "Which one is a clear question?",
+       "answers": [
+        [
+         "What effect does fire have on the number of tree seedlings, compared with no fire?",
+         true
+        ],
+        [
+         "Fire in the savanna",
+         false
+        ],
+        [
+         "Is fire good or bad?",
+         false
+        ]
+       ],
+       "because": "It says what is studied, what happens to it, compared with what, and what is measured."
+      },
+      {
+       "ask": "What is wrong with “Bush encroachment in Botswana”?",
+       "answers": [
+        [
+         "It is a topic, so you would never be finished",
+         true
+        ],
+        [
+         "It is too short for a title",
+         false
+        ],
+        [
+         "It names a country",
+         false
+        ]
+       ],
+       "because": "A question tells you when you have the answer. A topic never does."
+      }
+     ],
+     "sources": [
+      "jansen",
+      "morgan_peco"
+     ]
+    },
+    {
+     "key": "rules",
+     "title": "Make the rules first",
+     "minutes": 2,
+     "aim": "make rules before you look, and change them honestly",
+     "text": [
+      "Before you look at a single paper, decide which ones you will use. For example: only field studies, only African savanna, only studies that measured grass.",
+      "Why first? Because once you have seen the results, it is very tempting to find a reason to leave out the paper that does not suit you. Everyone does this, often without noticing.",
+      "The app **fixes** your rules with a date. You can still change them, but you must say why, and the report shows it. Changing your mind is fine. Hiding it is not."
+     ],
+     "picture": "Rules  →  fixed with a date  →  only then the papers",
+     "questions": [
+      {
+       "ask": "Halfway through you see that one of your rules is bad. What do you do?",
+       "answers": [
+        [
+         "Change it, and write down why",
+         true
+        ],
+        [
+         "Change it and say nothing",
+         false
+        ],
+        [
+         "Never change it, even if it is wrong",
+         false
+        ]
+       ],
+       "because": "A change is no problem, as long as everyone can see it."
+      },
+      {
+       "ask": "Why do you make the rules before you see any papers?",
+       "answers": [
+        [
+         "So that you can't choose the papers you like",
+         true
+        ],
+        [
+         "Because it saves time later",
+         false
+        ],
+        [
+         "Because the library asks for it",
+         false
+        ]
+       ],
+       "because": "Without rules you choose by feeling, and nobody can check that."
+      }
+     ],
+     "sources": [
+      "frampton"
+     ]
+    },
+    {
+     "key": "search",
+     "title": "Search so that you miss nothing",
+     "minutes": 3,
+     "aim": "find papers that use other words than you",
+     "text": [
+      "People use different words for the same thing: *bush clearing*, *brush control*, *bush thinning*. If you only search for one, you miss the others.",
+      "So you search with **or** between words that mean the same, and **and** between things that must both be there:",
+      "(grass **or** herbaceous) **and** (bush clearing **or** brush control)",
+      "How do you know if it works? Take a few papers you **already know** belong in the review, and see if the search finds them. If it misses one, look at the words in its title and add them.",
+      "Do not search in one place only. The app searches OpenAlex and Zenodo. Add at least one other database, such as Scopus, through your university library."
+     ],
+     "picture": "Same meaning: OR.   Must both be there: AND.",
+     "questions": [
+      {
+       "ask": "Your search misses a paper you know. What does that tell you?",
+       "answers": [
+        [
+         "It is probably missing others too, so change the words",
+         true
+        ],
+        [
+         "That paper must be bad",
+         false
+        ],
+        [
+         "Nothing, one paper does not matter",
+         false
+        ]
+       ],
+       "because": "You only noticed this one because you knew it. You can't see the others it missed."
+      },
+      {
+       "ask": "You search for “bush clearing”. Why do you add “brush control”?",
+       "answers": [
+        [
+         "Other people use that name for the same thing",
+         true
+        ],
+        [
+         "It makes the search look more scientific",
+         false
+        ],
+        [
+         "Then you get fewer papers",
+         false
+        ]
+       ],
+       "because": "Every name you leave out hides the papers that use it."
+      }
+     ],
+     "sources": [
+      "livoreil"
+     ]
+    },
+    {
+     "key": "sort",
+     "title": "Choose the papers",
+     "minutes": 3,
+     "aim": "sort hundreds of papers without reading them all",
+     "text": [
+      "You may have 400 papers now. You do not have to read them all. You choose in two rounds.",
+      "**Round 1, the quick sort.** Read only the title and the summary. Keep it, leave it out, or say you are not sure. This takes less than a minute for each paper.",
+      "**Round 2, the real read.** Get the papers you kept, and check them against your rules. If you leave one out now, you must say why.",
+      "In between, you sort a small part again without seeing your first answers. It is even better if a colleague does it. If the answers differ a lot, your rules are not clear enough."
+     ],
+     "picture": "400 found  →  60 kept  →  12 in the review",
+     "questions": [
+      {
+       "ask": "The summary does not say if the study was done in Africa. What do you choose?",
+       "answers": [
+        [
+         "Not sure, and look at the paper later",
+         true
+        ],
+        [
+         "Leave it out",
+         false
+        ],
+        [
+         "Keep it, and never check",
+         false
+        ]
+       ],
+       "because": "If you leave it out now, you will never know. It costs little to look later."
+      },
+      {
+       "ask": "What do you do with a paper that clearly breaks one of your rules?",
+       "answers": [
+        [
+         "Leave it out",
+         true
+        ],
+        [
+         "Keep it, to be safe",
+         false
+        ],
+        [
+         "Keep it if the journal is good",
+         false
+        ]
+       ],
+       "because": "That is what the rules are for. Only when you are not sure, you look further."
+      }
+     ],
+     "sources": [
+      "frampton"
+     ]
+    },
+    {
+     "key": "judge",
+     "title": "Is it a strong study?",
+     "minutes": 3,
+     "aim": "see quickly if a study can be trusted",
+     "text": [
+      "That a paper was published does not make it strong. You ask each one the same questions.",
+      "**Could something else explain it?** The cleared land has more grass. But was it also closer to the river?",
+      "**Was the choice fair?** Did they pick the best-looking plots?",
+      "**Are the samples really separate?** Fifty small squares in one burnt field are one fire, not fifty. This mistake is so common in ecology that it has a name: **pseudoreplication**.",
+      "Do not add this up to a mark out of ten. One big fault can matter more than six good points. Say in words how much you will lean on the study."
+     ],
+     "picture": "50 squares in 1 field = 1 sample.   5 squares in 10 fields = 10 samples.",
+     "questions": [
+      {
+       "ask": "A study counts grass in 40 squares, all inside one cleared field. How many separate samples of clearing is that?",
+       "answers": [
+        [
+         "One",
+         true
+        ],
+        [
+         "Forty",
+         false
+        ],
+        [
+         "It depends on the size of the squares",
+         false
+        ]
+       ],
+       "because": "There was one clearing. The squares only measure that one field more precisely."
+      },
+      {
+       "ask": "Two studies say that clearing helps. One measured only after clearing. The other measured before and after, and also where nothing was cleared. Which one do you trust more?",
+       "answers": [
+        [
+         "The one with before, after, and a place that was not cleared",
+         true
+        ],
+        [
+         "The one with the most plots",
+         false
+        ],
+        [
+         "The one in the newest journal",
+         false
+        ]
+       ],
+       "because": "It can show that the change came from the clearing, and not from good rain."
+      }
+     ],
+     "sources": [
+      "hurlbert",
+      "davies",
+      "christie"
+     ]
+    },
+    {
+     "key": "together",
+     "title": "Say what they show together",
+     "minutes": 2,
+     "aim": "write what papers say together, instead of one by one",
+     "text": [
+      "Now you put it together. Do not write “Paper 1 says this, paper 2 says that”. Answer your question.",
+      "Do not just count: “5 for, 2 against”. Two strong studies can weigh more than five weak ones. Say how **large** the effect is, where it holds, and how sure you are.",
+      "If the papers disagree, look for the reason. Rain? Soil? How long they measured? That is often the most useful thing you find.",
+      "And if there is no answer, say so. “We do not know this yet” is an honest result, and may be your own next study."
+     ],
+     "picture": "What  +  how much  +  where  +  how sure",
+     "questions": [
+      {
+       "ask": "Which sentence is best?",
+       "answers": [
+        [
+         "Clearing raised grass cover in 6 of 8 studies, mostly in wetter areas; the two strongest found about a third more",
+         true
+        ],
+        [
+         "6 studies are for and 2 are against, so it works",
+         false
+        ],
+        [
+         "All the papers were interesting",
+         false
+        ]
+       ],
+       "because": "It says how much, where, and how strong the evidence is."
+      },
+      {
+       "ask": "Six studies found more grass and two found less. What do you do with the two?",
+       "answers": [
+        [
+         "Write about them, and look for the reason",
+         true
+        ],
+        [
+         "Leave them out, because they are the minority",
+         false
+        ],
+        [
+         "Mention them only in a footnote",
+         false
+        ]
+       ],
+       "because": "The reason, such as a drought, is often the most useful thing you find."
+      }
+     ],
+     "sources": [
+      "swim",
+      "pautasso"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "question",
+   "title": "Asking a good question",
+   "text": "Everything else depends on your question. You end this course with one of your own.",
+   "lessons": [
+    {
+     "key": "why",
+     "title": "From a problem to a question",
+     "minutes": 6,
+     "aim": "say what problem is behind your question, and write it in one sentence",
+     "text": [
+      "A manager walks past a camp where the bush gets thicker every year. That is a **problem**. It is not a question yet, because you can't measure “gets thicker every year is bad”.",
+      "First write down the problem in one or two sentences: what is going on, where, and why it matters. Books call this the **problem statement**. It sets the borders. Everything outside it is for someone else.",
+      "Then turn it into something you can find out. A question does two jobs. It tells you what to read, and it tells you what to measure. If it does neither, it is still too vague.",
+      "A question is not there to prove that you are right. If you already know the answer you want, you will find it, true or not. Ask it so that every answer is possible, also the one you do not like.",
+      "You will change your question a few times. That is normal. Read a little, sharpen it, read again. But once you start to measure, every change costs you time and money."
+     ],
+     "example": "**Problem:** Black rhino are moved to new reserves to start new groups. Some reserves turn out to be less suitable than people thought, and then animals die or have to be moved again.\n\n**Question:** What is known about how to judge whether a reserve is suitable for black rhino?\n\nThe problem says why it matters. The question says what you will find out.",
+     "try": {
+      "ask": "On a reserve the waterholes are used more and more, and the veld around them is bare. Write the problem in one sentence, and then a question.",
+      "answer": "**Problem:** The veld around the waterholes loses its grass cover, and this could make erosion worse.\n**Question:** How does grass cover change with the distance from a waterhole?\n\nYours can differ. Check two things: does the problem say why it matters, and can the question be answered by measuring?"
+     },
+     "own": {
+      "ask": "What is going on, where, and why does it matter?"
+     },
+     "questions": [
+      {
+       "ask": "What is a problem statement?",
+       "answers": [
+        [
+         "What is going on, where, and why it matters",
+         true
+        ],
+        [
+         "The question that you want to answer",
+         false
+        ],
+        [
+         "A list of everything that can go wrong",
+         false
+        ]
+       ],
+       "because": "It comes before the question, and it sets the borders."
+      },
+      {
+       "ask": "“I want to prove that fences are bad for wild dogs.” What is wrong?",
+       "answers": [
+        [
+         "The answer is decided before the research starts",
+         true
+        ],
+        [
+         "Fences can't be studied",
+         false
+        ],
+        [
+         "It should say which fences are meant",
+         false
+        ]
+       ],
+       "because": "Ask what fences do to wild dogs. Then any answer is possible."
+      },
+      {
+       "ask": "You have read twenty papers, and your question now looks too wide. What do you do?",
+       "answers": [
+        [
+         "Make it narrower, before you start to measure",
+         true
+        ],
+        [
+         "Keep it, because changing looks weak",
+         false
+        ],
+        [
+         "Start to measure, and see what comes out",
+         false
+        ]
+       ],
+       "because": "Going back and forth between reading and the question is part of the work."
+      }
+     ],
+     "sources": [
+      "jansen",
+      "maree"
+     ]
+    },
+    {
+     "key": "parts",
+     "title": "The parts of a clear question",
+     "minutes": 7,
+     "aim": "build a question from its parts, for a broad and for a narrow question",
+     "text": [
+      "A good question has a few fixed parts. If one is missing, someone will ask you about it, and it is better if you do that yourself first.",
+      "**A narrow question asks what something does.** It has four parts: who or what you study, what happens to it, what you compare it with, and what you measure. This is called [[pico]].",
+      "*What effect does clearing bush have on grass cover in bushveld, compared with bushveld that was not cleared?* Try to leave out one of the parts, and see how it falls apart.",
+      "The comparison is the part that people forget most. Without it, you see that the grass grew, but not whether it would have grown anyway after good rain.",
+      "**A broad question asks what is known.** It has three parts: who or what, what about it, and where or in what setting. This is called [[pcc]].",
+      "*What is known about suitable habitat for black rhino on private reserves in southern Africa?* You can't answer this with one number. You answer it with an overview.",
+      "So first ask yourself: do I want to know **what something does**, or **what is known**? The first needs the four parts, the second the three."
+     ],
+     "picture": "What does it do?  →  4 parts        What is known?  →  3 parts",
+     "example": "**Vague:** Rhinos and habitat.\n\n**Who or what:** black rhino\n**What about it:** how people judge whether habitat is suitable\n**Where:** private reserves in southern Africa\n\n**Clear:** What is known about how to judge whether habitat on private reserves in southern Africa is suitable for black rhino?",
+     "try": {
+      "ask": "Take the topic “game fences and antelope”. Write one narrow question and one broad question about it.",
+      "answer": "**Narrow:** What effect does a game fence have on the distance that kudu move in a day, compared with places without a fence?\n**Broad:** What is known about how game fences change the movements of antelope in southern Africa?"
+     },
+     "own": {
+      "ask": "Write your question with its parts: who or what, what about it, and where. Or, for a narrow question: who or what, what happens, compared with what, and what you measure."
+     },
+     "questions": [
+      {
+       "ask": "Which question is broad, and needs an overview as an answer?",
+       "answers": [
+        [
+         "What is known about water use by elephant in dry savanna?",
+         true
+        ],
+        [
+         "Do elephants drink more often in hot months than in cool months?",
+         false
+        ],
+        [
+         "What does closing a waterhole do to elephant numbers nearby?",
+         false
+        ]
+       ],
+       "because": "The other two can be answered by measuring and comparing."
+      },
+      {
+       "ask": "“What effect does fire have on tree seedlings?” Which part is missing?",
+       "answers": [
+        [
+         "What it is compared with",
+         true
+        ],
+        [
+         "Who or what is studied",
+         false
+        ],
+        [
+         "What is measured",
+         false
+        ]
+       ],
+       "because": "Compared with no fire, or with a fire in another season? The answer can differ."
+      },
+      {
+       "ask": "What are the three parts of a broad question?",
+       "answers": [
+        [
+         "Who or what, what about it, and where",
+         true
+        ],
+        [
+         "Who, when, and how many",
+         false
+        ],
+        [
+         "Problem, method, and result",
+         false
+        ]
+       ],
+       "because": "Population, Concept and Context are the official names."
+      }
+     ],
+     "sources": [
+      "jansen",
+      "morgan_peco",
+      "peters"
+     ]
+    },
+    {
+     "key": "kinds",
+     "title": "Five kinds of question",
+     "minutes": 6,
+     "aim": "see which kind of question you ask, and what it needs from you",
+     "text": [
+      "Not every question needs the same work. There are five kinds. The further down the list, the more you have to do to answer it well.",
+      "• **Describe**: What browse is there on the reserve?\n• **Explore**: What could decide where rhino feed?\n• **Relate**: Do rhino feed more where there is more *Euclea*?\n• **Compare**: Is there more browse in the riverine bush than on the plains?\n• **Cause**: Does thinning the bush lead to more browse for rhino?",
+      "The jump to the last one is the largest. That two things go together does not mean that one causes the other. Rhino may feed near *Euclea* because it grows close to water.",
+      "To show a cause, you need a comparison that rules out other reasons. Often that means measuring before and after, and also in a place where nothing changed.",
+      "Describing is not second-rate. For a place that nobody has studied, it is the honest first step. Just do not use a describing study to claim a cause.",
+      "Research that has to help with a decision, such as whether a reserve is suitable, is called **applied**. It is real research, as long as the question is asked as carefully as any other. “What can we do about poaching?” is a plan and not a question. “Which patrol times go together with fewer incidents?” is a question."
+     ],
+     "example": "A study at Mkhuze looked at whether black rhino use the land in the way that a model of carrying capacity expects. They did not. The kind of question is **relate**: do the places that the model ranks highest match the places where the rhino are?\n\nIt does not show why the rhino chose otherwise. That would be the next question.",
+     "try": {
+      "ask": "What kind is each of these? 1. How many warthogs are there? 2. Are there more warthogs near the lodge than far from it? 3. Does feeding at the lodge cause more warthogs there?",
+      "answer": "1. Describe. 2. Compare. 3. Cause.\n\nWith the numbers from question 2 alone you can't answer question 3. There may simply be more grass near the lodge."
+     },
+     "own": {
+      "ask": "Which kind is your question? What would you need to answer it?"
+     },
+     "questions": [
+      {
+       "ask": "“Rhino were seen more often near thickets.” What may you conclude?",
+       "answers": [
+        [
+         "Rhino and thickets go together, but not why",
+         true
+        ],
+        [
+         "Thickets attract rhino",
+         false
+        ],
+        [
+         "Planting thickets will bring rhino",
+         false
+        ]
+       ],
+       "because": "There may be another reason, such as shade, water, or roads from which you can see them."
+      },
+      {
+       "ask": "Which question asks for a cause?",
+       "answers": [
+        [
+         "Does burning in August lead to more seedlings than burning in October?",
+         true
+        ],
+        [
+         "How many seedlings are there after a fire?",
+         false
+        ],
+        [
+         "In which month do most fires occur?",
+         false
+        ]
+       ],
+       "because": "“Lead to” is a claim about cause. That needs a comparison."
+      },
+      {
+       "ask": "Is “How can we stop erosion?” a good research question?",
+       "answers": [
+        [
+         "No, it asks for a plan. Ask what goes together with erosion",
+         true
+        ],
+        [
+         "Yes, because it is useful",
+         false
+        ],
+        [
+         "Yes, because it is short",
+         false
+        ]
+       ],
+       "because": "A plan can come out of the research, but you can't measure “how can we”."
+      }
+     ],
+     "sources": [
+      "jansen",
+      "maree",
+      "christie",
+      "rhino_habitat"
+     ]
+    },
+    {
+     "key": "test",
+     "title": "Is it good enough?",
+     "minutes": 7,
+     "aim": "test your question before you spend a year on it",
+     "text": [
+      "Before you start, test your question. Ten minutes now can save you months.",
+      "• **Short and clear.** Can someone who is no ecologist tell you what you will study?\n• **Open.** Is every answer possible?\n• **You can do it.** Do you have the time, the money, the permits and the animals?\n• **You can measure it.** “Suitable” is not a measure. Browse per hectare is.\n• **New.** Has it been answered well already?\n• **Worth it.** Who will do something with the answer?",
+      "The one about measuring catches most people. Words such as *healthy*, *suitable*, *degraded* and *success* mean something else to everyone. Write down what you will count or weigh when you say such a word.",
+      "**How do you know it is new?** Look in three places: in the papers, with people who know the subject, and at meetings where the newest work is told. Ask your supervisor straight out: is this any good, and has someone done it?",
+      "That someone did it before does not always end it. Was it in a place like yours? Is it old? Do the studies disagree? Each of these can be a good reason to look again.",
+      "**Do not make it too local.** “Browse in the northern camp of my reserve” interests your manager. “Browse for black rhino in semi-arid mopane veld” interests other reserves as well. You still do the work in your northern camp.",
+      "Most studies have one main question and two to four smaller ones. Each small question must help to answer the main one, and must be a question by itself."
+     ],
+     "example": "**Before:** Is Limpopo-Lipadi good for black rhino?\n\n“Good” can't be measured, and it only interests one reserve.\n\n**After:** How suitable is semi-arid mopane and riverine veld for black rhino, judged by browse, water and space?\n\n**Smaller questions:**\n1. What do published studies use to judge whether a place is suitable?\n2. How much browse is there in each type of veld?\n3. How does that compare with places where black rhino do well?",
+     "try": {
+      "ask": "Test this question with the six points: “Does tourism disturb wildlife?”",
+      "answer": "• Clear? Not yet: which tourism, and which animals?\n• Open? Yes.\n• Can you do it? Not all of it.\n• Can you measure it? “Disturb” must become something, such as how far an impala runs from a vehicle.\n• New? Not in this form.\n• Worth it? Yes.\n\n**Better:** At what distance do impala run from a game drive vehicle, and does this differ between busy and quiet roads?"
+     },
+     "own": {
+      "ask": "Test your question with the six points. What do you have to change?"
+     },
+     "questions": [
+      {
+       "ask": "“Is our veld healthy?” What do you do first?",
+       "answers": [
+        [
+         "Write down what you will measure when you say “healthy”",
+         true
+        ],
+        [
+         "Ask more people for their opinion",
+         false
+        ],
+        [
+         "Choose a longer study period",
+         false
+        ]
+       ],
+       "because": "Only then can someone else measure the same thing."
+      },
+      {
+       "ask": "Someone studied your question in 1995, in Kenya. Is yours still new?",
+       "answers": [
+        [
+         "It can be, if your place differs in a way that matters",
+         true
+        ],
+        [
+         "No, it has been answered",
+         false
+        ],
+        [
+         "Yes, because it is another country",
+         false
+        ]
+       ],
+       "because": "Another country alone is no reason. Other rain, soil or plants can be."
+      },
+      {
+       "ask": "How many smaller questions go with a main question?",
+       "answers": [
+        [
+         "About two to four",
+         true
+        ],
+        [
+         "As many as you can think of",
+         false
+        ],
+        [
+         "None, one question is enough",
+         false
+        ]
+       ],
+       "because": "Each one costs time. With too many, you answer none of them well."
+      },
+      {
+       "ask": "Why do you leave the name of your reserve out of the main question?",
+       "answers": [
+        [
+         "So that people elsewhere can use the answer as well",
+         true
+        ],
+        [
+         "Because it is a secret",
+         false
+        ],
+        [
+         "Because the title gets too long",
+         false
+        ]
+       ],
+       "because": "You say where you did it in the methods."
+      }
+     ],
+     "sources": [
+      "jansen",
+      "maree"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "searching",
+   "title": "Searching so that you miss little",
+   "text": "Find what is there, also what is in no database, and write it down so that someone else can do it again.",
+   "lessons": [
+    {
+     "key": "words",
+     "title": "The words, and how to join them",
+     "minutes": 7,
+     "aim": "build a search from your question",
+     "text": [
+      "A computer finds words, not ideas. It does not know that *black rhino*, *hook-lipped rhinoceros* and *Diceros bicornis* are the same animal. You have to tell it.",
+      "Take the parts of your question. For each part, write down every name you can think of: the common name, the scientific name, the old name, the American spelling, and singular and plural.",
+      "Then join them with [[boolean|AND and OR]]. **OR goes between names for the same thing.** That finds more. **AND goes between different parts.** That finds less.",
+      "(“black rhino*” OR “Diceros bicornis”) AND (habitat OR browse OR “carrying capacity”)",
+      "The quotation marks keep words together. In many databases a star stands for any ending, so *rhino* with a star behind it finds rhino, rhinos and rhinoceros.",
+      "Do not use a word for every part of your question. Each AND throws papers away. If you are not sure that every good paper mentions the country, leave the country out, and sort by hand later.",
+      "In this app you do not type AND and OR. In the first box you put what a paper **must** be about, with commas between names for the same thing. In the second box you put words of which **at least one** must be there."
+     ],
+     "picture": "Same thing: OR, finds more        Another part: AND, finds less",
+     "example": "**Question:** What is known about suitable habitat for black rhino?\n\n**Part 1:** black rhino, black rhinoceros, hook-lipped rhinoceros, Diceros bicornis\n**Part 2:** habitat, browse, forage, carrying capacity, home range, introduction, translocation, reintroduction\n\nThe setting “private reserves” is left out on purpose. Many good papers are about parks, and you can still learn from them.",
+     "try": {
+      "ask": "Write the names for: “What is known about wild dogs that leave a reserve?”",
+      "answer": "**Part 1:** wild dog, painted dog, painted wolf, Lycaon pictus\n**Part 2:** dispersal, escape, breakout, movement, boundary, fence, livestock conflict\n\nDid you have the scientific name, and the word dispersal? Those two find papers that everyday words miss."
+     },
+     "own": {
+      "ask": "Write every name you can think of for each part of your question."
+     },
+     "questions": [
+      {
+       "ask": "What goes between “bushbuck” and “Tragelaphus scriptus”?",
+       "answers": [
+        [
+         "OR",
+         true
+        ],
+        [
+         "AND",
+         false
+        ],
+        [
+         "NOT",
+         false
+        ]
+       ],
+       "because": "They are two names for one animal. Either is enough."
+      },
+      {
+       "ask": "Your search gives 9 000 papers. What helps?",
+       "answers": [
+        [
+         "Add a second part of your question with AND",
+         true
+        ],
+        [
+         "Add more names with OR",
+         false
+        ],
+        [
+         "Take away the quotation marks",
+         false
+        ]
+       ],
+       "because": "AND makes the pile smaller. The other two make it larger."
+      },
+      {
+       "ask": "Why is it risky to add the name of a country?",
+       "answers": [
+        [
+         "A good paper may only name the park",
+         true
+        ],
+        [
+         "Countries are not allowed in a search",
+         false
+        ],
+        [
+         "It makes the search too long",
+         false
+        ]
+       ],
+       "because": "“Kruger” does not contain “South Africa”. The computer does not know that it is there."
+      }
+     ],
+     "sources": [
+      "livoreil"
+     ]
+    },
+    {
+     "key": "places",
+     "title": "Where to search",
+     "minutes": 6,
+     "aim": "choose places to search, and know what each one misses",
+     "text": [
+      "No database has everything. In one test in environmental science, Google Scholar and Web of Science often gave quite different papers for the same search. If you use only one, you miss papers, and you will not know which.",
+      "• **OpenAlex and Zenodo**: free, very large. This app searches them for you.\n• **Scopus and Web of Science**: chosen journals, good tools. Your university pays for them.\n• **Sabinet**: many journals from southern Africa that the large ones do not have.\n• **Google Scholar**: finds a lot, also reports. But it does not show how it chooses, and next week it can give something else.",
+      "The people who tested Google Scholar say: use it as an extra, never alone. For reports, look at the first 200 to 300 results of a search in titles.",
+      "**In practice:** search in this app, and then in at least one that your library has. Save the results there as a [[ris|RIS file]], and bring it in at the search step. Papers that are double are taken out.",
+      "Languages matter as well. More than a third of the documents about nature conservation of one year were not in English. If you can read Afrikaans, German or Portuguese, search in it. If you can't, say so in your limits."
+     ],
+     "example": "A plan for black rhino:\n\n1. OpenAlex and Zenodo, through this app\n2. Scopus, through the university library, as a RIS file\n3. Sabinet, for journals from southern Africa\n4. Google Scholar, the first 200 titles, for reports\n5. The library of the Rhino Resource Center",
+     "try": {
+      "ask": "You study a fence in the Tuli area. Your library has only Scopus. Which places do you use?",
+      "answer": "This app (OpenAlex and Zenodo), Scopus through the library, and Google Scholar for reports. Then the websites of organisations that work there, and people who know the area.\n\nWrite down that you had no Web of Science. That is not a shame, it is information."
+     },
+     "own": {
+      "ask": "Where will you search? Which of these does your library have?"
+     },
+     "questions": [
+      {
+       "ask": "Why is one database not enough?",
+       "answers": [
+        [
+         "Each one has papers that the others miss",
+         true
+        ],
+        [
+         "One database can be offline",
+         false
+        ],
+        [
+         "A reader wants to see many names",
+         false
+        ]
+       ],
+       "because": "Tests show that the overlap can be small."
+      },
+      {
+       "ask": "When do you use Google Scholar?",
+       "answers": [
+        [
+         "As an extra, next to databases",
+         true
+        ],
+        [
+         "As the only place, because it has the most",
+         false
+        ],
+        [
+         "Never",
+         false
+        ]
+       ],
+       "because": "You can't repeat a search in it exactly, but it does find reports."
+      },
+      {
+       "ask": "You only read English. What do you do?",
+       "answers": [
+        [
+         "Say so in the limits of your review",
+         true
+        ],
+        [
+         "Nothing, because science is in English",
+         false
+        ],
+        [
+         "Leave the subject alone",
+         false
+        ]
+       ],
+       "because": "A reader must know what you could not see."
+      }
+     ],
+     "sources": [
+      "scholar",
+      "livoreil",
+      "amano"
+     ]
+    },
+    {
+     "key": "test",
+     "title": "Test your search",
+     "minutes": 5,
+     "aim": "find out whether your search works, before you use it",
+     "text": [
+      "How do you know that your search is good? You can't see what you missed. But you can test it.",
+      "Make a [[test_list]]: five to ten papers that certainly belong in your review. Then look whether the search finds them.",
+      "Where do they come from? From your supervisor, from the reference list of a good paper, or from what you read before. **Not from the search itself.** Then it would always pass.",
+      "If one is missing, open it, and look at the title and the summary. Which word does it use that you do not have? Add that word, and try again.",
+      "Sometimes a paper is missing because it is not in that database at all. Then no word will help, and you need another place to search.",
+      "When all of them are found, you may go on. It does not prove that you have everything, but it is much better than hoping."
+     ],
+     "example": "**Test list:** eight papers. The search finds six.\n\nOne of the two that are missing speaks of *reintroduction*, while the search only has *introduction*. That word is added, and now it finds seven.\n\nThe other is a report that is in no database. For that there is the next lesson.\n\n(These numbers are made up, to show how it works.)",
+     "try": {
+      "ask": "You search for “elephant AND tree damage”. A paper you know has the title “Impact of Loxodonta africana on woody vegetation”. Why is it missing, and what do you add?",
+      "answer": "It uses the scientific name, and says *woody vegetation* instead of *trees*. Add: Loxodonta africana, woody vegetation, woody plants, and impact."
+     },
+     "own": {
+      "ask": "Which five papers must your search find? Who can you ask?"
+     },
+     "questions": [
+      {
+       "ask": "Your search misses a paper that you know. What do you do first?",
+       "answers": [
+        [
+         "See which words that paper uses",
+         true
+        ],
+        [
+         "Add the paper by hand and go on",
+         false
+        ],
+        [
+         "Take it off the list",
+         false
+        ]
+       ],
+       "because": "Adding only that one hides the problem. Others with the same words are missing as well."
+      },
+      {
+       "ask": "Where should the papers for the test not come from?",
+       "answers": [
+        [
+         "From the search that you are testing",
+         true
+        ],
+        [
+         "From your supervisor",
+         false
+        ],
+        [
+         "From a reference list",
+         false
+        ]
+       ],
+       "because": "A search always finds what it found."
+      },
+      {
+       "ask": "The search finds all eight papers. What do you know now?",
+       "answers": [
+        [
+         "It works for these, but it can still miss others",
+         true
+        ],
+        [
+         "That it is complete",
+         false
+        ],
+        [
+         "That there are only eight good papers",
+         false
+        ]
+       ],
+       "because": "It is a test, not a proof."
+      }
+     ],
+     "sources": [
+      "livoreil"
+     ]
+    },
+    {
+     "key": "grey",
+     "title": "What is in no database",
+     "minutes": 7,
+     "aim": "find reports and guidelines, and use them honestly",
+     "text": [
+      "Much of what people know about wildlife was never in a journal. It is in a report for a park, a thesis, or a guideline of a specialist group. This is called [[grey_literature]].",
+      "There are two kinds, and you look for them in different places. The first is **research that was never published**, such as a thesis. You find it in the libraries of universities. The second is **reports by people who do the work**, such as a management plan. You find it on the websites of organisations, or by asking.",
+      "Why bother? Research that found nothing is published less often. If you only read journals, things can look better than they are.",
+      "Work as carefully as in a database. Write down **where** you looked, **when**, and **how**: which part of the website, which years, which words. Otherwise nobody can check it.",
+      "**Follow the trail as well.** Take a good paper, and go through its reference list. Then look which newer papers refer to it. This is called [[snowballing]]. It finds papers that use words you did not think of.",
+      "Nobody checked a report before it came out, as happens with a journal. So ask yourself: who wrote it, and what for? Does it say how the numbers were made? If not, note that.",
+      "In your review, keep these apart from the papers that came from databases. The app does this for you, and shows both in the picture of how papers were chosen."
+     ],
+     "example": "**Place:** Rhino Resource Center\n**When:** 3 February\n**How:** went through every issue of Pachyderm from 2000, and searched the titles for *range expansion*, *introduction* and *suitability*\n**Found:** 6 documents, of which 2 were in the review already\n\n(The numbers are made up.)",
+     "try": {
+      "ask": "You look for what is known about boreholes on game reserves. Name three places outside the databases, and say how you would search each.",
+      "answer": "For example:\n1. The website of the parks authority: all management plans, looking for *water* and *borehole*.\n2. The library of a university with nature conservation: theses with *waterhole* or *water provision*.\n3. The reference lists of the five best papers.\n\nDid you say how, and not only where?"
+     },
+     "own": {
+      "ask": "Which organisations, websites or people have something about your subject?"
+     },
+     "questions": [
+      {
+       "ask": "What do you write down when you search a website?",
+       "answers": [
+        [
+         "Where, when and how you looked",
+         true
+        ],
+        [
+         "Only the address",
+         false
+        ],
+        [
+         "Only what you found",
+         false
+        ]
+       ],
+       "because": "Someone else must be able to do the same again."
+      },
+      {
+       "ask": "Why do you look for studies that were never published?",
+       "answers": [
+        [
+         "Studies that found nothing are published less often",
+         true
+        ],
+        [
+         "They are shorter to read",
+         false
+        ],
+        [
+         "They are always newer",
+         false
+        ]
+       ],
+       "because": "Without them, the picture is too rosy."
+      },
+      {
+       "ask": "A report gives a number of rhino, but not how they were counted. What do you do?",
+       "answers": [
+        [
+         "Use it with care, and say that the method is not given",
+         true
+        ],
+        [
+         "Use it like any other number",
+         false
+        ],
+        [
+         "Pretend you did not see it",
+         false
+        ]
+       ],
+       "because": "The reader can then decide how much it is worth."
+      }
+     ],
+     "sources": [
+      "grey",
+      "hirt",
+      "livoreil"
+     ]
+    },
+    {
+     "key": "record",
+     "title": "Write it all down",
+     "minutes": 5,
+     "aim": "keep a record that lets someone else repeat your search",
+     "text": [
+      "In six months you will not remember what you did today. Your examiner will ask. So write it down while you do it.",
+      "For every search: the date, the database, the exact words, the limits you set (such as the year), and how many papers you got.",
+      "Also keep the searches that you did **not** use. They show how you came to the last one.",
+      "Do all your last searches within a few weeks of each other. If more than a year goes by before you finish, search again for what is new.",
+      "This app keeps the record for the searches that you do in it, and puts it in a table. For another database you copy the search words yourself. Do it at once, together with the file."
+     ],
+     "example": "| 12 January | Scopus | TITLE-ABS-KEY((“black rhino*” OR “Diceros bicornis”) AND (habitat OR browse)) | from 1990 | 143 papers |\n\nThis is one line of a record. Everything that someone needs is in it. (The number is made up.)",
+     "try": {
+      "ask": "What is missing in this line: “Searched Web of Science for rhino habitat, found 80 papers”?",
+      "answer": "The date, the exact words with AND and OR, and whether there were limits, such as the years or the language."
+     },
+     "own": {
+      "ask": "Where will you keep your record, and who can see it if you are not there?"
+     },
+     "questions": [
+      {
+       "ask": "What must you write down for every search?",
+       "answers": [
+        [
+         "Date, place, exact words, limits, and number of papers",
+         true
+        ],
+        [
+         "Only the words",
+         false
+        ],
+        [
+         "Only the papers that you kept",
+         false
+        ]
+       ],
+       "because": "With one of these missing, nobody can do it again."
+      },
+      {
+       "ask": "You tried five searches, and used the last. What do you do with the other four?",
+       "answers": [
+        [
+         "Keep them in the record",
+         true
+        ],
+        [
+         "Remove them, or it looks untidy",
+         false
+        ],
+        [
+         "Add their papers as well",
+         false
+        ]
+       ],
+       "because": "They show that you did not simply pick the search with the nicest result."
+      },
+      {
+       "ask": "Your search is two years old when you hand in. What now?",
+       "answers": [
+        [
+         "Search again for what is new",
+         true
+        ],
+        [
+         "Nothing, because it was a good search",
+         false
+        ],
+        [
+         "Change the date",
+         false
+        ]
+       ],
+       "because": "In two years a lot can be published."
+      }
+     ],
+     "sources": [
+      "livoreil",
+      "tricco"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "choosing",
+   "title": "Choosing papers fairly",
+   "text": "From hundreds of papers to the ones that count, in a way that someone else would agree with.",
+   "lessons": [
+    {
+     "key": "rules",
+     "title": "Rules that work",
+     "minutes": 6,
+     "aim": "write rules that two people would use in the same way",
+     "text": [
+      "Imagine that you give your rules to a colleague, and leave the room. Would the same papers come out? If so, your rules are good. In books they are called [[eligibility]].",
+      "Write a rule for every part of your question, and a few about the paper itself:",
+      "• **Who or what:** black rhino, wild and not in a zoo\n• **What about it:** habitat, food, water, space, or moving them\n• **Where:** Africa\n• **Kind of document:** studies, reports and guidelines, but no news\n• **Language:** English and Afrikaans",
+      "Do not write *good papers* or *important papers*. Nobody can check that, and it opens the door to choosing what you like.",
+      "Try the rules on ten papers before you start. You will find one that you did not think of. Now you can still repair it.",
+      "Then fix them. Together with your question they are your [[protocol]], and it gets a date. If you have to change a rule later, that is allowed. Write down what, when, and why.",
+      "One rule that is never honest: leaving out papers because of what they **found**."
+     ],
+     "example": "**Weak:** Recent papers of good quality about rhino.\n\n**Strong:**\n• about black rhino that live in the wild\n• published from 1990\n• says something about habitat, food, water, space or an introduction\n• says where it was done\n• a study, thesis, report or guideline",
+     "try": {
+      "ask": "Make this rule better: “Relevant papers about fire.”",
+      "answer": "For example: *Measured what happened to grass or trees after a fire; in African savanna; says when the fire was; from 1980.*\n\nCan your colleague use it without phoning you?"
+     },
+     "own": {
+      "ask": "Write your rules. Read them as if you were someone else: is anything open to more than one meaning?"
+     },
+     "questions": [
+      {
+       "ask": "Which rule can someone else check?",
+       "answers": [
+        [
+         "The study was done in Africa",
+         true
+        ],
+        [
+         "The study is of good quality",
+         false
+        ],
+        [
+         "The study is important for my subject",
+         false
+        ]
+       ],
+       "because": "You can look it up in the paper. The other two are opinions."
+      },
+      {
+       "ask": "Halfway you see that you forgot theses. What do you do?",
+       "answers": [
+        [
+         "Change the rule, and write down when and why",
+         true
+        ],
+        [
+         "Leave them out, because rules are rules",
+         false
+        ],
+        [
+         "Add only the thesis that you found",
+         false
+        ]
+       ],
+       "because": "If you change a rule, it must count for all papers, also those you sorted already."
+      },
+      {
+       "ask": "Which reason for leaving a paper out is never right?",
+       "answers": [
+        [
+         "It found something else than the others",
+         true
+        ],
+        [
+         "It is about white rhino",
+         false
+        ],
+        [
+         "It was done in a zoo",
+         false
+        ]
+       ],
+       "because": "Then you would be choosing the answer."
+      }
+     ],
+     "sources": [
+      "frampton",
+      "peters"
+     ]
+    },
+    {
+     "key": "steps",
+     "title": "In two rounds",
+     "minutes": 6,
+     "aim": "sort quickly first, and carefully after that",
+     "text": [
+      "You do not read three hundred papers. You sort in two rounds.",
+      "**Round one: title and summary.** Half a minute for each. It clearly fits, it clearly does not, or you are not sure. **Not sure stays in.** A summary is short, and what you need may be in the paper itself.",
+      "**Round two: the whole paper.** Now you check every rule. Start with the methods. There you see the quickest where it was done, and with which animals.",
+      "If a paper drops out in round two, write down **why**, with one reason from your list. In round one you do not have to.",
+      "You will not be able to get every paper. That is not a reason to forget it. Count it separately, as “could not get”. Ask your library first, and then the author. Most authors are glad to send it.",
+      "In the end you show it all in a [[flow_diagram]]. The numbers have to add up: what comes in at the top is either left out somewhere, or is there at the bottom.",
+      "Get tired? Stop, and go on tomorrow. The app keeps your place."
+     ],
+     "picture": "Found  →  without doubles  →  sorted by title  →  read  →  in the review",
+     "example": "212 found\n− 30 doubles = **182** to sort\n− 157 left out by title and summary = **25** to read\n− 2 that could not be got = **23** read\n− 9 left out (5 wrong place, 4 not about habitat) = **14** in the review\n\n(The numbers are made up. Check them: they add up.)",
+     "try": {
+      "ask": "Title: “Notes on large mammals of the Shashe area”. The summary says nothing about rhino. What do you do in round one?",
+      "answer": "Not sure, so it stays. *Large mammals* can include rhino. In round two you see it in a minute."
+     },
+     "own": {
+      "ask": "How many papers can you sort in an hour, and how many hours do you have? Is your search small enough for that?"
+     },
+     "questions": [
+      {
+       "ask": "In round one you are not sure. What do you do?",
+       "answers": [
+        [
+         "Keep it for round two",
+         true
+        ],
+        [
+         "Leave it out",
+         false
+        ],
+        [
+         "Read the whole paper at once",
+         false
+        ]
+       ],
+       "because": "It costs little to look later. If you leave it out now, you never see it again."
+      },
+      {
+       "ask": "When must you write down why a paper is left out?",
+       "answers": [
+        [
+         "In round two, after you saw the whole paper",
+         true
+        ],
+        [
+         "In round one, for every paper",
+         false
+        ],
+        [
+         "Never, the number is enough",
+         false
+        ]
+       ],
+       "because": "A reader wants to know why papers that were close did not make it."
+      },
+      {
+       "ask": "You can't get a paper anywhere. Where does it go?",
+       "answers": [
+        [
+         "It is counted separately, as “could not get”",
+         true
+        ],
+        [
+         "It is left out, without a word",
+         false
+        ],
+        [
+         "It counts as “does not fit”",
+         false
+        ]
+       ],
+       "because": "You do not know whether it fits. Say that."
+      }
+     ],
+     "sources": [
+      "frampton",
+      "page"
+     ]
+    },
+    {
+     "key": "alone",
+     "title": "If you work alone",
+     "minutes": 7,
+     "aim": "know what you miss when you work alone, and make it smaller",
+     "text": [
+      "Real systematic reviews have two people who sort everything, without seeing what the other chose. You probably do it alone. You may, but you must know what that costs.",
+      "In studies of this, one person missed a median of 5 out of every 100 papers that belonged in the review. In one trial it was 13 out of 100. With two people it was about 3. People with experience missed less.",
+      "**Four things help:**",
+      "• **When in doubt, keep it.** What you leave out in the first round, you do not see again.\n• **Sort a part again** after at least two weeks, without looking at what you chose.\n• **Ask someone.** Someone else who sorts fifty of the same papers finds what you overlook.\n• **Follow the reference lists.** What you missed often turns up there.",
+      "How well do two rounds agree? The percentage is easy: 46 of 50 the same is 92%. But part of that is luck. If you both leave out almost everything, you agree most of the time without thinking. [[kappa|Cohen's kappa]] takes the luck away.",
+      "Kappa has a trap. If almost every paper is left out, it can be low although you hardly differ. So always give both: the percentage and kappa. There is no mark at which you pass.",
+      "More useful than the number are the papers on which you differed. Look at them. Is a rule not clear? Repair it.",
+      "**What you may write:** *One person chose the papers. A sample was sorted a second time.* **What you may not write:** *two reviewers*, or *a systematic review*."
+     ],
+     "example": "You sort 60 papers again after three weeks. You choose the same for 55 of them. That is **92%**.\n\nOf the five that differ, four are about rhino that were moved, but the paper says nothing about habitat. The rule was not clear. You add: *papers about moving rhino count if they describe the place*. Then you look at all such papers again.\n\n(The numbers are made up.)",
+     "try": {
+      "ask": "Write two sentences for your methods about sorting alone.",
+      "answer": "For example: *One person sorted the titles and summaries, and read the papers that were kept. To check this, a random sample of 60 papers was sorted again after three weeks; the choices agreed on 92% (kappa 0.78). Papers may have been missed, because no second person sorted all of them.*"
+     },
+     "own": {
+      "ask": "Who could sort fifty papers for you? When will you ask?"
+     },
+     "questions": [
+      {
+       "ask": "What do you do with a paper when you are in doubt, and work alone?",
+       "answers": [
+        [
+         "Keep it for the next round",
+         true
+        ],
+        [
+         "Leave it out, or it will be too much",
+         false
+        ],
+        [
+         "Toss a coin",
+         false
+        ]
+       ],
+       "because": "If you leave it out, nobody is there to catch it."
+      },
+      {
+       "ask": "You left out 95 of 100 papers, and so did your colleague, almost the same ones. Kappa is low. What does it mean?",
+       "answers": [
+        [
+         "Perhaps not much. Look at the percentage as well",
+         true
+        ],
+        [
+         "You both worked badly",
+         false
+        ],
+        [
+         "You have to start again",
+         false
+        ]
+       ],
+       "because": "With so few papers kept, a few differences pull kappa down."
+      },
+      {
+       "ask": "Why do you wait two weeks before you sort again?",
+       "answers": [
+        [
+         "Or you remember what you chose",
+         true
+        ],
+        [
+         "Because it is a rule of the journal",
+         false
+        ],
+        [
+         "To give new papers time to come out",
+         false
+        ]
+       ],
+       "because": "If you remember, you check your memory and not your rules."
+      },
+      {
+       "ask": "What may you call a review that you did alone?",
+       "answers": [
+        [
+         "A scoping review or structured review, done by one person",
+         true
+        ],
+        [
+         "A systematic review",
+         false
+        ],
+        [
+         "A meta-analysis",
+         false
+        ]
+       ],
+       "because": "Say plainly that one person did it. That is honest, and it protects you."
+      }
+     ],
+     "sources": [
+      "waffenschmidt",
+      "gartlehner",
+      "feinstein",
+      "frampton"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "scoping",
+   "title": "The scoping review, from start to finish",
+   "text": "Show what is known, where, and what is missing. With black rhino as the example.",
+   "lessons": [
+    {
+     "key": "what",
+     "title": "What it is, and what it is not",
+     "minutes": 7,
+     "aim": "choose between a scoping review and a systematic review, and defend it",
+     "text": [
+      "You want to know whether a reserve suits black rhino. Has anyone studied that? Where? How did they judge it? What did nobody look at? These are questions for a [[scoping_review]].",
+      "It is a **map** of what is known. A [[systematic_review]] is more like a **verdict**: it takes one narrow question and says what the answer is, and how sure.",
+      "**Take a scoping review when** you want to know what has been studied and how, what people mean by a word, or where the gaps are. **Take a systematic review when** you want to know whether something works, or how large an effect is.",
+      "The price of the map is that it can't give a verdict. Even if twenty studies praise the same method, you may only say that it is used often. Not that it is right.",
+      "It is not a quick and easy version. You also need a plan, a full search, fixed rules, and a record. The difference is the question, not the care.",
+      "**What do you call it?** *Scoping review*. You will also meet *systematic map*, mostly in environmental science. It looks much like this one, but the rules for it ask for more than one reviewer. If you work alone, call yours a scoping review, and say that one person did it.",
+      "Some lecturers say that a review is not real research. Others disagree: you ask a question, collect data in a fixed way, and get an answer. Ask what your university accepts before you start."
+     ],
+     "picture": "Scoping review: what is there?        Systematic review: does it work?",
+     "example": "**For an MSc on black rhino at a reserve:** first a scoping review. What do studies use to judge a place? That gives you a list, such as browse, water, space, and other rhino.\n\nThen your own fieldwork: you measure those things on the reserve.\n\nThe review shows **what** you must measure, and why. The fieldwork gives the numbers.",
+     "try": {
+      "ask": "Your supervisor says: “Why not a systematic review?” What do you answer?",
+      "answer": "For example: *I do not ask whether one method works better. I ask which ones have been used, where, and what is missing. For that a scoping review is the right kind. I also work alone, and a systematic review needs two people.*"
+     },
+     "own": {
+      "ask": "Why does your question need a scoping review, or why not? Write what you would tell your supervisor."
+     },
+     "questions": [
+      {
+       "ask": "Which question suits a scoping review?",
+       "answers": [
+        [
+         "How have people judged whether habitat suits black rhino?",
+         true
+        ],
+        [
+         "Does feeding in winter lower the number of deaths?",
+         false
+        ],
+        [
+         "How much does thinning the bush raise the amount of grass?",
+         false
+        ]
+       ],
+       "because": "The other two ask for an effect. That needs a systematic review, or an experiment."
+      },
+      {
+       "ask": "Fifteen papers use method A, and two use method B. What may you write?",
+       "answers": [
+        [
+         "Method A is used more often",
+         true
+        ],
+        [
+         "Method A is better",
+         false
+        ],
+        [
+         "Method B should be left out",
+         false
+        ]
+       ],
+       "because": "Used often is not the same as right. You did not test that."
+      },
+      {
+       "ask": "You work alone. What do you call it?",
+       "answers": [
+        [
+         "A scoping review, done by one person",
+         true
+        ],
+        [
+         "A systematic map",
+         false
+        ],
+        [
+         "A systematic review",
+         false
+        ]
+       ],
+       "because": "The rules for the other two ask for more than one reviewer."
+      }
+     ],
+     "sources": [
+      "munn",
+      "campbell_big",
+      "arksey",
+      "james",
+      "maree"
+     ]
+    },
+    {
+     "key": "plan",
+     "title": "Make a plan, and let it be seen",
+     "minutes": 6,
+     "aim": "write a plan for your review on one page",
+     "text": [
+      "The plan is written before you search. It is called a [[protocol]]. One page is enough.",
+      "**What goes in:**",
+      "• the question, with its three parts\n• why it is needed\n• the rules for which papers count\n• where you will search, and the first version of the words\n• who sorts, and how you check it\n• the fields that you fill in for every paper\n• how you will show the results",
+      "Show it to your supervisor before you start. It is easier to change a page than a year of work.",
+      "You can also put it where everyone can see it, with a date. There are free websites for that, and your library knows them. Then nobody can say that you changed the rules afterwards. For a scoping review it is not a must, but a reader will ask whether there was a plan and where it can be seen.",
+      "You will want to change things on the way. In a scoping review that is normal, because you learn the subject as you go. The rule is simple: **change it openly**. Say what, when, and why."
+     ],
+     "example": "**Question:** What is known about how to judge whether habitat on private reserves in southern Africa is suitable for black rhino?\n**Why:** Rhino are moved to new places, and some places turn out to be less suitable.\n**Papers:** wild black rhino; Africa; from 1990; studies, theses, reports, guidelines.\n**Search:** OpenAlex, Zenodo, Scopus, Sabinet, the Rhino Resource Center.\n**Sorting:** one person; 60 papers again after three weeks; supervisor does 30.\n**Fields:** country, veld, study design, method, what was measured, criteria.\n**Results:** tables with counts, and a list of gaps.",
+     "try": {
+      "ask": "Which part of the example would a critical reader ask about first?",
+      "answer": "Probably *from 1990*. Why that year? Give a reason, such as: before that, few black rhino were moved to private land. If you have no reason, leave the limit out."
+     },
+     "own": {
+      "ask": "Write your plan in seven lines, as in the example."
+     },
+     "questions": [
+      {
+       "ask": "When do you write the plan?",
+       "answers": [
+        [
+         "Before the search",
+         true
+        ],
+        [
+         "After the search, when you know what there is",
+         false
+        ],
+        [
+         "At the end, with the methods",
+         false
+        ]
+       ],
+       "because": "Afterwards it is no plan, but a description of what happened."
+      },
+      {
+       "ask": "You want to add a field halfway. May you?",
+       "answers": [
+        [
+         "Yes, if you fill it in for all papers and write it down",
+         true
+        ],
+        [
+         "No, never",
+         false
+        ],
+        [
+         "Yes, for the papers that are left",
+         false
+        ]
+       ],
+       "because": "If only half of the papers have it, the counts are wrong."
+      },
+      {
+       "ask": "Who should see the plan first?",
+       "answers": [
+        [
+         "Your supervisor",
+         true
+        ],
+        [
+         "The examiner",
+         false
+        ],
+        [
+         "Nobody, until it is finished",
+         false
+        ]
+       ],
+       "because": "That hour can save you months."
+      }
+     ],
+     "sources": [
+      "peters",
+      "tricco",
+      "maree"
+     ]
+    },
+    {
+     "key": "chart",
+     "title": "Fill in the same fields for every paper",
+     "minutes": 7,
+     "aim": "choose fields that help you, and fill them in the same way each time",
+     "text": [
+      "Now you read. But you do not make a summary of each paper. You ask every paper the **same questions**, and write the answers in a table. That is [[charting]].",
+      "The fields come from your question. For each one, ask: **what will I do with it?** If you do not know, leave it out. Ten good fields are better than thirty that you get tired of.",
+      "There are two kinds. **Fields to count** have a short answer, such as country or type of veld. **Fields to describe** have a longer one, such as a value or a remark.",
+      "Always note the [[study_design]]. A reader has to see whether these are experiments, counts, models, or advice from experts. This app asks for it by itself.",
+      "**Three rules:**",
+      "• Write what the paper says, not what you think it means.\n• Write down the page. You will need to look again.\n• If it is not there, write **not reported**. Never leave it empty, or later you will not know whether you forgot it.",
+      "Try your fields on three to five papers that differ a lot. You will see at once which field is not clear. Agree with yourself on the words: is it *mopane*, *mopane veld* or *mopaneveld*? If you mix them, they are counted apart.",
+      "“Not reported” is a result too. If ten of fourteen papers do not say how they measured browse, that is something your reader must know."
+     ],
+     "example": "One line from a table, for a study in Kenya:\n\n**Country:** Kenya\n**Study design:** Model or map\n**Method:** a model that predicts where rhino are, checked with plots\n**Key measure:** 69% of the plots with rhino were predicted correctly\n**Criteria:** browse was the most important\n**Page of each answer:** noted next to it",
+     "try": {
+      "ask": "You study fences and antelope. Choose four fields to count and two to describe.",
+      "answer": "**Count:** country; kind of fence; animal; study design.\n**Describe:** what was measured, and the main result.\n\nFor each one, can you say what you will do with it?"
+     },
+     "own": {
+      "ask": "Which fields will you use, and what will you do with each?"
+     },
+     "questions": [
+      {
+       "ask": "A paper does not say in which season it was done. What do you fill in?",
+       "answers": [
+        [
+         "Not reported",
+         true
+        ],
+        [
+         "Leave it empty",
+         false
+        ],
+        [
+         "The season that is most likely",
+         false
+        ]
+       ],
+       "because": "Empty can also mean that you forgot. And a guess is not data."
+      },
+      {
+       "ask": "Which field is worth having?",
+       "answers": [
+        [
+         "Kind of veld, because you want to compare with your reserve",
+         true
+        ],
+        [
+         "Colour of the cover",
+         false
+        ],
+        [
+         "Number of authors",
+         false
+        ]
+       ],
+       "because": "You know what you will do with it."
+      },
+      {
+       "ask": "Why do you try the fields on a few papers first?",
+       "answers": [
+        [
+         "To see which fields are not clear",
+         true
+        ],
+        [
+         "To see if the papers are good",
+         false
+        ],
+        [
+         "To save time on the rest",
+         false
+        ]
+       ],
+       "because": "A field that you change after thirty papers costs you thirty papers of work."
+      },
+      {
+       "ask": "Why must the study design always be there?",
+       "answers": [
+        [
+         "It shows what the studies can prove",
+         true
+        ],
+        [
+         "The app wants it",
+         false
+        ],
+        [
+         "It makes the table look complete",
+         false
+        ]
+       ],
+       "because": "Ten counts and ten experiments are not the same evidence."
+      }
+     ],
+     "sources": [
+      "pollock",
+      "peters",
+      "rhino_model"
+     ]
+    },
+    {
+     "key": "gaps",
+     "title": "Count, and see what is missing",
+     "minutes": 7,
+     "aim": "turn your table into numbers, gaps, and an answer",
+     "text": [
+      "Your table is full. Now count: how many papers for each country, each type of veld, each study design? A small table or a simple graph says more than two pages of text.",
+      "One paper can count twice, if it was done in two countries. Then the numbers add up to more than the papers. That is fine, but say so.",
+      "**Then look for what is not there.** That is the hard part, because nobody points at an empty place. Lay two fields next to each other: country and design, or veld and method. Where is a zero that surprises you?",
+      "Not every zero is a [[gap]]. That nobody studied black rhino on an iceberg is no gap. Ask: should this be known, and does it matter to someone?",
+      "There are different kinds of gaps. **Place:** no study from your kind of veld. **Method:** everyone counts browse, but in ten different ways. **Subject:** nobody looked at water. **Time:** all studies lasted one season.",
+      "**Watch your words.** You count papers, not truth. “Most studies use browse” is a result. “Browse is the most important” is not, however many studies say it.",
+      "Last, answer your question in a few sentences: what is known, where and how it was studied, and what is missing. The gap leads straight to your own research."
+     ],
+     "example": "| | Park | Private reserve |\n| Count | 6 | 2 |\n| Model | 4 | 0 |\n| Before and after | 1 | 0 |\n\n**What you see:** no model was made for a private reserve. Only one study measured before and after.\n**Does it matter?** Yes. Private reserves are smaller and fenced, and a model from a large park may not hold there.\n\n(The numbers are made up.)",
+     "try": {
+      "ask": "Nine of ten studies about a plant were done in the wet season. Write one sentence with the gap, and one with why it matters.",
+      "answer": "*Only one of the ten studies was done in the dry season. That matters, because in the dry season there is the least food, and that decides how many animals a place can feed.*"
+     },
+     "own": {
+      "ask": "Which gap do you expect? What would change if someone filled it?"
+     },
+     "questions": [
+      {
+       "ask": "12 of 15 studies are from parks, and none from private reserves. What is this?",
+       "answers": [
+        [
+         "A gap, if private reserves differ in a way that matters",
+         true
+        ],
+        [
+         "Proof that private reserves are not suitable",
+         false
+        ],
+        [
+         "A mistake in your search",
+         false
+        ]
+       ],
+       "because": "You do have to say what the difference is, such as fences and size."
+      },
+      {
+       "ask": "What may you write after counting?",
+       "answers": [
+        [
+         "Browse is measured in most of the studies",
+         true
+        ],
+        [
+         "Browse is the most important factor",
+         false
+        ],
+        [
+         "Water does not matter",
+         false
+        ]
+       ],
+       "because": "Counting shows what was studied, and not what is true."
+      },
+      {
+       "ask": "The numbers for countries add up to 18, but there are 15 papers. Is that wrong?",
+       "answers": [
+        [
+         "No, if some papers were done in more than one country",
+         true
+        ],
+        [
+         "Yes, there is a counting error",
+         false
+        ],
+        [
+         "Yes, remove the doubles",
+         false
+        ]
+       ],
+       "because": "Write one sentence about it below the table."
+      },
+      {
+       "ask": "How do you find a gap?",
+       "answers": [
+        [
+         "Lay two fields next to each other, and look for the zeros",
+         true
+        ],
+        [
+         "Read the papers again",
+         false
+        ],
+        [
+         "Ask which subject is popular",
+         false
+        ]
+       ],
+       "because": "Then ask of each zero if it matters."
+      }
+     ],
+     "sources": [
+      "pollock",
+      "campbell_big",
+      "james"
+     ]
+    },
+    {
+     "key": "report",
+     "title": "Write it up",
+     "minutes": 6,
+     "aim": "put your scoping review together, with everything that a reader expects",
+     "text": [
+      "There is a list of what must be in a scoping review: PRISMA-ScR. It has 22 points, of which two only count if you judged the studies. Many journals ask for it, and examiners like it. You can meet all of it alone.",
+      "**In the title:** say that it is a scoping review.\n**Introduction:** the problem, why this review, and the question with its three parts.\n**Methods:** the plan and what changed; the rules; where and when you searched, with the full words; how you sorted; the fields.\n**Results:** the picture of how papers were chosen; what the papers are like; the counts; the gaps.\n**Discussion:** what it means, the limits, and what should be studied next.",
+      "The app writes the part about methods for you, from what you really did. It also gives you the list, and says where each point is and what you still have to write.",
+      "**Be the first to name your limits.** One person did it. These databases were not searched. Only English was read. If you say it yourself, it is honesty. If the examiner finds it, it is a mistake.",
+      "Do not put the papers one after the other (“Smith found… Jones found…”). Write about one subject at a time, and let the papers speak together."
+     ],
+     "example": "**List:** *Study A measured browse in plots. Study B measured browse from tracks. Study C used satellite images.*\n\n**Together:** *Browse was measured in three ways: in plots, along tracks, and from satellite images. Only one study compared them, so it is not known whether the values can be put side by side.*",
+     "try": {
+      "ask": "Write the title and the first two sentences for a scoping review about water points and elephant.",
+      "answer": "**Title:** Water points and elephant in southern African savanna: a scoping review\n\n*Water points are used to spread elephant over a reserve, but they can also lead to damage around the water. This review shows what has been studied about this, where and how, and what is still missing.*"
+     },
+     "own": {
+      "ask": "Write the title and the first two sentences of your review."
+     },
+     "questions": [
+      {
+       "ask": "Which list do you use for a scoping review?",
+       "answers": [
+        [
+         "PRISMA-ScR",
+         true
+        ],
+        [
+         "The one of the journal's best paper",
+         false
+        ],
+        [
+         "None, everyone does it differently",
+         false
+        ]
+       ],
+       "because": "It was made for this kind of review."
+      },
+      {
+       "ask": "Where do you say that you worked alone?",
+       "answers": [
+        [
+         "In the methods, and again in the limits",
+         true
+        ],
+        [
+         "Nowhere, unless they ask",
+         false
+        ],
+        [
+         "In the thanks at the front",
+         false
+        ]
+       ],
+       "because": "A reader has to know it to judge your work."
+      },
+      {
+       "ask": "What is wrong with “Smith found this. Jones found that. Nel found something else”?",
+       "answers": [
+        [
+         "It is a list, and the reader has to do the thinking",
+         true
+        ],
+        [
+         "It has too many names",
+         false
+        ],
+        [
+         "The sentences are too short",
+         false
+        ]
+       ],
+       "because": "Say what they have in common, and where they differ."
+      }
+     ],
+     "sources": [
+      "tricco",
+      "pautasso",
+      "page"
+     ]
+    }
+   ]
+  },
+  {
+   "key": "proposal",
+   "title": "Your research proposal, and your supervisor",
+   "text": "From the question to a plan that a university can say yes to.",
+   "lessons": [
+    {
+     "key": "outline",
+     "title": "What a proposal is for",
+     "minutes": 6,
+     "aim": "say what is in a proposal, and which parts you do not need",
+     "text": [
+      "A proposal answers four things for people who do not know you: **what** you will do, **why** it matters, **how** you will do it, and whether you **can**. If one is missing, the answer is no.",
+      "It is a plan and not a promise. In the field things go differently. But without a plan you do not notice that you have gone astray.",
+      "**The parts that you nearly always need:**",
+      "• the problem and why it matters\n• what is known, and the gap\n• the aim, and the questions\n• where, when and how you will work\n• how you will work out the results\n• permits and ethics\n• limits\n• time and money",
+      "Every university has its own form, with its own names and order. **Get that form first.** Then put your work in it, and not the other way round.",
+      "Books about research are often written for people who study people. They spend many pages on *paradigms*, *ontology* and *epistemology*: how you think the world is, and how you can know it. In fieldwork on plants and animals you mostly take for granted that the world is there and can be measured. If your form asks for it, one short paragraph is enough.",
+      "It is different when you also talk to people, such as landowners, guides or neighbours. Then those chapters do matter, and you should read about them."
+     ],
+     "example": "In four lines:\n\n**What:** find out how suitable the veld on a private reserve is for black rhino.\n**Why:** rhino are moved to new places, and some do not suit them.\n**How:** a scoping review of what others used to judge a place, and then measuring those things in the field.\n**Can I:** I work on the reserve, I have the vehicle, and I need two dry seasons.",
+     "try": {
+      "ask": "Your proposal has a problem, an aim, methods and a list of references. Which important things are missing?",
+      "answer": "What is known already, with the gap. How you will work out the results. Permits and ethics. The limits. Time and money."
+     },
+     "own": {
+      "ask": "Write your proposal in four lines: what, why, how, and can I."
+     },
+     "questions": [
+      {
+       "ask": "What do you do before you write a single word?",
+       "answers": [
+        [
+         "Get the form and the rules of your university",
+         true
+        ],
+        [
+         "Write the introduction",
+         false
+        ],
+        [
+         "Make a title page",
+         false
+        ]
+       ],
+       "because": "They decide the order, the length and the names."
+      },
+      {
+       "ask": "You only measure plants. How much do you write about paradigms?",
+       "answers": [
+        [
+         "A short paragraph, if the form asks for it",
+         true
+        ],
+        [
+         "A full chapter",
+         false
+        ],
+        [
+         "At least five pages",
+         false
+        ]
+       ],
+       "because": "It matters much more when you study what people think or do."
+      },
+      {
+       "ask": "Which four things must a proposal answer?",
+       "answers": [
+        [
+         "What, why, how, and whether you can do it",
+         true
+        ],
+        [
+         "Who, when, where, and how much it costs",
+         false
+        ],
+        [
+         "Title, aim, method, and references",
+         false
+        ]
+       ],
+       "because": "Reviewers say no if one of these is missing."
+      }
+     ],
+     "sources": [
+      "maree",
+      "moon"
+     ]
+    },
+    {
+     "key": "aim",
+     "title": "Aim, reason, and questions that fit together",
+     "minutes": 6,
+     "aim": "write an aim and questions that belong together",
+     "text": [
+      "**The aim** is one sentence. Start with: *The aim of this study is to…* Then take a verb that says what you will do: *describe*, *compare*, *assess*, *test*. Not *look into* or *think about*.",
+      "In that one sentence there is also: what you study, and where. More is not needed.",
+      "**The main question** is the aim, with a question mark. If they do not say the same, one of them is wrong.",
+      "**The smaller questions** cut it into pieces that you can do. Two to four. Each can be answered by itself, and together they answer the main one. Use the **same words** everywhere. If you say *suitable* in one and *good quality* in the next, the reader thinks that they are two things.",
+      "**The reason** says why it is worth doing. It has two sides: why it matters to you, and why it matters to others. The strongest reason comes from the literature: something is missing, or studies disagree.",
+      "**A guess that you can test** is called a hypothesis. You need one if you test something, not if you describe. In ecology it helps to write down more than one, such as: *rhino are there because of the food*, or *because of the water*. Then you measure what tells them apart, and you do not fall in love with your own idea."
+     ],
+     "example": "**Aim:** The aim of this study is to assess how suitable the veld on a semi-arid private reserve is for black rhino.\n\n**Main question:** How suitable is the veld on a semi-arid private reserve for black rhino?\n\n**Smaller questions:**\n1. Which criteria do published studies use for suitable veld?\n2. What does each type of veld on the reserve score on these criteria?\n3. How does that compare with places where black rhino live?\n\n*Suitable* and *veld* come back everywhere. That is on purpose.",
+     "try": {
+      "ask": "Make an aim, a main question and two smaller questions about gemsbok and salt licks.",
+      "answer": "**Aim:** to compare how often gemsbok visit natural and artificial salt licks in the dry season.\n**Main question:** How often do gemsbok visit natural and artificial salt licks in the dry season?\n1. How many visits a night does each kind of lick get?\n2. How long does a visit to each kind last?"
+     },
+     "own": {
+      "ask": "Write your aim, your main question, and two to four smaller questions. Do the same words come back?"
+     },
+     "questions": [
+      {
+       "ask": "Which aim is the best?",
+       "answers": [
+        [
+         "The aim of this study is to compare the amount of browse in three types of veld",
+         true
+        ],
+        [
+         "This study will look into browse",
+         false
+        ],
+        [
+         "The aim is to understand rhino better",
+         false
+        ]
+       ],
+       "because": "You know what will be done, and when it is finished."
+      },
+      {
+       "ask": "The aim says “assess”, and the main question asks “why”. What is wrong?",
+       "answers": [
+        [
+         "They do not say the same thing",
+         true
+        ],
+        [
+         "Nothing, that is allowed",
+         false
+        ],
+        [
+         "“Assess” is not a real word",
+         false
+        ]
+       ],
+       "because": "To assess is to judge how something is. “Why” asks for a cause."
+      },
+      {
+       "ask": "Why do you write down more than one guess?",
+       "answers": [
+        [
+         "So that you look for what tells them apart",
+         true
+        ],
+        [
+         "To be right in any case",
+         false
+        ],
+        [
+         "Because one looks poor",
+         false
+        ]
+       ],
+       "because": "With only one, you easily see what you hope to see."
+      }
+     ],
+     "sources": [
+      "maree",
+      "jansen",
+      "betini"
+     ]
+    },
+    {
+     "key": "method",
+     "title": "How you will do it",
+     "minutes": 8,
+     "aim": "plan fieldwork that can answer your question",
+     "text": [
+      "For every small question: **what** do you measure, **where**, **how many**, **when**, and **how** do you work it out? Make a table with one line for each question. If you can't fill in a line, you can't answer that question.",
+      "**Compare with something.** Measuring only after a change says little, because you do not know what was there before, or what would have happened anyway. The best is before and after, and also in a place where nothing changed. Studies show that a weak design stays wrong, also with more data. You are then only more sure of a wrong answer.",
+      "**Count real samples.** Fifty plots in one burnt camp are not fifty fires. It is one fire, measured well. This mistake has a name, *pseudoreplication*. In a well-known count, about half of the field experiments that used statistics had made it.",
+      "What if you have only one reserve? Then you can still do good work. Say plainly that your results are about this reserve, and do not pretend that they hold for all of Africa.",
+      "**Choose your plots by a rule,** at random or on a fixed grid. Not next to the road because it is easy, and not where it looks nice.",
+      "**Do not see too much in numbers from others.** The size of a home range depends on how it was measured. When black rhino in one park seemed to use more and more space, a new look showed that the way of measuring had changed as well.",
+      "Do a small try-out first, of one or two days. You will see that it takes twice as long as you thought. Better now than halfway."
+     ],
+     "example": "| Small question | What | Where and how many | When | Work out |\n| Score of each type of veld | browse up to 2 m, water, slope | 30 plots at random in each of 4 types | end of the dry season | mean and spread for each type |\n\nOne line for every question. This one is made up, but each part is filled in.",
+     "try": {
+      "ask": "You want to know if a new waterhole changes the grass. What do you measure, where and when?",
+      "answer": "Grass cover **before** the water is there and **after**, near the new waterhole, and at the same distances from a place **without** water. More than one waterhole if you can. All in the same month of the year."
+     },
+     "own": {
+      "ask": "Make the line for your first small question: what, where and how many, when, and how you work it out."
+     },
+     "questions": [
+      {
+       "ask": "You burn one camp, and put out 40 plots in it. How many burnt places do you have?",
+       "answers": [
+        [
+         "One",
+         true
+        ],
+        [
+         "Forty",
+         false
+        ],
+        [
+         "It depends on the size of the plots",
+         false
+        ]
+       ],
+       "because": "The forty plots tell you a lot about that one fire, and nothing about other fires."
+      },
+      {
+       "ask": "You measure grass only after clearing. What do you miss?",
+       "answers": [
+        [
+         "What it was before, and what rain alone would have done",
+         true
+        ],
+        [
+         "Nothing, if you have enough plots",
+         false
+        ],
+        [
+         "The names of the grasses",
+         false
+        ]
+       ],
+       "because": "Without a comparison, you can't say that it came from the clearing."
+      },
+      {
+       "ask": "How do you choose where the plots go?",
+       "answers": [
+        [
+         "By a rule, such as at random or on a grid",
+         true
+        ],
+        [
+         "Where the veld looks typical",
+         false
+        ],
+        [
+         "Close to the road",
+         false
+        ]
+       ],
+       "because": "What looks typical to you is your opinion. The next person would choose otherwise."
+      },
+      {
+       "ask": "You have only one reserve. May you still do the study?",
+       "answers": [
+        [
+         "Yes, if you say that it is about this reserve",
+         true
+        ],
+        [
+         "No, that is never allowed",
+         false
+        ],
+        [
+         "Yes, and then it holds for all reserves",
+         false
+        ]
+       ],
+       "because": "Honest about how far it goes is better than not doing it."
+      }
+     ],
+     "sources": [
+      "christie",
+      "hurlbert",
+      "davies",
+      "rhino_range"
+     ]
+    },
+    {
+     "key": "honest",
+     "title": "Permits, ethics and limits",
+     "minutes": 6,
+     "aim": "plan what you need permission for, and name your limits",
+     "text": [
+      "**Permission takes longer than fieldwork.** Start with it as soon as your question is clear. Ask three places: the government of the country where you work, the ethics committee of your university, and the owner of the land.",
+      "The rules differ for each country and each year, so this app does not list them. Ask the department that is responsible for wildlife, and your university, for the rules that count now. Get the answer in writing.",
+      "**Ethics is not only about people.** Also when you only watch animals, you can disturb them. For wild mammals there are published guidelines that ethics committees know. Follow them, and name them.",
+      "If you interview people, they must know what it is for, agree of their own free will, and be able to stop. Do not write down names that you do not need.",
+      "**Rhino are a special case.** Do not write where they are, not in a thesis, not on a map, and not in the details of a photo. Agree with the reserve and your supervisor what may be made public, before you start.",
+      "**Two words that are often mixed up.** *Delimitations* are borders that you choose: one reserve, only the dry season. *Limitations* are weaknesses that you can't help: a drought, or one person who sorts. Give the reason for the first, and say what you do about the second."
+     ],
+     "example": "**Borders that I chose:** one reserve, because I work there and know it. End of the dry season, because then there is the least food.\n\n**Weaknesses:** there is only one reserve, so the results are about this one. One dry season can be unusual, so I compare its rain with the years before.\n\n**Permission:** asked in January, needed by May.",
+     "try": {
+      "ask": "Name one border that you choose, and one weakness, for a study of birds at a dam.",
+      "answer": "**Border:** only waterbirds, because they depend on the dam.\n**Weakness:** the counts are in the morning, so birds that come at night are missed. What to do: count on two nights as well."
+     },
+     "own": {
+      "ask": "Which permissions do you need, from whom, and when must you have them? Which borders do you choose, and what are your weaknesses?"
+     },
+     "questions": [
+      {
+       "ask": "You only watch animals, without catching them. Do you need ethics approval?",
+       "answers": [
+        [
+         "Ask your university. Often you do",
+         true
+        ],
+        [
+         "No, watching is always allowed",
+         false
+        ],
+        [
+         "Only if you take photos",
+         false
+        ]
+       ],
+       "because": "You can disturb animals by being there. Each university has its own rules."
+      },
+      {
+       "ask": "“I only work in the dry season, because then food is scarce.” What is this?",
+       "answers": [
+        [
+         "A border that you chose (a delimitation)",
+         true
+        ],
+        [
+         "A weakness (a limitation)",
+         false
+        ],
+        [
+         "A result",
+         false
+        ]
+       ],
+       "because": "You chose it, and you give the reason."
+      },
+      {
+       "ask": "Your thesis has a map of where the rhino were seen. What is wrong?",
+       "answers": [
+        [
+         "It can help poachers",
+         true
+        ],
+        [
+         "Nothing, a thesis needs maps",
+         false
+        ],
+        [
+         "The scale is missing",
+         false
+        ]
+       ],
+       "because": "A thesis is public. Agree beforehand what can be shown."
+      }
+     ],
+     "sources": [
+      "maree",
+      "sikes"
+     ]
+    },
+    {
+     "key": "review",
+     "title": "The chapter with the literature",
+     "minutes": 7,
+     "aim": "write a chapter that makes the case for your research",
+     "text": [
+      "This chapter has one job: to show that your question is still open, and that it matters. When the reader is finished, he should think: *yes, someone must look into that*.",
+      "**Order it by subject, and not by author.** Make a table with the subjects down the side and the papers along the top. Fill in what each paper says about each subject. Then write one part for each **row**. That gives a [[synthesis]], and a list is no longer possible.",
+      "**Be fair.** Also use papers that do not agree with you. Leaving them out is not honest, and your examiner knows them.",
+      "**New and old.** You need the newest work, to show that you are up to date. But the paper with which it all began belongs there too, even if it is from 1984.",
+      "Work like a funnel: from wide to narrow. First the world, then the region, then your kind of place, then the gap. The last sentence of the chapter leads into your aim.",
+      "**In your own words.** Read a part, close the paper, and write what you remember. Then look whether it is right. If you write with the paper open and change a few words, it is still copying, even with the name behind it."
+     ],
+     "example": "**As a list:** *Buk and Knight (2010) studied the diet of black rhino. Morgan et al. (2009) studied habitat use at Mkhuze.*\n\n**By subject:** *How much browse there is does not tell everything. In each of three arid parks, three plant species made up more than 65% of what black rhino ate, and how common a plant was explained only part of the choice (Buk and Knight 2010). At Mkhuze, rhino did not use the land in the order that a model of carrying capacity gave (Morgan et al. 2009). To judge a new place, it is therefore not enough to measure how much browse there is.*\n\nThe second one says something. The last sentence is yours.",
+     "try": {
+      "ask": "Put these together in two sentences: A found more birds near water in Namibia. B found the same in Kenya. C found no difference in a wet year.",
+      "answer": "For example: *In two dry areas there were more birds near water (A, B). In a wet year this difference was gone (C), which suggests that water mainly matters when it is scarce.*"
+     },
+     "own": {
+      "ask": "Which three or four subjects will your chapter have? What is the last sentence, just before your aim?"
+     },
+     "questions": [
+      {
+       "ask": "How do you order the chapter?",
+       "answers": [
+        [
+         "By subject",
+         true
+        ],
+        [
+         "By year",
+         false
+        ],
+        [
+         "One paper after the other",
+         false
+        ]
+       ],
+       "because": "Then the reader sees what is known about each subject, and where studies differ."
+      },
+      {
+       "ask": "A good paper says the opposite of what you expect. What do you do?",
+       "answers": [
+        [
+         "Use it, and write about the difference",
+         true
+        ],
+        [
+         "Leave it out",
+         false
+        ],
+        [
+         "Put it in the list of references only",
+         false
+        ]
+       ],
+       "because": "Often the difference is where your own question starts."
+      },
+      {
+       "ask": "How do you avoid copying?",
+       "answers": [
+        [
+         "Close the paper, write it down, and then check",
+         true
+        ],
+        [
+         "Change every third word",
+         false
+        ],
+        [
+         "Put the author's name behind it",
+         false
+        ]
+       ],
+       "because": "With the paper open, your sentence follows the one of the author."
+      },
+      {
+       "ask": "What does the last part of the chapter lead to?",
+       "answers": [
+        [
+         "The gap, and then your aim",
+         true
+        ],
+        [
+         "A summary of all papers",
+         false
+        ],
+        [
+         "The list of references",
+         false
+        ]
+       ],
+       "because": "The whole chapter works towards that point."
+      }
+     ],
+     "sources": [
+      "pautasso",
+      "maree",
+      "rhino_browse",
+      "rhino_habitat"
+     ]
+    },
+    {
+     "key": "supervisor",
+     "title": "The first talk with a supervisor",
+     "minutes": 6,
+     "aim": "go to a supervisor well prepared",
+     "text": [
+      "*I want to do an MSc about rhino* gives a supervisor nothing to answer. Show that you have thought about it.",
+      "**Take one page with you:** the problem in two sentences, your question, what you have found so far, how you want to do it, and what you already have, such as a reserve, data or a vehicle.",
+      "Read two or three papers of this person first, and say how your idea fits with them.",
+      "**Ask as well.** You will work together for two years or more:",
+      "• How often do we meet, and how do you like to get work?\n• How long do you need to read a chapter?\n• Do you accept a scoping review as part of the degree?\n• What was a good thesis that you supervised? May I see it?\n• Who pays for fieldwork?\n• When we publish, whose names are on it?",
+      "Do not wait until it is perfect. A supervisor who says “this is too wide” in the first talk saves you half a year.",
+      "Write down what you agreed, and send it the same day. *This is how I understood it. Is that right?* It is polite, and it prevents trouble later.",
+      "What makes supervision work has not been studied very well. But one thing comes back everywhere: say what you expect of each other, early."
+     ],
+     "example": "*Dear Professor …*\n\n*I work on a private reserve in the Tuli area, and would like to do an MSc on how suitable the veld is for black rhino. I read your paper on … and think that my idea fits with it, because …*\n\n*I have started a scoping review of how others judge a place, and put my question on one page (attached). The reserve gives me access, a vehicle and maps of the vegetation.*\n\n*Could I have half an hour of your time?*",
+     "try": {
+      "ask": "A supervisor says: “Nice, but too wide.” What do you ask?",
+      "answer": "*Which part would you take out first?* And: *What would be enough for an MSc?*\n\nThen you go home with something that you can do, and not only with a no."
+     },
+     "own": {
+      "ask": "Write your page: the problem, the question, what you found, how you want to do it, and what you have."
+     },
+     "questions": [
+      {
+       "ask": "What do you take to the first talk?",
+       "answers": [
+        [
+         "One page with your question and what you have",
+         true
+        ],
+        [
+         "A finished proposal of thirty pages",
+         false
+        ],
+        [
+         "Nothing, the supervisor will tell you",
+         false
+        ]
+       ],
+       "because": "It shows that you have thought, and leaves room to change it."
+      },
+      {
+       "ask": "What do you do after the talk?",
+       "answers": [
+        [
+         "Send a short note of what you agreed",
+         true
+        ],
+        [
+         "Wait for the next one",
+         false
+        ],
+        [
+         "Start right away with the fieldwork",
+         false
+        ]
+       ],
+       "because": "Then a misunderstanding shows at once."
+      },
+      {
+       "ask": "When do you ask if a scoping review counts for the degree?",
+       "answers": [
+        [
+         "In the first talk",
+         true
+        ],
+        [
+         "When it is finished",
+         false
+        ],
+        [
+         "Never, it is obvious",
+         false
+        ]
+       ],
+       "because": "Some universities see it as a chapter, others only as preparation."
+      }
+     ],
+     "sources": [
+      "maree",
+      "jansen"
+     ]
+    }
+   ]
+  }
+ ],
+ "sources": {
+  "jansen": "Jansen JD 2019. What is a research question and why is it important? In: Maree K (ed.), First Steps in Research, 3rd edition, pages 1-14. Van Schaik, Pretoria. ISBN 978 0 627 03708 5.",
+  "maree": "Maree K 2019. Planning a research proposal. In: Maree K (ed.), First Steps in Research, 3rd edition, pages 25-53. Van Schaik, Pretoria. ISBN 978 0 627 03708 5.",
+  "morgan_peco": "Morgan RL, Whaley P, Thayer KA, Schünemann HJ 2018. Identifying the PECO. Environment International 121: 1027-1031. https://doi.org/10.1016/j.envint.2018.07.015",
+  "peters": "Peters MDJ, Marnie C, Tricco AC et al. 2020. Updated methodological guidance for the conduct of scoping reviews. JBI Evidence Synthesis 18: 2119-2126. https://doi.org/10.11124/JBIES-20-00167",
+  "pollock": "Pollock D, Peters MDJ, Khalil H et al. 2023. Recommendations for the extraction, analysis, and presentation of results in scoping reviews. JBI Evidence Synthesis 21: 520-532. https://doi.org/10.11124/JBIES-22-00123",
+  "tricco": "Tricco AC, Lillie E, Zarin W et al. 2018. PRISMA extension for scoping reviews (PRISMA-ScR). Annals of Internal Medicine 169: 467-473. https://doi.org/10.7326/M18-0850",
+  "munn": "Munn Z, Peters MDJ, Stern C et al. 2018. Systematic review or scoping review? BMC Medical Research Methodology 18: 143. https://doi.org/10.1186/s12874-018-0611-x",
+  "arksey": "Arksey H, O'Malley L 2005. Scoping studies: towards a methodological framework. International Journal of Social Research Methodology 8: 19-32. https://doi.org/10.1080/1364557032000119616",
+  "james": "James KL, Randall NP, Haddaway NR 2016. A methodology for systematic mapping in environmental sciences. Environmental Evidence 5: 7. https://doi.org/10.1186/s13750-016-0059-6",
+  "campbell_big": "Campbell F, Tricco AC, Munn Z et al. 2023. Mapping reviews, scoping reviews, and evidence and gap maps: the same but different. Systematic Reviews 12: 45. https://doi.org/10.1186/s13643-023-02178-5",
+  "page": "Page MJ, McKenzie JE, Bossuyt PM et al. 2021. The PRISMA 2020 statement. BMJ 372: n71. https://doi.org/10.1136/bmj.n71",
+  "livoreil": "Livoreil B, Glanville J, Haddaway NR et al. 2017. Systematic searching for environmental evidence using multiple tools and sources. Environmental Evidence 6: 23. https://doi.org/10.1186/s13750-017-0099-6",
+  "scholar": "Haddaway NR, Collins AM, Coughlin D, Kirk S 2015. The role of Google Scholar in evidence reviews and its applicability to grey literature searching. PLoS ONE 10: e0138237. https://doi.org/10.1371/journal.pone.0138237",
+  "grey": "Haddaway NR, Bayliss HR 2015. Shades of grey: two forms of grey literature important for reviews in conservation. Biological Conservation 191: 827-829. https://doi.org/10.1016/j.biocon.2015.08.018",
+  "hirt": "Hirt J, Nordhausen T, Appenzeller-Herzog C, Ewald H 2023. Citation tracking for systematic literature searching: a scoping review. Research Synthesis Methods 14: 563-579. https://doi.org/10.1002/jrsm.1635",
+  "amano": "Amano T, González-Varo JP, Sutherland WJ 2016. Languages are still a major barrier to global science. PLoS Biology 14: e2000933. https://doi.org/10.1371/journal.pbio.2000933",
+  "frampton": "Frampton GK, Livoreil B, Petrokofsky G 2017. Eligibility screening in evidence synthesis of environmental management topics. Environmental Evidence 6: 27. https://doi.org/10.1186/s13750-017-0102-2",
+  "waffenschmidt": "Waffenschmidt S, Knelangen M, Sieben W et al. 2019. Single screening versus conventional double screening for study selection in systematic reviews. BMC Medical Research Methodology 19: 132. https://doi.org/10.1186/s12874-019-0782-0",
+  "gartlehner": "Gartlehner G, Affengruber L, Titscher V et al. 2020. Single-reviewer abstract screening missed 13 percent of relevant studies. Journal of Clinical Epidemiology 121: 20-28. https://doi.org/10.1016/j.jclinepi.2020.01.005",
+  "feinstein": "Feinstein AR, Cicchetti DV 1990. High agreement but low kappa: I. The problems of two paradoxes. Journal of Clinical Epidemiology 43: 543-549. https://doi.org/10.1016/0895-4356(90)90158-L",
+  "betini": "Betini GS, Avgar T, Fryxell JM 2017. Why are we not evaluating multiple competing hypotheses in ecology and evolution? Royal Society Open Science 4: 160756. https://doi.org/10.1098/rsos.160756",
+  "christie": "Christie AP, Amano T, Martin PA et al. 2019. Simple study designs in ecology produce inaccurate estimates of biodiversity responses. Journal of Applied Ecology 56: 2742-2754. https://doi.org/10.1111/1365-2664.13499",
+  "hurlbert": "Hurlbert SH 1984. Pseudoreplication and the design of ecological field experiments. Ecological Monographs 54: 187-211. https://doi.org/10.2307/1942661",
+  "davies": "Davies GM, Gray A 2015. Don't let spurious accusations of pseudoreplication limit our ability to learn from natural experiments. Ecology and Evolution 5: 5295-5304. https://doi.org/10.1002/ece3.1782",
+  "moon": "Moon K, Blackman D 2014. A guide to understanding social science research for natural scientists. Conservation Biology 28: 1167-1177. https://doi.org/10.1111/cobi.12326",
+  "sikes": "Sikes RS and the Animal Care and Use Committee of the American Society of Mammalogists 2016. Guidelines for the use of wild mammals in research and education. Journal of Mammalogy 97: 663-688. https://doi.org/10.1093/jmammal/gyw078",
+  "pautasso": "Pautasso M 2013. Ten simple rules for writing a literature review. PLoS Computational Biology 9: e1003149. https://doi.org/10.1371/journal.pcbi.1003149",
+  "swim": "Campbell M, McKenzie JE, Sowden A et al. 2020. Synthesis without meta-analysis (SWiM) in systematic reviews. BMJ 368: l6890. https://doi.org/10.1136/bmj.l6890",
+  "rhino_browse": "Buk KG, Knight MH 2010. Seasonal diet preferences of black rhinoceros in three arid South African national parks. African Journal of Ecology 48: 1064-1075. https://doi.org/10.1111/j.1365-2028.2010.01213.x",
+  "rhino_habitat": "Morgan S, Mackey RL, Slotow R 2009. A priori valuation of land use for the conservation of black rhinoceros (Diceros bicornis). Biological Conservation 142: 384-393. https://doi.org/10.1016/j.biocon.2008.10.033",
+  "rhino_model": "Lush L, Mulama M, Jones M 2015. Predicting the habitat usage of African black rhinoceros (Diceros bicornis) using random forest models. African Journal of Ecology 53: 346-354. https://doi.org/10.1111/aje.12192",
+  "rhino_range": "Plotz RD, Grecian WJ, Kerley GIH, Linklater WL 2016. Standardising home range studies for improved management of the critically endangered black rhinoceros. PLoS ONE 11: e0150571. https://doi.org/10.1371/journal.pone.0150571"
+ }
+}

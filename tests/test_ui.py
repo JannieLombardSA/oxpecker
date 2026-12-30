@@ -46,7 +46,10 @@ from oxpecker.model.store import Store
 from oxpecker.model.words import say
 from oxpecker.view import printing, theme
 from oxpecker.view.main_window import MainWindow
+from oxpecker.view.pages.lesson import Question
+from oxpecker.view.pages.record_form import PlaceForm, RecordForm
 from oxpecker.view.pages.source_form import SourceForm
+from oxpecker.view.pages.steps_chart import ChartForm
 from oxpecker.view.pages.string_form import StringForm
 from oxpecker.view.paper_card import PaperCard, PaperStrip
 from oxpecker.view.widgets import Card
@@ -1153,19 +1156,184 @@ class Windows(unittest.TestCase):
         self.assertEqual(again.year.text(), "2005")
         self.assertIn("van der Waal", again.authors.toPlainText())
 
-    def test_course(self):
-        """A lesson counts as done once its question was answered."""
+    def test_academy(self):
+        """Read a lesson, answer, and be asked again later."""
         self.w.go("learn")
         page = self.w.pages["learn"]
-        for i in range(page.vm.size):
-            page.open(i)
-            self.assertTrue(page.vm.text(i) and page.vm.source(i))
-        page.vm.finish(0)
-        self.assertEqual((page.vm.first(), page.vm.is_begun), (1, True))
+        self.shot("60-academy")
+        page.show_course("scoping")
+        self.shot("61-course")
+        for one in page.vm.courses:
+            for key, lesson in page.vm.lessons(one):
+                page.open(key)
+                self.assertTrue(page.vm.sources(lesson))
+                self.settle(1)
+        page.open("scoping/gaps")
+        self.shot("62-lesson")
+        page.verticalScrollBar().setValue(900)
+        self.shot("63-lesson-middle")
+        page.lesson.note.setPlainText("No study from fenced mopane.")
+        self._answer_all(page)
+        page.verticalScrollBar().setValue(9999)
+        self.shot("64-lesson-end")
+        self.assertTrue(page.vm.done("scoping/gaps"))
+        self.assertFalse(page.lesson.next.isHidden())
+        self.assertEqual(page.vm.due(), [])
+        progress = page.vm.progress
+        old = {k: [0, "2020-01-01"] for k in progress["questions"]}
+        page.vm._save(questions=old)
+        page.refresh()
+        self.shot("65-practice-ready")
+        page.practise()
+        self.shot("66-practice")
+        self._answer_all(page)
+        self.assertEqual(len(page.vm.due()), len(old) - 1)
+        page.show_words()
+        self.shot("67-words")
+        page.show_mine()
+        self.assertEqual(page.vm.mine()[0][1], "No study from fenced mopane.")
+        self.shot("68-mine")
+        page.show_mark()
+        self.shot("69-mark")
         self.w.go("home")
         self.assertEqual(
             self.w.pages["home"].learn_button.text(), say("home.learn_go_on")
         )
+
+    @staticmethod
+    def _answer_all(page):
+        """Give the right answer to every question on the page."""
+        for one in page.findChildren(Question):
+            for text, right in one.question["answers"]:
+                if right:
+                    one.choose(text, right)
+
+    def test_scoping_review(self):
+        """Walk through a scoping review, with a report added by hand."""
+        self.zenodo = True
+        self.w.go("guided")
+        page = self.w.pages["guided"]
+        page.start.kinds.choose(guided.MAP)
+        page.start.name.setText("Habitat for black rhino")
+        self.shot("70-kind")
+        page.start._create()
+        vm, review = page.vm, page.review
+        self.assertTrue(vm.is_map)
+        parts = ("black rhino", "suitable habitat", "on private reserves")
+        for box, text in zip(review.view.fields.values(), parts):
+            box.setText(text)
+        review.view._typed()
+        self.shot("71-pcc")
+        review.head.itemAt(1).widget()._follow("term:pcc")
+        self.settle(100)
+        box = review.head.itemAt(1).widget().box
+        self.assertTrue(box.isVisible())
+        for part in box.findChildren(QLabel):
+            # No line is cut off.
+            need = part.heightForWidth(part.width())
+            self.assertGreaterEqual(part.height(), need, part.text())
+        if SHOTS:
+            box.grab().save(f"{SHOTS}/72-explained.png")
+        box.close()
+        review.go("rules")
+        review.view.include.setPlainText("Wild black rhino in Africa")
+        vm.save(chart="Country\nVeld", chart_text="Criteria")
+        review.go("rules")
+        self.shot("73-rules")
+        review.page.verticalScrollBar().setValue(9999)
+        self.shot("73b-fields")
+        self.assertTrue(vm.fix_plan())
+        vm.skip("known_skip", "First look")
+        review.go("search")
+        vm.try_search("black rhino", "")
+        self.wait(lambda: vm.data["tries"])
+        self.settle(200)
+        self.assertTrue(vm.use_search())
+        form = PlaceForm(review, vm)
+        form.show()
+        form._save()
+        self.assertEqual(form.wrong.text(), say("place.need"))
+        self._picture(form, "74-place")
+        form.name.setText("Rhino Resource Center")
+        form.how.setPlainText("All issues of Pachyderm from 2000")
+        form._save()
+        self._by_hand(review, vm)
+        review.page.verticalScrollBar().setValue(9999)
+        self.shot("76-search-others")
+        self._choose_all(vm)
+        review.go("chart")
+        self.shot("77-chart")
+        for i, r in enumerate(guided.included(vm.records)):
+            form = ChartForm(r, vm, review)
+            form.show()
+            if not i:
+                form._save()
+                self.assertIn("Country", form.wrong.text())
+            form.fields[0].value.setCurrentIndex(1 + i % 3)
+            form.fields[1].value.setText("South Africa" if i else "Kenya")
+            form.fields[2].none.setChecked(True)
+            form.fields[3].value.setText("browse")
+            if not i:
+                self._picture(form, "78-chart-form")
+            form._save()
+            vm.fill_in(r["key"], form.answers())
+        self.assertFalse(vm.missing("chart"))
+        review.go("together")
+        self.shot("79-map")
+        review.view.fields["gaps"].setPlainText("No study in mopane.")
+        review.view.fields["answer"].setPlainText("Browse is used most.")
+        self.assertTrue(vm.reachable("report"))
+        review.go("report")
+        self.shot("80-report")
+        html = vm.report_html()
+        self.assertIn("Rhino Resource Center", html)
+        self.assertIn("PRISMA-ScR", html)
+        review.page.verticalScrollBar().setValue(700)
+        self.shot("81-report-flow")
+        self.w.lesson(vm.lesson_of("chart"))
+        self.assertEqual(self.w.pages["learn"].lesson.key, "scoping/chart")
+        self.w.go_back()
+        self.assertIs(self.w.stack.currentWidget(), page)
+
+    def _picture(self, form, name):
+        """Save a picture of a form."""
+        self.settle(100)
+        if SHOTS:
+            form.grab().save(f"{SHOTS}/{name}.png")
+
+    def _by_hand(self, review, vm):
+        """Type in a report, and then the same one again."""
+        for answer in (None, True, False):
+            form = RecordForm(review, vm, self.app)
+            form.name.setText("Guidelines for range expansion")
+            form.authors.setPlainText("Anderson, J")
+            form.year.setText("2018")
+            form.kind.choose("guideline")
+            form._is_same = lambda other, a=answer: a
+            if answer is None:
+                self.assertFalse(vm.namesake(form._facts()))
+                self._picture(form, "75-record")
+            else:
+                self.assertIn("Anderson", vm.namesake(form._facts()))
+            before = len(vm.records)
+            form._save()
+            added = len(vm.records) - before
+            self.assertEqual(added, 0 if answer else 1)
+        other = guided.flow(vm.data, vm.records)["groups"][guided.OTHER]
+        self.assertEqual((other["found"], other["doubles"]), (3, 1))
+
+    def _choose_all(self, vm):
+        """Keep everything that is not about white rhino, and use it."""
+        while vm.next_unsorted():
+            r = vm.next_unsorted()
+            white = "White" in r["paper"]["title"]
+            vm.sort(r["key"], guided.OUT if white else guided.KEEP)
+        vm.start_second_look("self")
+        while vm.next_unchecked():
+            r = vm.next_unchecked()
+            vm.second_look(r["key"], r["first"])
+        for r in guided.kept(vm.records):
+            vm.finish(r["key"], guided.INCLUDE)
 
     def test_setting_up_a_model(self):
         """The card shows how far the download is."""

@@ -32,7 +32,41 @@ _RIS = {
     "SP": "first",
     "EP": "last",
     "L1": "file",
+    "PB": "publisher",
 }
+# The kind of document in a RIS file -> our names. Any other is "other".
+_RIS_KINDS = {
+    "JOUR": "article",
+    "JFULL": "article",
+    "MGZN": "article",
+    "THES": "dissertation",
+    "RPRT": "report",
+    "GOVDOC": "report",
+    "BOOK": "book",
+    "EDBOOK": "book",
+    "CHAP": "book-chapter",
+    "ECHAP": "book-chapter",
+    "CONF": "conference-paper",
+    "CPAPER": "conference-paper",
+    "UNPB": "preprint",
+}
+# Words in the "type" of a CSV or BibTeX file -> our names. The first that is
+# found counts: "Book Chapter" is a chapter, "Review Article" an article.
+_KIND_WORDS = (
+    ("chapter", "book-chapter"),
+    ("inbook", "book-chapter"),
+    ("incollection", "book-chapter"),
+    ("book", "book"),
+    ("thesis", "dissertation"),
+    ("dissertation", "dissertation"),
+    ("guideline", "guideline"),
+    ("report", "report"),
+    ("proceeding", "conference-paper"),
+    ("conference", "conference-paper"),
+    ("article", "article"),
+    ("review", "article"),
+    ("journal", "article"),
+)
 # Column headings in CSV files -> our names, all in small letters
 _CSV = {
     "title": "title",
@@ -46,7 +80,24 @@ _CSV = {
     "link": "page",
     "authors": "authors",
     "author full names": "authors",
+    "publisher": "publisher",
+    "type": "type",
+    "document type": "type",
 }
+
+
+def _kind(text):
+    """Return our name for a kind of document.
+
+    Arguments:
+    text -- as a CSV or BibTeX file calls it, for example "Article"
+
+    Returns:
+    Our name, "other", or an empty text if the file does not say it.
+    """
+    low = text.strip().lower()
+    known = (kind for word, kind in _KIND_WORDS if word in low)
+    return next(known, "other" if low else "")
 
 
 def _paper(fields, name):
@@ -65,6 +116,9 @@ def _paper(fields, name):
     paper = basic_paper({"display_name": title})
     for k in ("abstract", "journal", "page", "volume", "issue"):
         paper[k] = " ".join(fields.get(k, "").split())
+    # A report has no journal, but it does have a publisher.
+    paper["journal"] = paper["journal"] or fields.get("publisher", "").strip()
+    paper["type"] = fields.get("type", "")
     paper["first"], paper["last"] = fields.get("first", ""), fields.get(
         "last", ""
     )
@@ -120,6 +174,8 @@ def _read_ris(text):
         if tag == "ER":
             records.append(now)
             now = {}
+        elif tag == "TY":
+            now["type"] = _RIS_KINDS.get(value.strip().upper(), "other")
         elif tag in ("AU", "A1"):
             now.setdefault("authors", []).append(value)
         elif tag in _RIS:
@@ -138,7 +194,8 @@ def _read_bib(text):
     """
     records = []
     # Each record starts with "@article{key,"
-    for part in re.split(r"(?m)^\s*@\w+\s*\{", text)[1:]:
+    parts = re.split(r"(?m)^\s*@(\w+)\s*\{", text)[1:]
+    for kind, part in zip(parts[::2], parts[1::2]):
         fields = {}
         # "title = {Black {Rhino} diet}," or "year = 2016,"
         pattern = (
@@ -150,6 +207,12 @@ def _read_bib(text):
                 {ord(c): None for c in "{}"}
             )
         fields["authors"] = fields.pop("author", "").split(" and ")
+        # A thesis names its school, and a report its institution.
+        places = ("publisher", "booktitle", "school", "institution")
+        fields["publisher"] = next(
+            (fields[p] for p in places if fields.get(p)), ""
+        )
+        fields["type"] = _kind(kind)
         records.append(fields)
     return records
 
@@ -173,6 +236,7 @@ def _read_csv(text):
         # Scopus separates authors with ";", some others with ","
         names = fields.get("authors", "")
         fields["authors"] = names.split(";" if ";" in names else ",")
+        fields["type"] = _kind(fields.get("type", ""))
         records.append(fields)
     return records
 

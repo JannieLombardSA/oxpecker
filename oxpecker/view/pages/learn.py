@@ -1,13 +1,12 @@
-"""VIEW: the short course."""
+"""VIEW: the Academy: courses, practice, and the difficult words."""
 
-from PyQt6.QtWidgets import QVBoxLayout
+from PyQt6.QtWidgets import QApplication, QLineEdit, QVBoxLayout
 
-from ...model.words import say
+from ...model.words import count, say
 from ...viewmodel.course_vm import CourseViewModel
 from ..widgets import (
     Card,
     Flow,
-    Fold,
     Meter,
     Page,
     badge,
@@ -16,12 +15,13 @@ from ..widgets import (
     label,
     rich_label,
     row,
-    set_role,
 )
+from .lesson import Lesson, Question
+from .mark import MarkView
 
 
 class LearnPage(Page):
-    """A list of lessons, or one lesson with a question at the end."""
+    """The list of courses, or what was opened from it."""
 
     def __init__(self, app, nav):
         """Make the page.
@@ -30,135 +30,206 @@ class LearnPage(Page):
         app -- the AppViewModel
         nav -- the main window
         """
-        super().__init__(780)
+        super().__init__(820)
         self.nav, self.vm = nav, CourseViewModel(app)
+        self.lesson = None  # the lesson that is open
         self.content = QVBoxLayout()
         self.content.setSpacing(14)
         self.box.addLayout(self.content)
         self.box.addStretch(1)
 
-    def refresh(self):
-        """Show the list of lessons."""
-        clear(self.content)
-        done, first = self.vm.done, self.vm.first()
-        n, of = len(done), self.vm.size
-        self.content.addWidget(label(say("learn.title"), "title"))
-        self.content.addWidget(label(say("learn.text")))
-        progress = label(say("learn.progress", n=n, of=of), "soft")
-        self.content.addLayout(row(Meter(n, of, 200), progress, None))
-        if first is None:
-            self.content.addWidget(self._finished())
-        for i, lesson in enumerate(self.vm.lessons):
-            self.content.addWidget(self._line(i, lesson, i in done, first))
-        self.top()
-
-    def _finished(self):
-        """Return the card for someone who did all lessons."""
-        go = button(
-            say("learn.finished_button"),
-            lambda: self.nav.go("guided"),
-            "main",
-            "guided",
-        )
-        return Card(
-            label(say("learn.finished_title"), "heading"),
-            label(say("learn.finished_text")),
-            row(go, None),
-            role="good",
-        )
-
-    def _line(self, i, lesson, done, first):
-        """Return the card of one lesson in the list.
+    def _start(self, back=True, action=None, words="learn.all"):
+        """Empty the page.
 
         Arguments:
-        i -- its number, from 0
-        lesson -- its content
-        done -- True if it is finished
-        first -- the number of the first lesson that is not finished
+        back -- True to put a way back at the top
+        action -- where it goes, or None for the list of courses
+        words -- the words on it
         """
-        tag = (
-            badge(say("learn.done"))
-            if done
-            else badge(say("learn.minutes", n=lesson["minutes"]), "soft")
-        )
-        go = button(
-            say("learn.again" if done else "learn.start"),
-            lambda: self.open(i),
-            "main" if i == first else "",
-        )
-        text = label(f"{i + 1}. {lesson['title']}", "heading")
-        line = row(text, tag, go)
-        line.setStretch(0, 1)
-        return Card(line)
+        clear(self.content)
+        self.lesson = None
+        if back:
+            go = button(say(words), action or self.refresh, "link", "back")
+            self.content.addLayout(row(go, None))
+        self.top()
 
-    def open(self, i):
+    # ---- the list ----
+    def refresh(self):
+        """Show the courses, and what there is to practise."""
+        self._start(back=False)
+        self.content.addWidget(label(say("learn.title"), "title"))
+        self.content.addWidget(label(say("learn.text")))
+        self.content.addLayout(
+            Flow(
+                button(say("learn.words"), self.show_words, "", "find"),
+                button(say("learn.mine"), self.show_mine, "", "summary"),
+                button(say("learn.mark"), self.show_mark, "", "done"),
+            )
+        )
+        ready = len(self.vm.due())
+        if ready:
+            go = button(say("learn.practise_go"), self.practise, "main")
+            self.content.addWidget(
+                Card(
+                    label(say("learn.practise_title"), "heading"),
+                    label(count("learn.practise_text", ready)),
+                    label(say("learn.practise_why"), "soft"),
+                    row(go, None),
+                    role="good",
+                )
+            )
+        self.content.addWidget(label(say("learn.courses"), "heading"))
+        for one in self.vm.courses:
+            self.content.addWidget(self._course_card(one))
+
+    def _course_card(self, one):
+        """Return the card of one course in the list.
+
+        Arguments:
+        one -- the course
+        """
+        n, of, minutes, first = self.vm.how_far(one)
+        words = "learn.start" if not n else "learn.go_on"
+        go = [
+            button(say("learn.open"), lambda: self.show_course(one["key"])),
+        ]
+        if first:
+            go.insert(0, button(say(words), lambda: self.open(first), "main"))
+        line = say("learn.course_line", n=n, of=of, minutes=minutes)
+        meter = row(Meter(n, of, 160), label(line, "soft"))
+        meter.setStretch(1, 1)
+        return Card(
+            label(one["title"], "heading"),
+            label(one["text"]),
+            meter,
+            Flow(*go),
+        )
+
+    # ---- one course, one lesson ----
+    def show_course(self, key):
+        """Show the lessons of a course.
+
+        Arguments:
+        key -- the name of the course
+        """
+        self._start()
+        one = next(c for c in self.vm.courses if c["key"] == key)
+        first = self.vm.how_far(one)[3]
+        self.content.addWidget(label(one["title"], "title"))
+        self.content.addWidget(label(one["text"]))
+        for i, (name, lesson) in enumerate(self.vm.lessons(one), 1):
+            done = self.vm.done(name)
+            minutes = say("learn.minutes", n=lesson["minutes"])
+            tag = badge(say("learn.done")) if done else badge(minutes, "soft")
+            go = button(
+                say("learn.again" if done else "learn.start"),
+                lambda k=name: self.open(k),
+                "main" if name == first else "",
+            )
+            line = row(label(f"{i}. {lesson['title']}", "heading"), tag, go)
+            line.setStretch(0, 1)
+            aim = rich_label(say("learn.aim") + self.vm.html(lesson["aim"]))
+            self.content.addWidget(Card(line, aim))
+
+    def open(self, key):
         """Show one lesson.
 
         Arguments:
-        i -- its number, from 0
+        key -- its name, for example "scoping/chart"
         """
-        clear(self.content)
-        lesson, of = self.vm.lessons[i], self.vm.size
-        n = say("learn.lesson", n=i + 1, of=of)
-        self.content.addWidget(label(n, "soft"))
-        self.content.addWidget(label(lesson["title"], "title"))
-        for part in self.vm.text(i):
-            self.content.addWidget(rich_label(part))
-        self.content.addWidget(label(lesson["picture"], "picture"))
-        self.content.addWidget(self._question(i, lesson))
-        more = say("learn.more")
-        source = rich_label(self.vm.source(i))
-        self.content.addWidget(Fold(more, more, source))
-        self.content.addLayout(
-            row(button(say("learn.all"), self.refresh, "link", "back"), None)
-        )
-        self.top()
+        course = key.split("/", maxsplit=1)[0]
 
-    def _question(self, i, lesson):
-        """Return the question at the end of a lesson.
+        def back():
+            """Go back to the course of this lesson."""
+            self.show_course(course)
 
-        Arguments:
-        i -- the number of the lesson, from 0
-        lesson -- its content
+        self._start(action=back, words="learn.to_course")
+        after = self.vm.after(key)
+        go_on = (lambda: self.open(after)) if after else back
+        self.lesson = Lesson(self.vm, key, go_on)
+        self.content.addWidget(self.lesson)
 
-        Returns:
-        A Card.
-        """
-        card = Card(
-            label(say("learn.check"), "heading"),
-            label(lesson["ask"], "strong"),
-        )
-        reply = label("")
-        last = i + 1 == self.vm.size
+    # ---- practice ----
+    def practise(self):
+        """Ask the next question that is ready."""
+        self._start()
+        self.content.addWidget(label(say("learn.practise_title"), "title"))
+        ready = self.vm.due()
+        if not ready:
+            done = label(say("learn.practise_done"))
+            self.content.addWidget(Card(done, role="good"))
+            return
+        name, question = ready[0]
         go_on = button(
-            say("learn.finish" if last else "learn.next"),
-            self.refresh if last else lambda: self.open(i + 1),
-            "main",
-            "next",
+            say("learn.practise_next"), self.practise, "main", "next"
         )
-        reply.hide()
         go_on.hide()
 
-        def choose(right):
-            """React to an answer.
+        def answered(right):
+            """Save the answer, and let the person go on.
 
             Arguments:
-            right -- True if it is the right one
+            right -- True if the answer was right
             """
-            word = say("learn.right" if right else "learn.wrong")
-            reply.setText(word + lesson["because"])
-            set_role(reply, "good" if right else "warn")
-            reply.show()
+            self.vm.practised(name, right)
             go_on.show()
-            self.vm.finish(i)
 
-        flow = Flow(
-            *(
-                button(text, lambda r=r: choose(r))
-                for text, r in self.vm.answers(i)
-            )
-        )
-        card.box.addLayout(flow)
-        card.box.addWidget(reply)
-        card.box.addLayout(row(go_on, None))
-        return card
+        text = count("learn.practise_text", len(ready))
+        self.content.addWidget(label(text, "soft"))
+        self.content.addWidget(Question(self.vm, question, answered))
+        self.content.addLayout(row(go_on, None))
+
+    # ---- words, own answers, marks ----
+    def show_words(self):
+        """Show every term that the app explains."""
+        self._start()
+        self.content.addWidget(label(say("learn.words"), "title"))
+        self.content.addWidget(label(say("learn.words_text")))
+        entry = QLineEdit(placeholderText=say("learn.words_find"))
+        found = QVBoxLayout()
+        found.setSpacing(10)
+
+        def draw(text=""):
+            """Show the terms with these letters in them.
+
+            Arguments:
+            text -- what was typed
+            """
+            clear(found)
+            for name, meaning, wrong in self.vm.words(text):
+                parts = [label(name, "heading"), label(meaning)]
+                if wrong:
+                    parts.append(label(say("ask.wrong") + wrong, "soft"))
+                found.addWidget(Card(*parts))
+
+        entry.textEdited.connect(draw)
+        self.content.addWidget(entry)
+        self.content.addLayout(found)
+        draw()
+
+    def show_mine(self):
+        """Show everything the person wrote about an own project."""
+        self._start()
+        self.content.addWidget(label(say("learn.mine"), "title"))
+        self.content.addWidget(label(say("learn.mine_text")))
+        mine = self.vm.mine()
+        if not mine:
+            none = label(say("learn.mine_none"))
+            self.content.addWidget(Card(none, role="warn"))
+            return
+        for asked, answer in mine:
+            self.content.addWidget(Card(label(asked, "strong"), label(answer)))
+        text = "\n\n".join(f"{asked}\n{answer}" for asked, answer in mine)
+
+        def copy():
+            """Copy everything, to paste it in a document."""
+            QApplication.clipboard().setText(text)
+            self.nav.tell(say("learn.copied"))
+
+        go = button(say("learn.mine_copy"), copy, "main", "save")
+        self.content.addLayout(row(go, None))
+
+    def show_mark(self):
+        """Let the person mark a draft."""
+        self._start()
+        self.content.addWidget(MarkView(self.vm))

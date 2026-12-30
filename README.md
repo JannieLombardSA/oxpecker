@@ -21,9 +21,13 @@ Find research papers, see whether they can be trusted, read them, and do a prope
 - **Projects.** Keep the papers, notes, quotes and summaries for one piece of work together. Every note shows who wrote it: you, the paper, or the model.
 - **Statements.** Write down what you want to say, and hang the sentences that support or contradict it under it, with page numbers. The app warns you when a statement rests on one paper, when papers contradict it, or when a paper behind it was retracted. It never says that a statement is true.
 - **References.** Choose a style, such as Harvard, APA, Vancouver, Chicago or that of a South African university or journal. There are more than 2,000. Copy one reference, the citation for in the text, or the whole list, or save an outline of your chapter for Word or LibreOffice.
-- **Guided review.** Ten steps from question to report, following the steps of a structured review, with a written record of every decision. Stop at any point and continue later.
+- **Guided review.** Ten steps from question to report, with a written record of every decision. Stop at any point and continue later. There are two kinds:
+  - a *structured review* takes one narrow question, judges how strong each paper is, and gives an answer;
+  - a *scoping review* takes a broad question, notes the same fields for every paper, and shows what has been studied and where the gaps are. It does not say what works.
+- **Reports and guidelines.** In a guided review, add what is in no database by hand or from a file, together with where, when and how you found it. The flow diagram keeps these apart from the papers that came from databases.
 - **Work with other databases.** Import reference lists (RIS, BibTeX, CSV) from Zotero, Scopus, Web of Science and others, and use or copy search strings for Scopus and Web of Science.
-- **Learn.** A 20-minute course on literature reviews, for people who have never done one.
+- **Academy.** Six courses with 31 lessons: what a review is, asking a question, searching, choosing papers fairly, the scoping review, and the research proposal. Every lesson has an example, something to try, a part for your own project, and questions that come back later. The sources are peer-reviewed papers and published books.
+- **Difficult words.** A term with a question mark is explained where it stands, with one click.
 
 ## Summaries in plain words (optional)
 
@@ -47,16 +51,16 @@ Explanations come from the app's own glossary first. Anything the model adds is 
 
 - It can't say whether research is good. "Nothing on record against it" is not a stamp of approval.
 - The match percentage shows how well a paper fits your words, not how good it is.
-- It searches OpenAlex and Zenodo only. For a thesis, also search a database such as Scopus and bring the results in at step 4.
+- It searches OpenAlex and Zenodo only, for journal articles and theses. Reports and guidelines have to be added by hand or from a file. For a thesis, also search a database such as Scopus and bring the results in at step 4.
 - It only downloads free, legal copies. If a website lets only people download, the paper opens in the built-in browser. The PDF you click there goes straight to your library.
 - It only opens science websites that it knows (`oxpecker/data/websites.json`), and blocks all others. Some small journals are not on the list yet. You can add one in Settings.
-- A guided review by one person is not a full systematic review, and the report says so.
+- A guided review by one person is not a full systematic review, and not a systematic map as the Collaboration for Environmental Evidence describes it. The report says so.
 
 ## Where the data comes from
 
 [Crossref](https://www.crossref.org) with the Retraction Watch database, [OpenAlex](https://openalex.org), [Unpaywall](https://unpaywall.org) and [Zenodo](https://zenodo.org), the open library run by CERN. Search words and DOIs are sent to them, and your email address if you fill it in. Papers, notes and decisions stay on your computer, in `~/.local/share/oxpecker` on Linux and `%LOCALAPPDATA%\Oxpecker\library` on Windows.
 
-The guided review follows the [CEE Guidelines](https://environmentalevidence.org/information-for-authors/) for environmental evidence. Its flow diagram is adapted from [PRISMA 2020](https://www.prisma-statement.org).
+The guided review follows the [CEE Guidelines](https://environmentalevidence.org/information-for-authors/) for environmental evidence. A scoping review follows the JBI guidance ([Peters et al. 2020](https://doi.org/10.11124/JBIES-20-00167), [Pollock et al. 2023](https://doi.org/10.11124/JBIES-22-00123)), and its report has the [PRISMA-ScR](https://doi.org/10.7326/M18-0850) checklist. The flow diagram is adapted from [PRISMA 2020](https://www.prisma-statement.org).
 
 References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett, with the styles of the [Citation Style Language](https://citationstyles.org) project.
 
@@ -71,7 +75,7 @@ References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) 
 | `oxpecker/model` | Data, checks and rules. No windows. |
 | `oxpecker/viewmodel` | What the pages can do |
 | `oxpecker/view` | The windows |
-| `oxpecker/lang` | Every word the person sees, the course and the glossary |
+| `oxpecker/lang` | Every word the person sees, the courses and the glossaries |
 | `oxpecker/resources` | Colours, sizes and style |
 
 - Run without installing: `python3 -m oxpecker`

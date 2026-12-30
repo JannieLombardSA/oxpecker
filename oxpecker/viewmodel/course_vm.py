@@ -1,73 +1,261 @@
-"""VIEW-MODEL: the short course, and how far the person is with it."""
+"""VIEW-MODEL: the Academy, and how far the person is with it."""
 
 import random
+from datetime import date
 
-from ..model import course
+from ..model import course, explain, practice
 from ..model.evidence import rich
+from ..model.words import raw, say, terms
 
 
 class CourseViewModel:
-    """The lessons and which ones are done."""
+    """The courses, what was done, and what comes back."""
 
     def __init__(self, app):
-        """Take the lessons.
+        """Take the courses.
 
         Arguments:
         app -- the AppViewModel
         """
         self.app = app
-        self.lessons = course.lessons()
+        self.courses = course.courses()
 
+    # ---- what was done ----
     @property
-    def size(self):
-        """Return how many lessons there are."""
-        return len(self.lessons)
+    def progress(self):
+        """Return what the person did, from the settings.
 
-    @property
-    def done(self):
-        """Return the numbers of the lessons that are finished, from 0."""
-        return set(self.app.store.settings["lessons"])
+        Returns:
+        A dictionary: "done" (names of lessons), "questions" (name -> [place,
+        date]), "own" (lesson -> text) and "marks".
+        """
+        saved = self.app.store.settings["academy"]
+        if not saved:
+            # Lessons that were done in a version before the Academy
+            first = course.keys(self.courses[0])
+            old = self.app.store.settings["lessons"]
+            saved = {"done": [first[i] for i in old if i < len(first)]}
+        return {"done": [], "questions": {}, "own": {}, "marks": []} | saved
+
+    def _save(self, **parts):
+        """Save parts of the progress.
+
+        Arguments:
+        parts -- the parts to change, by name
+        """
+        self.app.store.save_settings(academy=self.progress | parts)
 
     @property
     def is_begun(self):
-        """Return True if some lessons are done, but not all."""
-        return 0 < len(self.done) < self.size
+        """Return True if at least one lesson was done."""
+        return bool(self.progress["done"])
 
-    def first(self):
-        """Return the first lesson that is not finished, or None."""
-        return next((i for i in range(self.size) if i not in self.done), None)
-
-    def finish(self, i):
-        """Remember that a lesson is finished.
+    def done(self, key):
+        """Return True if a lesson was done.
 
         Arguments:
-        i -- its number, from 0
+        key -- its name
         """
-        self.app.store.save_settings(lessons=sorted(self.done | {i}))
+        return key in self.progress["done"]
 
-    def text(self, i):
-        """Return the paragraphs of a lesson as HTML.
+    def how_far(self, one):
+        """Return how far the person is with a course.
 
         Arguments:
-        i -- its number, from 0
-        """
-        return [course.html(part) for part in self.lessons[i]["text"]]
+        one -- the course
 
-    def source(self, i):
+        Returns:
+        (lessons done, all lessons, minutes, the first lesson to do or None).
+        """
+        names, done = course.keys(one), self.progress["done"]
+        left = [k for k in names if k not in done]
+        minutes = sum(x["minutes"] for x in one["lessons"])
+        return (
+            len(names) - len(left),
+            len(names),
+            minutes,
+            left[0] if left else None,
+        )
+
+    # ---- lessons ----
+    @staticmethod
+    def lessons(one):
+        """Return the lessons of a course as (name, lesson) pairs.
+
+        Arguments:
+        one -- the course
+        """
+        return list(zip(course.keys(one), one["lessons"]))
+
+    @staticmethod
+    def find(key):
+        """Return (course, place from 0, lesson) for the name of a lesson.
+
+        Arguments:
+        key -- for example "scoping/chart"
+        """
+        return course.find(key)
+
+    @staticmethod
+    def after(key):
+        """Return the name of the next lesson in the course, or None.
+
+        Arguments:
+        key -- the name of a lesson
+        """
+        one, i, _ = course.find(key)
+        return (course.keys(one) + [None])[i + 1]
+
+    @staticmethod
+    def html(text):
+        """Return a text of a lesson as HTML.
+
+        Arguments:
+        text -- with the simple marks for bold, slanted and terms
+        """
+        return course.html(text)
+
+    @staticmethod
+    def sources(lesson):
         """Return where a lesson comes from, as HTML.
 
         Arguments:
-        i -- its number, from 0
+        lesson -- the lesson
         """
-        return rich(self.lessons[i]["source"])
+        return "<br><br>".join(rich(s) for s in course.sources(lesson))
 
-    def answers(self, i):
+    def finish(self, key):
+        """Remember that a lesson is done, and plan its questions.
+
+        Arguments:
+        key -- its name
+        """
+        now = self.progress
+        _, _, lesson = course.find(key)
+        asked, today = dict(now["questions"]), date.today()
+        for i in range(len(lesson["questions"])):
+            # A question that is on its way already keeps its place.
+            asked.setdefault(f"{key}/{i}", practice.plan(0, today))
+        done = now["done"] + ([] if key in now["done"] else [key])
+        self._save(done=done, questions=asked)
+
+    # ---- questions ----
+    @staticmethod
+    def answers(question):
         """Return the answers to choose from, as (words, right) pairs.
 
         They are in another order each time, so the place says nothing.
 
         Arguments:
-        i -- the number of the lesson, from 0
+        question -- the question
         """
-        answers = self.lessons[i]["answers"]
-        return random.sample(answers, len(answers))
+        return random.sample(question["answers"], len(question["answers"]))
+
+    def due(self):
+        """Return the questions that are ready, as (name, question) pairs."""
+        out = []
+        for name in practice.due(self.progress["questions"]):
+            key, i = name.rsplit("/", 1)
+            try:
+                asked = course.find(key)[2]["questions"]
+            except KeyError:
+                continue  # the lesson is gone in this version
+            if int(i) < len(asked):
+                out.append((name, asked[int(i)]))
+        return out
+
+    def practised(self, name, right):
+        """Save how a question went, and when it comes back.
+
+        Arguments:
+        name -- the name of the question
+        right -- True if the answer was right
+        """
+        asked = dict(self.progress["questions"])
+        asked[name] = practice.answered(asked[name], right, date.today())
+        self._save(questions=asked)
+
+    # ---- the person's own project ----
+    def own(self, key):
+        """Return what the person wrote in a lesson.
+
+        Arguments:
+        key -- the name of the lesson
+        """
+        return self.progress["own"].get(key, "")
+
+    def write(self, key, text):
+        """Save what the person wrote in a lesson.
+
+        Arguments:
+        key -- the name of the lesson
+        text -- the text
+        """
+        self._save(own=self.progress["own"] | {key: text})
+
+    def mine(self):
+        """Return everything the person wrote, in the order of the courses.
+
+        Returns:
+        A list of (what was asked, the answer).
+        """
+        own = self.progress["own"]
+        return [
+            (lesson["own"]["ask"], own[key].strip())
+            for one in self.courses
+            for key, lesson in self.lessons(one)
+            if own.get(key, "").strip()
+        ]
+
+    # ---- difficult words ----
+    @staticmethod
+    def words(find=""):
+        """Return all terms that the app can explain.
+
+        Arguments:
+        find -- letters that must be in the term, or an empty text
+
+        Returns:
+        A list of (term, meaning, what is often misunderstood).
+        """
+        every = [(t["title"], t["text"], t["wrong"]) for t in terms().values()]
+        every += [(t["title"], t["text"], t["watch"]) for t in explain.all()]
+        low = find.strip().lower()
+        found = [t for t in every if low in t[0].lower()]
+        return sorted(found, key=lambda t: t[0].lower())
+
+    # ---- marking a draft ----
+    def marks(self):
+        """Return the parts of a draft, with the person's marks.
+
+        Returns:
+        A list of dictionaries: name, weight, ask, score and note.
+        """
+        saved = self.progress["marks"]
+        parts = saved or raw("mark.parts")
+        return [{"ask": "", "score": 0, "note": ""} | p for p in parts]
+
+    def mark(self, parts):
+        """Save the marks. An empty list brings the example back.
+
+        Arguments:
+        parts -- as from marks()
+        """
+        self._save(marks=parts)
+
+    @staticmethod
+    def total(parts):
+        """Work out the mark for the whole draft.
+
+        Arguments:
+        parts -- as from marks()
+
+        Returns:
+        The words for the total, and a warning if the weights do not add up
+        to 100, or an empty text.
+        """
+        weights = sum(p["weight"] for p in parts)
+        points = sum(p["weight"] * p["score"] for p in parts)
+        whole = round(points / weights) if weights else 0
+        wrong = "" if weights == 100 else say("mark.weights", n=weights)
+        return say("mark.total", n=whole), wrong

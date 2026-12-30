@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from PyQt6.QtCore import QByteArray, QSize
-from PyQt6.QtGui import QIcon, QPixmap
+from PyQt6.QtGui import QColor, QIcon, QPalette, QPixmap
 
 ROOT = Path(__file__).resolve().parent.parent
 _THEME = json.loads((ROOT / "resources" / "theme.json").read_text("utf-8"))
@@ -34,6 +34,10 @@ def apply(app, look):
     """
     _look["name"] = look if look in ("light", "dark") else "light"
     style = (ROOT / "resources" / "theme.qss").read_text("utf-8")
+    # A style sheet can't give links in a text their colour.
+    paint = app.palette()
+    paint.setColor(QPalette.ColorRole.Link, QColor(colour("accent")))
+    app.setPalette(paint)
     app.setStyleSheet(
         style.format(
             **_THEME["sizes"],

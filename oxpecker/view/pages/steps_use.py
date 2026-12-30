@@ -36,6 +36,8 @@ OVERALL = ("strong", "some", "weak")
 class JudgeStep(Step):
     """The papers in the review, each with a form."""
 
+    words = "guided.judge"  # where its words are in the language file
+
     def build(self):
         """Put the parts of the step on the page."""
         self.list = QVBoxLayout()
@@ -48,7 +50,7 @@ class JudgeStep(Step):
         clear(self.list)
         records = self.vm.included()
         if not records:
-            text = label(say("guided.judge.none"))
+            text = label(say(f"{self.words}.none"))
             self.list.addWidget(Card(text, role="warn"))
             return
         done = sum(ready for _, ready in records)
@@ -58,8 +60,8 @@ class JudgeStep(Step):
         )
         for r, ready in records:
             go = button(
-                say("guided.read.change" if ready else "guided.judge.open"),
-                lambda r=r: self._open(r),
+                say("guided.read.change" if ready else f"{self.words}.open"),
+                lambda r=r: self.open(r),
                 "" if ready else "main",
             )
             buttons = [go]
@@ -75,12 +77,20 @@ class JudgeStep(Step):
             card = Card(*paper_head(r["paper"], 3))
             warn_about(card, r["paper"], self.app.state(r["paper"]))
             if ready:
-                card.box.addWidget(label(r["notes"]["result"]))
-                card.box.addWidget(label(say("guided.judge.done"), "good"))
+                card.box.addWidget(label(self.summary(r)))
+                card.box.addWidget(label(say(f"{self.words}.done"), "good"))
             card.box.addLayout(Flow(*buttons))
             self.list.addWidget(card)
 
-    def _open(self, record):
+    def summary(self, record):
+        """Return what was noted about a paper, in one line.
+
+        Arguments:
+        record -- one record of the review
+        """
+        return record["notes"]["result"]
+
+    def open(self, record):
         """Open the form of a paper.
 
         Arguments:

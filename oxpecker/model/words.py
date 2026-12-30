@@ -6,11 +6,16 @@ that file with another name.
 """
 
 import json
+import re
 from functools import lru_cache
+from html import escape
 from pathlib import Path
 
 LANGUAGE = "en-GB"
 FOLDER = Path(__file__).resolve().parent.parent / "lang"
+# "[[kappa]]" or "[[kappa|Cohen's kappa]]": a term with a question mark
+_TERM = re.compile(r"\[\[(\w+)(?:\|([^\]]+))?\]\]")
+TERM_LINK = "term:"  # how the link of a question mark starts
 
 
 @lru_cache(maxsize=None)
@@ -74,3 +79,44 @@ def count(key, number, **parts):
     """
     form = "one" if number == 1 else "many"
     return say(f"{key}.{form}", n=f"{number:,}".replace(",", " "), **parts)
+
+
+def terms():
+    """Return all terms that the app explains, by name."""
+    return load(f"terms.{LANGUAGE}")["terms"]
+
+
+def has_terms(text):
+    """Return True if a text has terms with a question mark.
+
+    Arguments:
+    text -- words from the language file
+    """
+    return bool(_TERM.search(text))
+
+
+def marked(text, safe=False):
+    """Turn the marks around terms into links with a question mark.
+
+    Arguments:
+    text -- words with terms such as [[kappa]] or [[kappa|other words]]
+    safe -- True if the text is HTML already
+
+    Returns:
+    HTML. A click on such a link gives TERM_LINK and the name of the term.
+    """
+
+    def link(m):
+        """Return the link for one term.
+
+        Arguments:
+        m -- the match
+        """
+        shown = m.group(2) or escape(terms()[m.group(1)]["title"].lower())
+        if not m.group(2) and terms()[m.group(1)]["title"].isupper():
+            shown = shown.upper()  # "PCC" stays as it is
+        return f'<a href="{TERM_LINK}{m.group(1)}">{shown}&nbsp;<b>?</b></a>'
+
+    if not safe:
+        text = escape(text, quote=False).replace("\n", "<br>")
+    return _TERM.sub(link, text)

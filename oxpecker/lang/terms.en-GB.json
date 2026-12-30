@@ -1,0 +1,194 @@
+{
+ "about": "What the app explains when someone clicks a term. In any text, [[kappa]] or [[kappa|other words]] puts a question mark there. words: hard words that may not stand in the app without one. lesson: course/lesson.",
+ "terms": {
+  "scoping_review": {
+   "title": "Scoping review",
+   "text": "A review that shows what has been studied about a broad question, where, and how. It also shows what is missing.",
+   "why": "It is a good first step before your own research, because it shows where the gaps are.",
+   "example": "What is known about suitable habitat for black rhino, and in which countries was it studied?",
+   "wrong": "It can't say what works best. For that you need a systematic review.",
+   "lesson": "scoping/what",
+   "words": []
+  },
+  "systematic_review": {
+   "title": "Systematic review",
+   "text": "A review of all studies on one narrow question, in which two or more people choose and judge the studies by fixed rules.",
+   "why": "It gives the most reliable answer to “does this work?”.",
+   "example": "Does moving rhinos in larger groups lower the number that die?",
+   "wrong": "One careful person can follow the same steps, but can't call it a full systematic review.",
+   "lesson": "scoping/what",
+   "words": []
+  },
+  "pcc": {
+   "title": "PCC",
+   "text": "Three parts of a broad question: Population (who or what), Concept (what about it) and Context (where, or in what setting).",
+   "why": "It tells you which papers belong in a scoping review.",
+   "example": "Population: black rhino. Concept: habitat suitability. Context: private reserves in southern Africa.",
+   "wrong": "It is not meant for a question about the effect of something. For that there is PICO.",
+   "lesson": "question/parts",
+   "words": [
+    "PCC"
+   ]
+  },
+  "pico": {
+   "title": "PICO",
+   "text": "Four parts of a question about an effect: who or what is studied, what is done to it, what it is compared with, and what is measured. If nobody does it on purpose, such as a drought, it is called PECO.",
+   "why": "It makes sure that your question can be answered by measuring something.",
+   "example": "Bushveld, clearing, no clearing, grass cover.",
+   "wrong": "You do not have to use these words in your thesis. The four parts just have to be there.",
+   "lesson": "question/parts",
+   "words": [
+    "PICO",
+    "PECO"
+   ]
+  },
+  "protocol": {
+   "title": "Protocol",
+   "text": "The plan of a review: the question, the rules, where you will search and what you will note. It is written before you start.",
+   "why": "It stops you from changing the rules to get the answer you like.",
+   "example": "The app keeps your plan with a date and a code. The code changes if the plan does.",
+   "wrong": "You may change it later. You only have to say what you changed, and why.",
+   "lesson": "choosing/rules",
+   "words": [
+    "protocol"
+   ]
+  },
+  "eligibility": {
+   "title": "Eligibility criteria",
+   "text": "The rules that say which papers can be in the review and which can't.",
+   "why": "With clear rules, someone else would choose the same papers.",
+   "example": "In: field studies of black rhino in Africa. Out: studies in zoos.",
+   "wrong": "“Good papers” is not a rule, because nobody can check it.",
+   "lesson": "choosing/rules",
+   "words": [
+    "eligibility"
+   ]
+  },
+  "grey_literature": {
+   "title": "Grey literature",
+   "text": "Documents that were not published by a journal or book publisher: reports, guidelines, theses, plans.",
+   "why": "In conservation a lot of what people know is only in reports. If you leave them out, you miss it.",
+   "example": "A report of a rhino management group, or the management plan of a reserve.",
+   "wrong": "It does not mean poor quality. It means that you have to check the quality yourself.",
+   "lesson": "searching/grey",
+   "words": [
+    "grey literature"
+   ]
+  },
+  "boolean": {
+   "title": "AND and OR",
+   "text": "Words that join search terms. OR finds more: either word is enough. AND finds less: both must be there.",
+   "why": "One wrong word can hide half of the papers from you.",
+   "example": "(“black rhino” OR “Diceros bicornis”) AND (habitat OR browse)",
+   "wrong": "NOT looks handy, but it also throws away good papers that only mention the word.",
+   "lesson": "searching/words",
+   "words": [
+    "boolean"
+   ]
+  },
+  "test_list": {
+   "title": "Test list",
+   "text": "A few papers that you know belong in the review. You check whether your search finds them.",
+   "why": "A search that misses papers you know is missing others too.",
+   "example": "Ask your supervisor for five papers, and see if the search finds all five.",
+   "wrong": "Finding all of them does not prove that the search is complete.",
+   "lesson": "searching/test",
+   "words": []
+  },
+  "ris": {
+   "title": "RIS and CSV files",
+   "text": "Two kinds of file in which a database saves its results, so that another program can read them.",
+   "why": "This is how papers from Scopus or Web of Science get into this app.",
+   "example": "In Scopus: choose the papers, then Export, then RIS.",
+   "wrong": "The file holds the details of the papers, not the papers themselves.",
+   "lesson": "searching/places",
+   "words": [
+    "RIS"
+   ]
+  },
+  "snowballing": {
+   "title": "Snowballing",
+   "text": "Going through the reference lists of papers you kept, and through newer papers that refer to them.",
+   "why": "It finds papers that use other words than your search.",
+   "example": "A paper of 2020 about browse refers to a report of 1998 that you did not know.",
+   "wrong": "Do it on top of a search, not instead of one.",
+   "lesson": "searching/grey",
+   "words": [
+    "snowballing"
+   ]
+  },
+  "kappa": {
+   "title": "Cohen's kappa",
+   "text": "A number that shows how well two rounds of choosing agree, after taking away what luck alone would give.",
+   "why": "It shows a reader how steady your choices are.",
+   "example": "Both rounds agree on 46 of 50 papers. Part of that would happen by luck, so kappa is lower than 92%.",
+   "wrong": "A low kappa is not always bad. If almost every paper is left out, it can be low although you hardly ever differed. Always give the percentage as well.",
+   "lesson": "choosing/alone",
+   "words": [
+    "kappa"
+   ]
+  },
+  "charting": {
+   "title": "Charting",
+   "text": "Filling in the same fields for every paper, such as country, method and result. It is also called coding or data extraction.",
+   "why": "It turns a pile of papers into a table that you can count.",
+   "example": "Country: Kenya. Method: random plots. Value: 69% of the plots were predicted correctly.",
+   "wrong": "It is not a summary of each paper. You only note what helps to answer your question.",
+   "lesson": "scoping/chart",
+   "words": [
+    "charting"
+   ]
+  },
+  "appraisal": {
+   "title": "Critical appraisal",
+   "text": "Judging how far you can trust the result of a study, by asking the same questions about each one.",
+   "why": "A weak study can be wrong, even in a famous journal.",
+   "example": "Was there a place without clearing to compare with? How many places were there?",
+   "wrong": "It is about the study, not about the people who did it.",
+   "lesson": "basics/judge",
+   "words": [
+    "critical appraisal"
+   ]
+  },
+  "synthesis": {
+   "title": "Synthesis",
+   "text": "Putting results together, so that they say more than each paper on its own.",
+   "why": "This is the difference between a review and a list of summaries.",
+   "example": "“Four of the five studies in dry areas found more grass; the one that did not was done in a drought.”",
+   "wrong": "Counting papers is not enough. One strong study can weigh more than three weak ones.",
+   "lesson": "proposal/review",
+   "words": [
+    "synthesis"
+   ]
+  },
+  "flow_diagram": {
+   "title": "Flow diagram",
+   "text": "A picture that shows how many papers you found, how many you left out at each step, and why.",
+   "why": "A reader sees at once whether you left out a lot, and for what reason.",
+   "example": "212 found, 30 doubles, 182 sorted, 25 read, 14 in the review.",
+   "wrong": "All the numbers must add up. The app does that for you.",
+   "lesson": "choosing/steps",
+   "words": [
+    "flow diagram"
+   ]
+  },
+  "gap": {
+   "title": "Knowledge gap",
+   "text": "Something that should be known, but that nobody has studied well enough.",
+   "why": "It is the best reason for doing your own research.",
+   "example": "There are 14 studies, but none was done in Botswana.",
+   "wrong": "“Nobody has studied this in my reserve” is only a gap if your reserve is different in a way that matters.",
+   "lesson": "scoping/gaps",
+   "words": []
+  },
+  "study_design": {
+   "title": "Study design",
+   "text": "How a study was set up: what was compared, when, and how the places were chosen.",
+   "why": "It decides what a study can prove. More data does not repair a weak design.",
+   "example": "Counting browse before and after a fire, in burnt and in unburnt places.",
+   "wrong": "A study without a comparison is not useless. It can describe, but it can't show a cause.",
+   "lesson": "scoping/chart",
+   "words": []
+  }
+ }
+}

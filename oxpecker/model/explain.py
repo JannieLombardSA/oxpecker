@@ -35,6 +35,11 @@ def _pattern(name):
     return re.compile(rf"(?<!\w){body}(?!\w)", 0 if short else re.I)
 
 
+def all():
+    """Return every entry of the glossary."""
+    return load(f"glossary.{LANGUAGE}")["terms"]
+
+
 def lookup(text):
     """Find the glossary entries for the terms in a text.
 
