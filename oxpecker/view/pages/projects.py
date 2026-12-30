@@ -647,7 +647,7 @@ class ProjectsPage(Page):
         else:
             document = QTextDocument()
             document.setDefaultFont(QFont("Arial", 11))
-            document.setDefaultStyleSheet(self.vm.cites.heading_sizes())
+            document.setDefaultStyleSheet(self.vm.cites.style_sheet())
             document.setHtml(html)
             kept = QTextDocumentWriter(path, b"ODF").write(document)
         self.nav.tell(

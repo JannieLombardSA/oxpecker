@@ -15,7 +15,7 @@ PAGE = (
     "<html><head><style>"
     "body {{font-family:Arial, sans-serif; font-size:10pt}}"
     "h1 {{font-size:17pt}} h2 {{font-size:13pt}} h3 {{font-size:11pt}}"
-    "td, th {{padding:4px}} .small {{font-size:8pt}}"
+    "p {{text-align:justify}} td, th {{padding:4px}} .small {{font-size:8pt}}"
     "</style></head><body>{body}</body></html>"
 )
 
@@ -29,12 +29,23 @@ def rich(text):
     Returns:
     HTML.
     """
-    safe = escape(str(text)).replace("\n", "<br>")
+    return linked(escape(str(text)).replace("\n", "<br>"))
+
+
+def linked(html):
+    """Make the web addresses in a text work.
+
+    Arguments:
+    html -- safe HTML without links
+
+    Returns:
+    HTML.
+    """
     # "https://doi.org/10.1/x" becomes a link
     return re.sub(
         r"https?://[^\s<]+",
         lambda m: f'<a href="{m.group(0)}">{m.group(0)}</a>',
-        safe,
+        html,
     )
 
 

@@ -63,6 +63,23 @@ def for_step(step, is_map=False):
     return steps[step]
 
 
+def _row(cells, tag):
+    """Write one row of a table: words at the left, numbers at the right.
+
+    Arguments:
+    cells -- the texts
+    tag -- "th" for the names of the columns, else "td"
+
+    Returns:
+    HTML.
+    """
+    out = ""
+    for text in (c.strip() for c in cells):
+        side = "right" if text.replace(",", "").isdigit() else "left"
+        out += f'<{tag} align="{side}">{text}</{tag}>'
+    return f"<tr>{out}</tr>"
+
+
 def _tables(lines):
     """Put rows that follow each other together in a table.
 
@@ -76,10 +93,8 @@ def _tables(lines):
     for line in [*lines, ""]:
         line = line.strip()
         if line.startswith("|") and line.endswith("|") and len(line) > 1:
-            cells = "".join(
-                f"<td>{x.strip()}</td>" for x in line[1:-1].split("|")
-            )
-            rows.append(f"<tr>{cells}</tr>")
+            tag = "td" if rows else "th"  # the first row names the columns
+            rows.append(_row(line[1:-1].split("|"), tag))
             continue
         if rows:
             out.append(
@@ -118,6 +133,7 @@ def sources(lesson):
     lesson -- the lesson
 
     Returns:
-    A list of texts, each with a link where there is one.
+    A list of texts in the order of the alphabet, each with a link where
+    there is one. *This* is slanted.
     """
-    return [content()["sources"][name] for name in lesson["sources"]]
+    return sorted(content()["sources"][name] for name in lesson["sources"])

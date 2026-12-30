@@ -1268,6 +1268,20 @@ class Windows(unittest.TestCase):
         self.assertTrue(page.vm.done("scoping/gaps"))
         self.assertFalse(page.lesson.next.isHidden())
         self.assertEqual(page.vm.due(), [])
+        course = next(c for c in page.vm.courses if c["key"] == "scoping")
+        self.assertFalse(page.vm.is_finished(course))
+        for key, _ in page.vm.lessons(course):
+            page.vm.finish(key)
+        self.assertTrue(page.vm.is_finished(course))
+        self.assertEqual(page.vm.altogether()[0], 1)
+        page.show_course("scoping")
+        said = [w.text() for w in page.findChildren(QLabel)]
+        self.assertIn(say("learn.finished_title"), said)
+        self.shot("61b-course-finished")
+        page.refresh()
+        self.settle()
+        said = [w.text() for w in page.findChildren(QLabel)]
+        self.assertEqual(said.count(say("learn.finished")), 1)
         progress = page.vm.progress
         old = {k: [0, "2020-01-01"] for k in progress["questions"]}
         page.vm._save(questions=old)
@@ -1288,6 +1302,22 @@ class Windows(unittest.TestCase):
         self.assertEqual(
             self.w.pages["home"].learn_button.text(), say("home.learn_go_on")
         )
+
+    def test_answer_colours(self):
+        """Green only ever means right, and red only ever means wrong."""
+        self.w.go("learn")
+        page = self.w.pages["learn"]
+        page.open("basics/start")
+        one = page.lesson.findChildren(Question)[0]
+        wrong, right = (
+            next(t for t, ok in one.question["answers"] if ok is is_right)
+            for is_right in (False, True)
+        )
+        one.choose(wrong, False)
+        roles = {t: b.property("role") for t, b in one.buttons.items()}
+        self.assertEqual(roles.pop(wrong), "answer_wrong")
+        self.assertEqual(roles.pop(right), "answer_right")
+        self.assertEqual(set(roles.values()), {"answer"})
 
     def _nothing_is_cut(self, page):
         """Every answer can be read as a whole, at any width."""

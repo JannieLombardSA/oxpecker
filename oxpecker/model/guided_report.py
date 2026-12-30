@@ -113,7 +113,8 @@ def counts_html(data, records):
     out = [f"<p><b>{rich(say('chart.banner'))}</b></p>"]
     for field in guided_chart.counted(data):
         rows = "".join(
-            f"<tr><td width='70%'>{rich(answer)}</td><td>{n}</td></tr>"
+            f"<tr><td width='70%'>{rich(answer)}</td>"
+            f"<td align='right'>{n}</td></tr>"
             for answer, n in guided_chart.counts(papers, field)
         )
         head = _cell(field) + _cell(say("chart.papers"))

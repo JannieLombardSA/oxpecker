@@ -4,7 +4,7 @@ import random
 from datetime import date
 
 from ..model import course, explain, practice
-from ..model.evidence import rich
+from ..model.evidence import linked
 from ..model.words import raw, say, terms
 
 
@@ -77,6 +77,29 @@ class CourseViewModel:
             left[0] if left else None,
         )
 
+    def is_finished(self, one):
+        """Return True if every lesson of a course was done.
+
+        Arguments:
+        one -- the course
+        """
+        return self.how_far(one)[3] is None
+
+    def altogether(self):
+        """Return (courses done, all courses, lessons done, all lessons)."""
+        far = [self.how_far(one) for one in self.courses]
+        return (
+            sum(left is None for *_, left in far),
+            len(far),
+            sum(n for n, *_ in far),
+            sum(of for _, of, *_ in far),
+        )
+
+    def next_course(self):
+        """Return the first course that is not finished, or None."""
+        left = (c for c in self.courses if not self.is_finished(c))
+        return next(left, None)
+
     # ---- lessons ----
     @staticmethod
     def lessons(one):
@@ -122,7 +145,9 @@ class CourseViewModel:
         Arguments:
         lesson -- the lesson
         """
-        return "<br><br>".join(rich(s) for s in course.sources(lesson))
+        # Italics first: rich() would show the marks as they are.
+        made = (course.html(s) for s in course.sources(lesson))
+        return "<br><br>".join(linked(s) for s in made)
 
     def finish(self, key):
         """Remember that a lesson is done, and plan its questions.

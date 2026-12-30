@@ -33,6 +33,7 @@ from .explanation import explain
 MESSAGES = ("good", "warn", "danger")
 CARD_WIDTH, MOST_COLUMNS = 540, 4  # pixels a card needs; columns
 SHOW = 24  # cards shown at a time, so that long lists stay quick
+RUNNING, COLUMN = 110, 420  # letters and pixels from which text is justified
 SHORT = 24  # letters; a text this short never needs a second line
 
 
@@ -69,6 +70,22 @@ class Text(QLabel):
             use, and the height would then be too small for all the lines.
         """
         return super().heightForWidth(min(width, self.maximumWidth()))
+
+    def resizeEvent(self, event):
+        """Give running text straight edges, as in a paper (called by Qt).
+
+        Arguments:
+        event -- the new size. In a narrow column, straight edges would tear
+            holes between the words. Headings and messages are never
+            justified.
+        """
+        super().resizeEvent(event)
+        plain = self.property("role") in (None, "", "soft", "reading", "quote")
+        running = len(self.text()) > RUNNING and event.size().width() > COLUMN
+        sides = Qt.AlignmentFlag
+        side = sides.AlignJustify if plain and running else sides.AlignLeft
+        if not self.alignment() & side:
+            self.setAlignment(side | sides.AlignVCenter)
 
     def setText(self, text):
         """Change the text, and hide a message that is empty.
@@ -582,7 +599,8 @@ class Answer(QPushButton):
         Arguments:
         width -- in pixels
         """
-        return self.layout().totalHeightForWidth(width)
+        # The border of the style is not part of the layout.
+        return self.layout().totalHeightForWidth(width) + 4
 
     def sizeHint(self):
         """Return the size that fits the words (called by Qt)."""

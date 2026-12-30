@@ -28,12 +28,15 @@ _BLOCKS = {"p": "", "h1": "1", "h2": "2", "h3": "3", "h4": "4"}
 _SIZES = {"1": 32, "2": 26, "3": 23, "4": 22}  # in half points
 
 
-def heading_sizes():
-    """Return the sizes of the headings as a style sheet.
+def style_sheet():
+    """Return the look of the document as a style sheet.
 
     A document for LibreOffice then looks like the one for Word.
     """
-    return " ".join(
+    return (
+        "p {text-align:justify} "
+        ".ref {text-align:left; margin-left:28px; text-indent:-28px} "
+    ) + " ".join(
         f"h{n} {{font-size:{size / 2}pt}}" for n, size in _SIZES.items()
     )
 
@@ -46,6 +49,7 @@ class _Reader(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.out, self.runs = [], []
         self.looks, self.style = [], ""
+        self.listed = False  # in a line of the reference list
 
     def handle_starttag(self, tag, attrs):
         """React to the start of a tag (called by Python).
@@ -57,6 +61,7 @@ class _Reader(HTMLParser):
         if tag in _BLOCKS:
             self.finish()
             self.style = _BLOCKS[tag]
+            self.listed = dict(attrs).get("class") == "ref"
         elif tag == "br":
             self.runs.append("<w:r><w:br/></w:r>")
         elif tag in _LOOKS:
@@ -95,13 +100,16 @@ class _Reader(HTMLParser):
     def finish(self):
         """End the paragraph."""
         if self.runs:
-            style = (
-                f'<w:pPr><w:pStyle w:val="Heading{self.style}"/></w:pPr>'
-                if self.style
-                else ""
-            )
+            style = '<w:pPr><w:jc w:val="both"/></w:pPr>'
+            if self.style:
+                name = f"Heading{self.style}"
+                style = f'<w:pPr><w:pStyle w:val="{name}"/></w:pPr>'
+            elif self.listed:
+                # Not justified: web addresses would leave wide gaps.
+                hang = '<w:ind w:left="567" w:hanging="567"/>'
+                style = f"<w:pPr>{hang}</w:pPr>"
             self.out.append(f"<w:p>{style}{''.join(self.runs)}</w:p>")
-        self.runs, self.style = [], ""
+        self.runs, self.style, self.listed = [], "", False
 
 
 def _styles(font):

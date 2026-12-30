@@ -16,7 +16,9 @@ All notable changes to Oxpecker are recorded in this file. Every version is avai
 - Projects: the outline can be saved as a Word document, and follows the sections.
 - Projects: the source of a note is kept when the paper is removed from the project.
 - Academy: lessons use the full width of the window, with the text and the exercises side by side. Courses, lessons and terms are shown in columns.
-- Academy: after a wrong answer the correct one is shown as well.
+- Academy: a wrong answer is shown in red and the correct answer in green.
+- Academy: every course shows whether it is not started, in progress or finished, with the overall progress above the list. A finished course is confirmed on its own page.
+- Running text is justified in the application, in easy reading and in saved documents. Reference lists have a hanging indent, and scientific names and journal titles are in italics.
 
 ### Fixed
 

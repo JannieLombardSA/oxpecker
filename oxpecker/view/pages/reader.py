@@ -324,7 +324,8 @@ class ReaderPage(QWidget):
             f"font-size:{size}pt; border:none}}"
         )
         self.book.document().setDefaultStyleSheet(
-            f"p {{line-height:150%; margin:0 0 {size}px 0}}"
+            f"p {{line-height:150%; margin:0 0 {size}px 0; "
+            f"text-align:justify}}"
             f"h1 {{font-size:{round(size * 1.7)}pt; margin:0 0 {size}px 0}}"
             f"h2 {{font-size:{round(size * 1.3)}pt; "
             f"margin:{size * 2}px 0 {size // 2}px 0}}"

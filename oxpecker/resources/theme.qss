@@ -12,7 +12,7 @@ QLabel[role="danger"] {{ color: {danger}; }}
 QLabel[role="good"] {{ color: {accent}; font-weight: 600; }}
 QLabel[role="good"], QLabel[role="warn"], QLabel[role="danger"] {{ padding: 8px 12px; }}
 QLabel[role="quote"] {{ border-left: 3px solid {line}; padding-left: 10px; color: {soft}; }}
-QLabel[role="picture"] {{ background: {tint}; border-radius: {radius}; padding: 16px; font-weight: 600; }}
+QLabel[role="picture"] {{ background: {card}; border: 1px solid {line}; border-radius: {radius}; padding: 16px; font-weight: 600; }}
 
 #side {{ background: {side}; }}
 #side QLabel {{ color: {side_ink}; }}

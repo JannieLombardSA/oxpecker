@@ -21,7 +21,7 @@ from .lesson import Lesson, Question
 from .mark import MarkView
 
 # How wide the content may be, in pixels
-FORM, LIST, LESSON = 860, 1300, 1500
+FORM, LIST, LESSON = 860, 1300, 1200
 
 
 class LearnPage(Page):
@@ -81,10 +81,14 @@ class LearnPage(Page):
                     label(count("learn.practise_text", ready)),
                     label(say("learn.practise_why"), "soft"),
                     row(go, None),
-                    role="good",
                 )
             )
+        done, courses, n, of = self.vm.altogether()
+        words = say("learn.altogether", done=done, courses=courses, n=n, of=of)
+        far = row(Meter(n, of, 240), label(words, "soft", wide=True))
+        far.setStretch(1, 1)
         self.content.addWidget(label(say("learn.courses"), "heading"))
+        self.content.addLayout(far)
         cards = [self._course_card(one) for one in self.vm.courses]
         self.content.addWidget(Cards(cards))
 
@@ -95,20 +99,51 @@ class LearnPage(Page):
         one -- the course
         """
         n, of, minutes, first = self.vm.how_far(one)
-        words = "learn.start" if not n else "learn.go_on"
-        go = [
-            button(say("learn.open"), lambda: self.show_course(one["key"])),
-        ]
-        if first:
-            go.insert(0, button(say(words), lambda: self.open(first), "main"))
+
+        def look():
+            """Open the course."""
+            self.show_course(one["key"])
+
+        if not first:
+            state = badge(say("learn.finished"))
+            go = [button(say("learn.look_back"), look, "", "done")]
+        else:
+            words = "learn.go_on" if n else "learn.start"
+            state = badge(
+                say("learn.busy" if n else "learn.not_begun"), "soft"
+            )
+            go = [
+                button(say(words), lambda: self.open(first), "main"),
+                button(say("learn.open"), look),
+            ]
         line = say("learn.course_line", n=n, of=of, minutes=minutes)
         meter = row(Meter(n, of, 160), label(line, "soft"))
         meter.setStretch(1, 1)
+        head = row(label(one["title"], "heading"), state)
+        head.setStretch(0, 1)
+        # Green always means finished or right, here as everywhere.
+        role = "card" if first else "good"
+        return Card(head, label(one["text"]), meter, Flow(*go), role=role)
+
+    def _finished_card(self, of):
+        """Return the card that says that a course is finished.
+
+        Arguments:
+        of -- how many lessons it has
+        """
+        after = self.vm.next_course()
+        if after:
+            words = say("learn.next_course", name=after["title"])
+            go = button(
+                words, lambda: self.show_course(after["key"]), "main", "next"
+            )
+        else:
+            go = label(say("learn.all_finished"), "strong")
         return Card(
-            label(one["title"], "heading"),
-            label(one["text"]),
-            meter,
-            Flow(*go),
+            label(say("learn.finished_title"), "heading"),
+            label(say("learn.finished_text", of=of)),
+            Flow(go),
+            role="good",
         )
 
     # ---- one course, one lesson ----
@@ -123,6 +158,9 @@ class LearnPage(Page):
         first = self.vm.how_far(one)[3]
         self.content.addWidget(label(one["title"], "title"))
         self.content.addWidget(label(one["text"]))
+        if not first:
+            of = len(one["lessons"])
+            self.content.addWidget(self._finished_card(of))
         cards = []
         for i, (name, lesson) in enumerate(self.vm.lessons(one), 1):
             done = self.vm.done(name)
@@ -136,7 +174,8 @@ class LearnPage(Page):
             line = row(label(f"{i}. {lesson['title']}", "heading"), tag, go)
             line.setStretch(0, 1)
             aim = rich_label(say("learn.aim") + self.vm.html(lesson["aim"]))
-            cards.append(Card(line, aim))
+            role = "good" if done else "card"
+            cards.append(Card(line, aim, role=role))
         self.content.addWidget(Cards(cards))
 
     def open(self, key):

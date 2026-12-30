@@ -209,15 +209,15 @@ class CitesViewModel:
             vm.data,
             facts,
             cite,
-            "".join(f"<p>{html}</p>" for html in listed.values()),
+            "".join(f"<p class='ref'>{html}</p>" for html in listed.values()),
             parts,
             section,
         )
 
     @staticmethod
-    def heading_sizes():
-        """Return the sizes of the headings of a document, as a style sheet."""
-        return word_file.heading_sizes()
+    def style_sheet():
+        """Return the look of a document for LibreOffice."""
+        return word_file.style_sheet()
 
     @staticmethod
     def save_word(path, html):

@@ -12,6 +12,7 @@ from ..widgets import (
     button,
     label,
     rich_label,
+    set_role,
 )
 
 WIDE = 1000  # from this width, reading and doing stand side by side
@@ -92,6 +93,8 @@ class Lesson(QWidget):
         aim = f"<b>{say('learn.aim')}</b>{vm.html(lesson['aim'])}"
         self.box.addWidget(rich_label(aim))
         read = [rich_label(vm.html(part)) for part in lesson["text"]]
+        for part in read:
+            set_role(part, "reading")
         if lesson.get("picture"):
             read.append(label(lesson["picture"], "picture"))
         read += self._example()
@@ -114,7 +117,7 @@ class Lesson(QWidget):
             return []
         text = rich_label(self.vm.html(example))
         title = label(say("learn.example"), "heading")
-        return [Card(title, text, role="good")]
+        return [Card(title, text)]
 
     def _try(self):
         """Return what the person can try, in a list, if any.
