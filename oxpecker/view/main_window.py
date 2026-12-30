@@ -95,7 +95,9 @@ class MainWindow(QMainWindow):
         app.refused.connect(self.browse)
         app.update_found.connect(self._update_found)
         # A few seconds later, so that the window opens quickly
-        QTimer.singleShot(4000, lambda: app.look_for_update(False))
+        self.first_look = QTimer(self, singleShot=True, interval=4000)
+        self.first_look.timeout.connect(lambda: app.look_for_update(False))
+        self.first_look.start()
         app.opened.connect(self.open_paper)
         app.jobs.failed.connect(self._failed)
         self.go("home")
@@ -160,6 +162,8 @@ class MainWindow(QMainWindow):
         Arguments:
         name -- its name
         """
+        if self.here == "reader":
+            self.pages["reader"].remember()
         if self.here and self.here != name:
             self.before.append(self.here)
             del self.before[:-20]  # 20 steps back are enough
@@ -179,8 +183,6 @@ class MainWindow(QMainWindow):
         Arguments:
         name -- its name
         """
-        if self.here == "reader":
-            self.pages["reader"].remember()
         self._show(name)
         self.pages[name].refresh()
 
@@ -423,6 +425,7 @@ class MainWindow(QMainWindow):
         Arguments:
         event -- the wish to close
         """
+        self.first_look.stop()
         self.pages["reader"].remember()
         self.pages["browser"].close_down()
         self.app.close()

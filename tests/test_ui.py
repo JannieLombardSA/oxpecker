@@ -907,6 +907,69 @@ class Windows(unittest.TestCase):
         note = self.w.projects.store.load(n)["notes"][0]
         self.assertEqual((note["kind"], note["page"]), ("paper", 1))
 
+    def _reopen(self):
+        """Close the app, start it again and press "Go on reading".
+
+        Returns:
+        The new window. It is another size than the one before.
+        """
+        self.w.close()
+        app = AppViewModel(Store(self.app.store.data), lambda: self.sources)
+        window = MainWindow(app)
+        self.addCleanup(window.close)
+        window.resize(1000, 700)
+        window.show()
+        self.settle(200)
+        home = window.pages["home"]
+        words = say("card.read")
+        next(
+            b for b in home.findChildren(QPushButton) if b.text() == words
+        ).click()
+        self.settle(600)
+        return window
+
+    def test_goes_on_where_the_person_stopped(self):
+        """The place in a paper is kept when the app is closed."""
+        self.w.read(self.in_library())
+        reader = self.w.pages["reader"]
+        self.wait(lambda: reader.vm.blocks)
+        self.settle(400)
+        for mode in ("pages", "book"):
+            reader.mode.choose(mode)
+            self.settle(400)
+            view = reader.view if mode == "pages" else reader.book
+            bar = view.verticalScrollBar()
+            self.assertGreater(bar.maximum(), 100)
+            bar.setValue(round(bar.maximum() * 0.6))
+            self.settle(100)
+            page, spot = reader.vm.page, reader.vm.spot
+            window = self._reopen()
+            reader = window.pages["reader"]
+            self.wait(lambda r=reader: r.vm.blocks)
+            self.settle(500)
+            self.assertAlmostEqual(reader.vm.page, page, delta=0.02)
+            self.assertAlmostEqual(reader.vm.spot, spot, delta=0.03)
+            view = reader.view if mode == "pages" else reader.book
+            self.assertGreater(view.verticalScrollBar().value(), 60)
+            if mode == "pages":
+                self.assertAlmostEqual(reader.view.at, page, delta=0.02)
+            # The place also stays when the window gets another size.
+            window.resize(1300, 640)
+            self.settle(500)
+            self.assertAlmostEqual(reader.vm.page, page, delta=0.02)
+            self.assertAlmostEqual(reader.vm.spot, spot, delta=0.03)
+            # Left at once, before easy reading was ready: nothing is lost.
+            window.close()
+            window = self._reopen()
+            window.go("home")
+            kept = window.app.store.spot(window.pages["reader"].vm.path)
+            self.assertAlmostEqual(kept[0], page, delta=0.02)
+            self.assertAlmostEqual(kept[1], spot, delta=0.03)
+            self.w, self.app = window, window.app
+            window.read(window.app.last_read())
+            reader = window.pages["reader"]
+            self.wait(lambda r=reader: r.vm.blocks)
+
     def _highlight(self, view):
         """Highlight from the first page to the second with the mouse."""
         self.wait(lambda: view.marking.pages)

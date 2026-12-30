@@ -1,6 +1,6 @@
 """VIEW: read a paper, and get a summary of it beside the text."""
 
-from PyQt6.QtCore import Qt, QTimer, QUrl
+from PyQt6.QtCore import QEvent, QPoint, Qt, QTimer, QUrl
 from PyQt6.QtGui import (
     QImage,
     QKeySequence,
@@ -64,12 +64,25 @@ class ReaderPage(QWidget):
         talk = TalkViewModel(app, summary, nav.projects)
         self.pictures = {}  # for easy reading
         self.room = 0  # the width that the pictures were made for
+        self.wide = -1  # the width for which the place in the book is right
         self.title = label("", "strong", wide=True)
+        self.refit = QTimer(self, singleShot=True, interval=250)
+        self.refit.timeout.connect(self._refit)
         self.book = QTextBrowser()
         self.book.setOpenLinks(False)
         self.book.anchorClicked.connect(self._open_picture)
         self.book.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.book.customContextMenuRequested.connect(self._menu)
+        # A scroll bar that comes and goes would change the width of the text.
+        self.book.setVerticalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOn
+        )
+        self.book.verticalScrollBar().valueChanged.connect(self._scrolled)
+        self.book.viewport().installEventFilter(self)
+        # The place is saved while the person reads, so it is not lost if
+        # the app or the computer stops.
+        self.saver = QTimer(self, singleShot=True, interval=800)
+        self.saver.timeout.connect(self.remember)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.book)
         self._make_bar()
@@ -79,8 +92,6 @@ class ReaderPage(QWidget):
         self.vm.words_ready.connect(self._words_ready)
         self.panel = AssistantPanel(summary, talk, nav, self.show_sentence)
         self.panel.hide()
-        self.refit = QTimer(self, singleShot=True, interval=250)
-        self.refit.timeout.connect(self._refit)
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.splitterMoved.connect(lambda *_: self.refit.start())
         self.split.addWidget(self.stack)
@@ -151,6 +162,7 @@ class ReaderPage(QWidget):
         """Make the view with the printed pages."""
         self.view = PrintedPages(self.vm.marking)
         self.view.turned.connect(self._page_turned)
+        self.view.moved.connect(self._pages_moved)
         self.view.found.connect(self._show_hits)
         self.page.valueChanged.connect(self._go_to)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -176,16 +188,16 @@ class ReaderPage(QWidget):
         self.nothing.hide()
         self.whole.show()
         self.pictures = {}
-        self._write_book(0)
-        page = self.vm.page
+        self._write_book()
+        place = self.vm.page
         if PrintedPages:
             n = self.view.open(path, self.vm.marking)
             self.page.blockSignals(True)
             self.page.setRange(1, max(1, n))
             self.page.setSuffix(say("reader.of", n=n))
-            self.page.setValue(page + 1)
+            self.page.setValue(int(place) + 1)
             self.page.blockSignals(False)
-            self.view.go_to(page)
+            self.view.go_to_place(place)
         self._show_mode()
         self.vm.load()
         self.panel.open(paper, self.vm.path)
@@ -200,14 +212,11 @@ class ReaderPage(QWidget):
     def _book_ready(self):
         """Show the paper for easy reading, now that it is worked out."""
         self.pictures = {i: QImage(f) for i, f in self.vm.pictures.items()}
-        self._write_book(self.vm.spot)
+        self._write_book()
 
-    def _write_book(self, spot):
-        """Put the paper in the easy-reading view.
-
-        Arguments:
-        spot -- where to go on reading, from 0 to 1
-        """
+    def _write_book(self):
+        """Put the paper in the easy-reading view, where the person was."""
+        self.wide = -1  # what the scroll bar does now is not the person
         document = self.book.document()
         kind = QTextDocument.ResourceType.ImageResource
         document.clear()
@@ -219,25 +228,57 @@ class ReaderPage(QWidget):
         self.book.setHtml(self.vm.html(sizes, room))
         # Lay the text out now, or the place to go to is not known yet.
         document.documentLayout().documentSize()
+        self._to_spot()
+
+    def _to_spot(self):
+        """Go to where the person was in easy reading."""
+        self.wide = -1
         bar = self.book.verticalScrollBar()
-        bar.setValue(round(spot * bar.maximum()))
+        if self.vm.blocks and self.vm.spot:
+            place = QTextCursor(self.book.document())
+            last = self.book.document().characterCount() - 1
+            place.setPosition(min(last, round(self.vm.spot * last)))
+            bar.setValue(bar.value() + self.book.cursorRect(place).top())
+        else:
+            bar.setValue(0)
+        self.wide = self.book.viewport().width()
+
+    def _scrolled(self, _value):
+        """Remember where the person is in easy reading.
+
+        Arguments:
+        _value -- the scroll bar, which is not needed: the same letter is
+            at another height when the text gets another width
+        """
+        if not self.vm.blocks or self.wide != self.book.viewport().width():
+            return  # the text is still loading, or getting another width
+        first = self.book.cursorForPosition(QPoint(2, 2)).position()
+        last = max(1, self.book.document().characterCount() - 1)
+        self.vm.spot = first / last
+        self.saver.start()
+
+    def _pages_moved(self):
+        """Remember where the person is on the printed pages."""
+        self.vm.page = self.view.at
+        self.saver.start()
 
     def _refit(self):
         """Fit the pictures to the new width of the text."""
         self._margins()
         room = max(200, self.book.viewport().width() - 30)
-        if self.vm.blocks and room != self.room:
-            bar = self.book.verticalScrollBar()
+        if self.vm.blocks and room == self.room:
+            self._to_spot()
+        elif self.vm.blocks:
             place = self.book.textCursor()
             start, end = place.anchor(), place.position()
-            self._write_book(bar.value() / max(1, bar.maximum()))
+            self._write_book()
             # What was highlighted stays highlighted.
             place = self.book.textCursor()
             place.setPosition(start)
             place.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
-            spot = bar.value()
+            self.wide = -1
             self.book.setTextCursor(place)
-            bar.setValue(spot)
+            self._to_spot()
 
     def _open_picture(self, url):
         """Show a figure or table as large as it is.
@@ -266,20 +307,14 @@ class ReaderPage(QWidget):
 
     def remember(self):
         """Save where the person stopped reading."""
-        if self.vm.path:
-            bar = self.book.verticalScrollBar()
-            most = bar.maximum()
-            spot = bar.value() / most if most else 0.0
-            self.vm.remember(self.page.value() - 1, spot)
+        self.saver.stop()
+        self.vm.remember()
 
     # ---- how it looks ----
     def _style(self):
         """Give the book view its colours and letter size."""
         back, ink = LOOKS[self.look.currentData()]
         size = self.vm.size
-        bar = self.book.verticalScrollBar()
-        most = bar.maximum()
-        spot = bar.value() / most if most else 0
         # The one style that is not in the style file, because the person
         # sets it: the paper colour and the letter size.
         self.book.setStyleSheet(
@@ -298,7 +333,7 @@ class ReaderPage(QWidget):
             f".picture {{line-height:100%; margin:{size}px 0}}"
         )
         self._margins()
-        self._write_book(spot)
+        self._write_book()
 
     def _margins(self):
         """Keep the lines at about 60 letters, also in a wide window."""
@@ -319,6 +354,20 @@ class ReaderPage(QWidget):
         self.split.setOrientation(way.Vertical if narrow else way.Horizontal)
         self._margins()
         self.refit.start()
+
+    def eventFilter(self, watched, event):
+        """Go back to the same place when the text got another width.
+
+        Arguments:
+        watched -- the part of the window with the text
+        event -- what happened to it (called by Qt)
+
+        Returns:
+        False: the text itself also has to know.
+        """
+        if event.type() == QEvent.Type.Resize:
+            self.refit.start()
+        return super().eventFilter(watched, event)
 
     def _resize(self, step):
         """Make the text or the pages larger or smaller.

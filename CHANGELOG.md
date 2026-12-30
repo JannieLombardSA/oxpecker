@@ -2,6 +2,19 @@
 
 All notable changes to Oxpecker are recorded in this file. Every version is available for Linux and Windows from 1.3.0 onwards.
 
+## 1.5.1
+
+### Changed
+
+- The reading position is saved during reading, not only when the paper or the application is closed.
+- The reading position is exact: the place on the page is kept, not only the page number.
+
+### Fixed
+
+- Reader: *Read* and the link to the last paper on the home page opened a paper at the beginning instead of at the last reading position. This applied in particular to easy reading.
+- Reader: the reading position was lost when the window or the summary panel changed size.
+- Reader: a position in easy reading was overwritten when a paper was closed before the text had loaded.
+
 ## 1.5.0
 
 ### Added

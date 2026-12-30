@@ -31,7 +31,9 @@ class ReaderViewModel(QObject):
         self.blocks = None  # the parts of the paper, None until known
         self.pictures = {}  # number of the part -> file
         self.marking = Marking()  # the words, and what is highlighted
-        self.page, self.spot = 0, 0.0  # where the person stopped
+        # Where the person is: on the printed pages (14.5 is halfway page
+        # 15), and in easy reading (from 0 to 1)
+        self.page, self.spot = 0.0, 0.0
         app.laid_out.connect(self._laid_out)
         app.words_read.connect(self._words_read)
 
@@ -59,15 +61,10 @@ class ReaderViewModel(QObject):
         self.app.read_words(self.path)
         self.app.lay_out(self.path)
 
-    def remember(self, page, spot):
-        """Save where the person stopped reading.
-
-        Arguments:
-        page -- the printed page, from 0
-        spot -- how far in easy reading, from 0 to 1
-        """
+    def remember(self):
+        """Save where the person is now."""
         if self.path:
-            self.app.store.save_spot(self.path, page, spot)
+            self.app.store.save_spot(self.path, self.page, self.spot)
 
     def _words_read(self, path, pages):
         """Take the places of the words.

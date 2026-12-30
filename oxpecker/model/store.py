@@ -407,8 +407,8 @@ class Store:
         path -- the PDF
 
         Returns:
-        (page, spot): the page from 0, and the place in the book view from
-        0 (start) to 1 (end).
+        (page, spot): the page from 0 with how far down it (14.5 is halfway
+        page 15), and the place in the book view from 0 (start) to 1 (end).
         """
         q = "SELECT page, spot FROM reading WHERE path = ?"
         return self.db.execute(q, (path,)).fetchone() or (0, 0.0)

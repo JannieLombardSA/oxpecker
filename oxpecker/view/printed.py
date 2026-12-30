@@ -5,6 +5,7 @@ itself. That way anything can be highlighted and explained, also from one page
 to the next.
 """
 
+from bisect import bisect_right
 from collections import OrderedDict
 
 from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
@@ -26,6 +27,7 @@ class PrintedPages(QAbstractScrollArea):
     """The pages below each other. Text can be highlighted."""
 
     turned = pyqtSignal(int)  # the page in view, from 0
+    moved = pyqtSignal()  # the person is at another place
     found = pyqtSignal(int)  # how often the words were found
 
     def __init__(self, marking):
@@ -40,6 +42,10 @@ class PrintedPages(QAbstractScrollArea):
         self.search.setDocument(self.doc)
         self.search.countChanged.connect(self._counted)
         self.zoom, self.now, self.hit = 1.0, 0, -1
+        # What is at the top of the view: 14.5 is halfway page 15. It stays
+        # the same when the pages get another size.
+        self.at, self.steady = 0.0, True
+        self.verticalScrollBar().valueChanged.connect(self._scrolled)
         self.drawn = OrderedDict()  # (page, width) -> picture
         self.asked = {}  # what is being drawn: (page, width) -> number
         self.artist = QPdfPageRenderer(self)
@@ -72,13 +78,12 @@ class PrintedPages(QAbstractScrollArea):
         self.drawn.clear()
         self.asked.clear()
         self.marking, self.began = marking, None
-        self.hit, self.now = -1, 0
+        self.hit, self.now, self.at = -1, 0, 0.0
         self.search.setSearchString("")
         self.doc.load(str(path))
         pages = range(self.doc.pageCount())
         self.sizes = [self.doc.pagePointSize(i) for i in pages]
         self._lay_out()
-        self.verticalScrollBar().setValue(0)
         return self.doc.pageCount()
 
     def _lay_out(self):
@@ -92,12 +97,45 @@ class PrintedPages(QAbstractScrollArea):
             self.places.append(QRectF(left, y, width, high))
             y += high + GAP
         bar, across = self.verticalScrollBar(), self.horizontalScrollBar()
+        self.steady = False
         bar.setRange(0, max(0, y - self.viewport().height()))
         bar.setPageStep(self.viewport().height())
         bar.setSingleStep(60)
         across.setRange(0, max(0, width + 24 - room))
         across.setPageStep(room)
+        self.steady = True
+        self.go_to_place(self.at)
         self.viewport().update()
+
+    def _scrolled(self, value):
+        """Remember what is at the top of the view.
+
+        Arguments:
+        value -- how far down the view is
+        """
+        if not self.steady or not self.places:
+            return  # the pages are getting another size
+        tops = [place.top() - GAP for place in self.places]
+        page = max(0, bisect_right(tops, value) - 1)
+        part = (value - tops[page]) / (self.places[page].height() + GAP)
+        self.at = page + min(max(part, 0.0), 0.999)
+        self.moved.emit()
+
+    def go_to_place(self, at):
+        """Put a place at the top of the view.
+
+        Arguments:
+        at -- the place, as in self.at
+        """
+        page = int(at)
+        if 0 <= page < len(self.places):
+            place = self.places[page]
+            down = (at - page) * (place.height() + GAP)
+            self.steady = False
+            self.verticalScrollBar().setValue(round(place.top() - GAP + down))
+            self.steady = True
+            self.at = at  # also if the window is too small to get there yet
+            self.moved.emit()
 
     def resizeEvent(self, event):
         """Fit the pages to the window (called by Qt).
@@ -106,9 +144,7 @@ class PrintedPages(QAbstractScrollArea):
         event -- the new size
         """
         super().resizeEvent(event)
-        page = self.now
         self._lay_out()
-        self.go_to(page)
 
     def resize_pages(self, step):
         """Make the pages larger or smaller.
@@ -116,11 +152,9 @@ class PrintedPages(QAbstractScrollArea):
         Arguments:
         step -- 1 or -1
         """
-        page = self.now
         factor = 1.15 if step > 0 else 1 / 1.15
         self.zoom = max(SMALLEST, min(LARGEST, self.zoom * factor))
         self._lay_out()
-        self.go_to(page)
 
     # ---- drawing ----
     def _shift(self):
