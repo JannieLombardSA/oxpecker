@@ -4,16 +4,17 @@ from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
 from ...model.words import say
 from ..widgets import (
+    Answer,
     Card,
-    Flow,
     Fold,
+    Halves,
     Note,
     button,
     label,
     rich_label,
-    row,
-    set_role,
 )
+
+WIDE = 1000  # from this width, reading and doing stand side by side
 
 
 class Question(Card):
@@ -32,11 +33,11 @@ class Question(Card):
         self.done = False
         self.buttons = {}
         for words, right in vm.answers(question):
-            one = button(words, lambda w=words, r=right: self.choose(w, r))
+            one = Answer(words, lambda w=words, r=right: self.choose(w, r))
             self.buttons[words] = one
+            self.box.addWidget(one)
         self.reply = rich_label("")
         self.reply.hide()
-        self.box.addLayout(Flow(*self.buttons.values()))
         self.box.addWidget(self.reply)
 
     def choose(self, words, right):
@@ -50,8 +51,17 @@ class Question(Card):
         because = self.vm.html(self.question["because"])
         self.reply.setText(f"<b>{start}</b>{because}")
         self.reply.show()
+        good = {
+            text for text, is_right in self.question["answers"] if is_right
+        }
         for text, one in self.buttons.items():
-            set_role(one, "main" if text == words else "")
+            # After a wrong answer the right one is shown as well.
+            if text in good:
+                one.show_as("answer_right", "done")
+            elif text == words:
+                one.show_as("answer_wrong", "warn")
+            else:
+                one.show_as("answer")
         if not self.done:
             self.done = True
             self.answered(right)
@@ -81,64 +91,66 @@ class Lesson(QWidget):
         self.box.addWidget(label(lesson["title"], "title"))
         aim = f"<b>{say('learn.aim')}</b>{vm.html(lesson['aim'])}"
         self.box.addWidget(rich_label(aim))
-        for part in lesson["text"]:
-            self.box.addWidget(rich_label(vm.html(part)))
+        read = [rich_label(vm.html(part)) for part in lesson["text"]]
         if lesson.get("picture"):
-            self.box.addWidget(label(lesson["picture"], "picture"))
-        self._example()
-        self._try()
-        self._own()
-        self.box.addWidget(label(say("learn.check"), "heading"))
+            read.append(label(lesson["picture"], "picture"))
+        read += self._example()
+        words = say("learn.sources")
+        read.append(Fold(words, words, rich_label(vm.sources(lesson))))
+        do = [*self._try(), *self._own()]
+        do.append(label(say("learn.check"), "heading"))
         for question in lesson["questions"]:
-            self.box.addWidget(Question(vm, question, self._answered))
+            do.append(Question(vm, question, self._answered))
         words = "learn.next" if vm.after(key) else "learn.finish"
         self.next = button(say(words), go_on, "main", "next")
         self.next.hide()
-        self.box.addLayout(row(self.next, None))
-        words = say("learn.sources")
-        self.box.addWidget(Fold(words, words, rich_label(vm.sources(lesson))))
+        do.append(self.next)
+        self.box.addWidget(Halves(read, do, WIDE))
 
     def _example(self):
-        """Show an example that is worked out."""
+        """Return the example that is worked out, in a list, if any."""
         example = self.lesson.get("example")
-        if example:
-            text = rich_label(self.vm.html(example))
-            card = Card(label(say("learn.example"), "heading"), text)
-            set_role(card, "good")
-            self.box.addWidget(card)
+        if not example:
+            return []
+        text = rich_label(self.vm.html(example))
+        title = label(say("learn.example"), "heading")
+        return [Card(title, text, role="good")]
 
     def _try(self):
-        """Let the person try it before a good answer is shown."""
+        """Return what the person can try, in a list, if any.
+
+        A good answer is only shown when the person asks for it.
+        """
         one = self.lesson.get("try")
         if not one:
-            return
+            return []
         more, less = say("learn.try_show"), say("learn.try_hide")
-        self.box.addWidget(
+        return [
             Card(
                 label(say("learn.try"), "heading"),
                 rich_label(self.vm.html(one["ask"])),
                 Note("", say("learn.own_hint"), 2),
                 Fold(more, less, rich_label(self.vm.html(one["answer"]))),
             )
-        )
+        ]
 
     def _own(self):
-        """Ask the same about the person's own work."""
+        """Return the same about the person's own work, in a list, if any."""
         own = self.lesson.get("own")
         if not own:
-            return
+            return []
         self.note = Note(self.vm.own(self.key), say("learn.own_hint"), 3)
         self.note.textChanged.connect(
             lambda: self.vm.write(self.key, self.note.toPlainText())
         )
-        self.box.addWidget(
+        return [
             Card(
                 label(say("learn.own"), "heading"),
                 label(own["ask"], "strong"),
                 label(say("learn.own_help"), "soft"),
                 self.note,
             )
-        )
+        ]
 
     def _answered(self, _right):
         """Count the questions. After the last one the lesson is done.

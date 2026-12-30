@@ -6,6 +6,7 @@ from ...model.words import count, say
 from ...viewmodel.course_vm import CourseViewModel
 from ..widgets import (
     Card,
+    Cards,
     Flow,
     Meter,
     Page,
@@ -19,6 +20,9 @@ from ..widgets import (
 from .lesson import Lesson, Question
 from .mark import MarkView
 
+# How wide the content may be, in pixels
+FORM, LIST, LESSON = 860, 1300, 1500
+
 
 class LearnPage(Page):
     """The list of courses, or what was opened from it."""
@@ -30,7 +34,7 @@ class LearnPage(Page):
         app -- the AppViewModel
         nav -- the main window
         """
-        super().__init__(820)
+        super().__init__(LIST)
         self.nav, self.vm = nav, CourseViewModel(app)
         self.lesson = None  # the lesson that is open
         self.content = QVBoxLayout()
@@ -38,16 +42,18 @@ class LearnPage(Page):
         self.box.addLayout(self.content)
         self.box.addStretch(1)
 
-    def _start(self, back=True, action=None, words="learn.all"):
+    def _start(self, back=True, action=None, words="learn.all", width=FORM):
         """Empty the page.
 
         Arguments:
+        width -- how wide the content may be, in pixels
         back -- True to put a way back at the top
         action -- where it goes, or None for the list of courses
         words -- the words on it
         """
         clear(self.content)
         self.lesson = None
+        self.widen(width)
         if back:
             go = button(say(words), action or self.refresh, "link", "back")
             self.content.addLayout(row(go, None))
@@ -56,7 +62,7 @@ class LearnPage(Page):
     # ---- the list ----
     def refresh(self):
         """Show the courses, and what there is to practise."""
-        self._start(back=False)
+        self._start(back=False, width=LIST)
         self.content.addWidget(label(say("learn.title"), "title"))
         self.content.addWidget(label(say("learn.text")))
         self.content.addLayout(
@@ -79,8 +85,8 @@ class LearnPage(Page):
                 )
             )
         self.content.addWidget(label(say("learn.courses"), "heading"))
-        for one in self.vm.courses:
-            self.content.addWidget(self._course_card(one))
+        cards = [self._course_card(one) for one in self.vm.courses]
+        self.content.addWidget(Cards(cards))
 
     def _course_card(self, one):
         """Return the card of one course in the list.
@@ -112,11 +118,12 @@ class LearnPage(Page):
         Arguments:
         key -- the name of the course
         """
-        self._start()
+        self._start(width=LIST)
         one = next(c for c in self.vm.courses if c["key"] == key)
         first = self.vm.how_far(one)[3]
         self.content.addWidget(label(one["title"], "title"))
         self.content.addWidget(label(one["text"]))
+        cards = []
         for i, (name, lesson) in enumerate(self.vm.lessons(one), 1):
             done = self.vm.done(name)
             minutes = say("learn.minutes", n=lesson["minutes"])
@@ -129,7 +136,8 @@ class LearnPage(Page):
             line = row(label(f"{i}. {lesson['title']}", "heading"), tag, go)
             line.setStretch(0, 1)
             aim = rich_label(say("learn.aim") + self.vm.html(lesson["aim"]))
-            self.content.addWidget(Card(line, aim))
+            cards.append(Card(line, aim))
+        self.content.addWidget(Cards(cards))
 
     def open(self, key):
         """Show one lesson.
@@ -143,7 +151,7 @@ class LearnPage(Page):
             """Go back to the course of this lesson."""
             self.show_course(course)
 
-        self._start(action=back, words="learn.to_course")
+        self._start(action=back, words="learn.to_course", width=LESSON)
         after = self.vm.after(key)
         go_on = (lambda: self.open(after)) if after else back
         self.lesson = Lesson(self.vm, key, go_on)
@@ -182,7 +190,7 @@ class LearnPage(Page):
     # ---- words, own answers, marks ----
     def show_words(self):
         """Show every term that the app explains."""
-        self._start()
+        self._start(width=LIST)
         self.content.addWidget(label(say("learn.words"), "title"))
         self.content.addWidget(label(say("learn.words_text")))
         entry = QLineEdit(placeholderText=say("learn.words_find"))
@@ -196,11 +204,13 @@ class LearnPage(Page):
             text -- what was typed
             """
             clear(found)
+            cards = []
             for name, meaning, wrong in self.vm.words(text):
                 parts = [label(name, "heading"), label(meaning)]
                 if wrong:
                     parts.append(label(say("ask.wrong") + wrong, "soft"))
-                found.addWidget(Card(*parts))
+                cards.append(Card(*parts))
+            found.addWidget(Cards(cards))
 
         entry.textEdited.connect(draw)
         self.content.addWidget(entry)

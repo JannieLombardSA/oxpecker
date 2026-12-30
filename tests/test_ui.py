@@ -56,7 +56,7 @@ from oxpecker.view.pages.source_form import SourceForm
 from oxpecker.view.pages.steps_chart import ChartForm
 from oxpecker.view.pages.string_form import StringForm
 from oxpecker.view.paper_card import PaperCard, PaperStrip
-from oxpecker.view.widgets import Card
+from oxpecker.view.widgets import Answer, Card
 from oxpecker.viewmodel import paper_vm
 from oxpecker.viewmodel.app_vm import AppViewModel
 from oxpecker.viewmodel.guided_vm import GuidedViewModel
@@ -1256,6 +1256,7 @@ class Windows(unittest.TestCase):
                 page.open(key)
                 self.assertTrue(page.vm.sources(lesson))
                 self.settle(1)
+        self._nothing_is_cut(page)
         page.open("scoping/gaps")
         self.shot("62-lesson")
         page.verticalScrollBar().setValue(900)
@@ -1287,6 +1288,24 @@ class Windows(unittest.TestCase):
         self.assertEqual(
             self.w.pages["home"].learn_button.text(), say("home.learn_go_on")
         )
+
+    def _nothing_is_cut(self, page):
+        """Every answer can be read as a whole, at any width."""
+        for width in (560, 900, 1920):
+            self.w.resize(width, 1000)
+            for one in page.vm.courses:
+                for key, _ in page.vm.lessons(one):
+                    page.open(key)
+                    self.settle(10)
+                    for answer in page.lesson.findChildren(Answer):
+                        words = answer.words
+                        need = words.heightForWidth(words.width())
+                        self.assertGreaterEqual(words.height(), need, key)
+                        edge = answer.parentWidget().width()
+                        self.assertLess(answer.geometry().right(), edge)
+            page.open("basics/together")
+            self.shot(f"63-lesson-{width}")
+        self.w.resize(1180, 800)
 
     @staticmethod
     def _answer_all(page):

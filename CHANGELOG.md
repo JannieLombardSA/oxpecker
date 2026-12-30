@@ -15,9 +15,12 @@ All notable changes to Oxpecker are recorded in this file. Every version is avai
 
 - Projects: the outline can be saved as a Word document, and follows the sections.
 - Projects: the source of a note is kept when the paper is removed from the project.
+- Academy: lessons use the full width of the window, with the text and the exercises side by side. Courses, lessons and terms are shown in columns.
+- Academy: after a wrong answer the correct one is shown as well.
 
 ### Fixed
 
+- Academy: long answers were cut off.
 - Projects: citations gave the position of a page in the PDF file instead of the printed page number. The printed number is now used. If it cannot be determined, the citation has no page number and the note says so; the number can be entered by hand.
 
 ## 1.6.0

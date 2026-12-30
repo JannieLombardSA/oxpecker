@@ -59,6 +59,9 @@ QPushButton[role="link"]:focus {{ border: 1px solid {accent}; }}
 QPushButton[role="title"] {{ background: transparent; border: none; color: {ink}; font-size: {heading}; font-weight: 600; text-align: left; padding: 0; }}
 QPushButton[role="chip"] {{ border-radius: 15px; padding: 5px 14px; }}
 QPushButton[role="chip"]:checked {{ background: {accent}; color: {on_accent}; border-color: {accent}; }}
+QPushButton[role="answer"], QPushButton[role="answer_right"], QPushButton[role="answer_wrong"] {{ padding: 0; text-align: left; }}
+QPushButton[role="answer_right"] {{ background: {tint}; border: 2px solid {accent}; }}
+QPushButton[role="answer_wrong"] {{ background: {danger_tint}; border: 2px solid {danger}; }}
 QPushButton[role="step"] {{ background: transparent; border: none; text-align: left; padding: 8px 10px; }}
 QPushButton[role="step"]:checked {{ background: {tint}; font-weight: 600; }}
 QPushButton[role="step"]:disabled {{ background: transparent; }}

@@ -7,7 +7,7 @@ file decides how a "title", a "card" or a "main" button looks.
 import sys
 
 from PyQt6.QtCore import QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtGui import QDesktopServices, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QBoxLayout,
@@ -422,6 +422,8 @@ class Flow(QLayout):
             if item.isEmpty():
                 continue
             size = item.sizeHint()
+            # Nothing may stick out, also a button with a very long name.
+            size.setWidth(min(size.width(), max(1, rect.width())))
             if x > rect.x() and x + size.width() > rect.right() + 1:
                 x, y, high = rect.x(), y + high + self.spacing(), 0
             if move:
@@ -451,7 +453,7 @@ class Page(QScrollArea):
         )
         body = QWidget()
         body.setObjectName("pageBody")
-        inner = QWidget()
+        inner = self.inner = QWidget()
         if width:
             inner.setMaximumWidth(width)
         self.box = QVBoxLayout(inner)
@@ -464,6 +466,14 @@ class Page(QScrollArea):
         outer.addWidget(inner, 1000)
         outer.addStretch(1)
         self.setWidget(body)
+
+    def widen(self, width):
+        """Change how wide the content may be.
+
+        Arguments:
+        width -- in pixels
+        """
+        self.inner.setMaximumWidth(width)
 
     def top(self):
         """Scroll to the start."""
@@ -495,6 +505,106 @@ class Page(QScrollArea):
             self.setUpdatesEnabled(True)
 
         QTimer.singleShot(0, settle)
+
+
+class Halves(QWidget):
+    """Two parts: side by side in a wide window, else below each other."""
+
+    def __init__(self, left, right, wide):
+        """Put the parts together.
+
+        Arguments:
+        left -- the widgets of the first part
+        right -- the widgets of the second part
+        wide -- from how many pixels they stand side by side
+        """
+        super().__init__()
+        self.wide = wide
+        self.halves = QBoxLayout(QBoxLayout.Direction.TopToBottom, self)
+        self.halves.setContentsMargins(0, 0, 0, 0)
+        self.halves.setSpacing(28)
+        for part in (left, right):
+            half = column(*part)
+            half.setSpacing(14)
+            half.addStretch(1)
+            self.halves.addLayout(half, 1)
+
+    def resizeEvent(self, event):
+        """Choose how the parts stand (called by Qt).
+
+        Arguments:
+        event -- the new size
+        """
+        super().resizeEvent(event)
+        turn(self.halves, event.size().width() < self.wide)
+
+
+class Answer(QPushButton):
+    """An answer to choose. A long one goes on to the next line."""
+
+    def __init__(self, text, action):
+        """Make the button.
+
+        Arguments:
+        text -- the answer
+        action -- the function to call, without arguments
+        """
+        super().__init__()
+        self.setProperty("role", "answer")
+        self.setAccessibleName(text)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.words = QLabel(text)
+        self.words.setWordWrap(True)
+        # A click on the words is a click on the button.
+        see_through = Qt.WidgetAttribute.WA_TransparentForMouseEvents
+        self.words.setAttribute(see_through)
+        self.sign = QLabel()
+        self.sign.setFixedWidth(theme.ICON_SIZE.width())
+        self.sign.setAttribute(see_through)
+        inside = row(self.words, self.sign)
+        inside.setStretch(0, 1)
+        inside.setContentsMargins(12, 10, 12, 10)
+        self.setLayout(inside)
+        policy = QSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        policy.setHeightForWidth(True)
+        self.setSizePolicy(policy)
+        self.clicked.connect(lambda *_: action())
+
+    def hasHeightForWidth(self):
+        """Return True: a narrow answer is a high one (called by Qt)."""
+        return True
+
+    def heightForWidth(self, width):
+        """Return the height at a width (called by Qt).
+
+        Arguments:
+        width -- in pixels
+        """
+        return self.layout().totalHeightForWidth(width)
+
+    def sizeHint(self):
+        """Return the size that fits the words (called by Qt)."""
+        return self.layout().sizeHint()
+
+    def minimumSizeHint(self):
+        """Return the smallest size (called by Qt)."""
+        return self.layout().minimumSize()
+
+    def show_as(self, role, icon=""):
+        """Show whether the answer was right.
+
+        Arguments:
+        role -- "answer_right", "answer_wrong" or "answer"
+        icon -- the name of an icon, or an empty text
+        """
+        set_role(self, role)
+        tone = "danger" if role == "answer_wrong" else "accent"
+        size = theme.ICON_SIZE
+        self.sign.setPixmap(
+            theme.icon(icon, tone).pixmap(size) if icon else QPixmap()
+        )
 
 
 class Cards(QWidget):
