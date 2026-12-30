@@ -386,7 +386,7 @@ class Connected(unittest.TestCase):
         self.assertEqual(got["protocolVersion"], "2025-06-18")
         self.allow("see")
         self.use("copris_status")
-        self.assertIn("  Claude  copris_status", self.vm.log_file.read_text())
+        self.assertIn("Claude copris_status", self.vm.log_file.read_text())
         meta = {
             f"{link_relay.META}/protocolVersion": link_relay.STATELESS,
             f"{link_relay.META}/clientInfo": {"name": "new"},
