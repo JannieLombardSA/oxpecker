@@ -43,6 +43,8 @@ class PrintedPages(QAbstractScrollArea):
         self.artist.setDocument(self.doc)
         self.artist.setRenderMode(QPdfPageRenderer.RenderMode.MultiThreaded)
         self.artist.pageRendered.connect(self._page_drawn)
+        # Kept here: asking the PDF has to wait while a page is being drawn.
+        self.sizes = []  # of each page, in points
         self.places = []  # the place of each page, before scrolling
         self.marking = Marking()  # the words, and what is highlighted
         self.began = None  # the word where the mouse was pressed
@@ -69,6 +71,8 @@ class PrintedPages(QAbstractScrollArea):
         self.hit, self.now = -1, 0
         self.search.setSearchString("")
         self.doc.load(str(path))
+        pages = range(self.doc.pageCount())
+        self.sizes = [self.doc.pagePointSize(i) for i in pages]
         self._lay_out()
         self.verticalScrollBar().setValue(0)
         return self.doc.pageCount()
@@ -78,8 +82,7 @@ class PrintedPages(QAbstractScrollArea):
         room = self.viewport().width()
         width = round(min(room - 24, WIDEST) * self.zoom)
         self.places, y = [], GAP
-        for i in range(self.doc.pageCount()):
-            size = self.doc.pagePointSize(i)
+        for size in self.sizes:
             high = round(width * size.height() / max(1, size.width()))
             left = max(12, (room - width) // 2)
             self.places.append(QRectF(left, y, width, high))
@@ -217,7 +220,7 @@ class PrintedPages(QAbstractScrollArea):
         page -- the page, from 0
         place -- where it is
         """
-        scale = place.width() / self.doc.pagePointSize(page).width()
+        scale = place.width() / self.sizes[page].width()
         painter.save()
         painter.translate(place.topLeft())
         painter.scale(scale, scale)
@@ -267,7 +270,7 @@ class PrintedPages(QAbstractScrollArea):
         if not self.places:
             return None
         place = self.places[page]
-        scale = self.doc.pagePointSize(page).width() / place.width()
+        scale = self.sizes[page].width() / place.width()
         point = (spot - place.topLeft()) * scale
         return self.marking.nearest(page, point.x(), point.y())
 
@@ -376,7 +379,7 @@ class PrintedPages(QAbstractScrollArea):
         if not 0 <= page < len(self.places):
             return
         place = self.places[page]
-        scale = place.width() / self.doc.pagePointSize(page).width()
+        scale = place.width() / self.sizes[page].width()
         top = place.top() + max(0, y * scale - self.viewport().height() / 3)
         self.verticalScrollBar().setValue(round(top - GAP))
 
