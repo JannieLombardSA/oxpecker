@@ -54,6 +54,22 @@ PAPERS = {
         "Can I trust this result?",
         "Which blood tests were done?",
     ),
+    "drought": (
+        "https://journals.plos.org/plosone/article/file"
+        "?id=10.1371/journal.pone.0209678&type=printable",
+        "What happened to the rhinos in the drought?",
+        "Were white rhino hit harder than black rhino?",
+        "What should managers do about it?",
+        "How much milk do calves drink?",
+    ),
+    "tracks": (  # compares two methods
+        "https://link.springer.com/content/pdf/10.1007/"
+        "s10344-009-0264-5.pdf",
+        "Which method is better?",
+        "How did they follow the animals?",
+        "Can I use only one of the two methods?",
+        "What was the soil type?",
+    ),
     "cameras": (  # full of terms from computing
         "https://arxiv.org/pdf/2408.14348v3",
         "How accurate must the model be before I can use it?",

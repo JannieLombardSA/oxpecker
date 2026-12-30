@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        paper: [scan, rhino, bush, sleep, cameras]
+        paper: [scan, rhino, bush, sleep, cameras, drought, tracks]
     steps:
       - uses: actions/checkout@v4
 

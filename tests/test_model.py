@@ -1128,6 +1128,27 @@ class Summary(unittest.TestCase):
         nothing = writing.answer(Writer("NOT IN THE PAPER"), found, "Rain?")
         self.assertEqual(nothing[:2], ([], 0))
 
+    def test_sums_and_short_words(self):
+        """A plain sum is allowed, and "vs." does not end a sentence."""
+        found = summary.sentences(
+            "Results\n\nFour people in the control group and eight people in "
+            "the app group stopped early. Rhinos ate more shrubs (58.9 % vs. "
+            "48.5 %) without elephants."
+        )
+        model = Writer(
+            "Four people in the control group and eight in the app group "
+            "stopped early. This means 12 people stopped early. In all 31 "
+            "people stopped early. This paper warns that rhinos ate more "
+            "shrubs (58.9 % vs. 48.5 %) without elephants."
+        )
+        points, dropped, _ = writing.answer(model, found, "Who stopped?")
+        self.assertEqual((len(points), dropped), (3, 1))
+        self.assertIn("12 people", points[1].text)
+        self.assertEqual(
+            points[2].text,
+            "Rhinos ate more shrubs (58.9 % vs. 48.5 %) without elephants.",
+        )
+
     def test_long_paper(self):
         """Of a long paper the model reads the parts that matter."""
         filler = "The plots were visited every month by the same two people."

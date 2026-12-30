@@ -31,6 +31,11 @@ GROUND = 0.4  # with less of its words anywhere in the paper it was made up
 NONE = "NOT IN THE PAPER"  # what the model says if there is no answer
 # The end of a sentence: a full stop, a space and then a capital or number
 _END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\u201c\"'(])")
+# "58.9% vs. 48.5%" and "impala, kudu, etc. The" stay whole: these words end
+# in a full stop but not the sentence.
+_SHORT = re.compile(
+    r"\b(?:vs|e\.g|i\.e|cf|ca|approx|al|figs?|spp?|no|dr|prof|st)\.$", re.I
+)
 # What the model may put before a line although it was told not to:
 # "- ", "2. " or "### "
 _MARKS = re.compile(r"^(?:[-*\u2022#]+\s+|\d{1,2}[.)]\s+)")
@@ -86,18 +91,38 @@ def split(text):
     out = []
     for paragraph in text.replace("**", "").splitlines():
         paragraph = _MARKS.sub("", paragraph.strip())
-        for i, s in enumerate(_END.split(paragraph)):
+        parts = []
+        for piece in _END.split(paragraph):
+            if parts and _SHORT.search(parts[-1]):
+                parts[-1] += " " + piece
+            else:
+                parts.append(piece)
+        for i, s in enumerate(parts):
             if any(c.isalpha() for c in s):
                 out.append((s.strip(), i == 0))
     return out
 
 
-def trace(text, evidence):
+def _sums(numbers):
+    """Return what comes out if any two whole numbers are added.
+
+    Arguments:
+    numbers -- the numbers as text
+
+    "Four and eight people left. That is 12 people" has a number that is not
+    in the paper, but it is only a sum of two that are.
+    """
+    whole = [int(n) for n in numbers if n.isdigit()]
+    return {str(a + b) for i, a in enumerate(whole) for b in whole[i + 1 :]}
+
+
+def trace(text, evidence, before=""):
     """Find the sentence of the paper behind a sentence of the answer.
 
     Arguments:
     text -- a sentence the model wrote
     evidence -- the Sentence objects that it wrote from
+    before -- the sentence it wrote before this one
 
     Returns:
     A list of Sentence objects, the closest first. It is empty if the words
@@ -105,7 +130,9 @@ def trace(text, evidence):
     number that is not in the paper, is about something else, or says the
     opposite.
     """
-    if not numbers_in(text) <= numbers_in(evidence, True):
+    known = numbers_in(evidence, True)
+    nearby = numbers_in(f"{before} {text}", True) & known
+    if not numbers_in(text) <= known | _sums(nearby):
         return None
     if shared(text, evidence) < GROUND:
         return None
@@ -146,13 +173,15 @@ def write(helper, task, evidence, question=""):
     if NONE in text.upper():
         return [], 0
     points, dropped, seen, opens = [], 0, set(), False
+    before = ""
     for sentence, first in split(text):
         opens = opens or first
         sentence = direct(sentence, question)
         if sentence in seen:
             continue
         seen.add(sentence)
-        sources = trace(sentence, evidence)
+        sources = trace(sentence, evidence, before)
+        before = sentence
         if sources is None:
             dropped += 1
             continue

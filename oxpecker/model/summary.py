@@ -384,18 +384,17 @@ def shared(text, sources):
 
 # "The authors say that ..." is no way to talk. What follows can stand alone.
 _SAID = re.compile(
-    r"^(?:the|these) (?:authors?|researchers?|writers?|paper|study|results?)"
-    r"(?: also| then)? (?:say|state|report|find|found|show|note|explain"
-    r"|mention|conclude|describe)(?:s|d|ed)? that\s+"
+    r"^(?:the|these|this) (?:authors?|researchers?|writers?|paper|study"
+    r"|results?|text|research|findings)(?: also| then| explicitly| clearly)?"
+    r" (?:say|state|report|find|found|show|note|explain|mention|conclude"
+    r"|describe|warn|indicate|confirm|specifie|specify)(?:s|d|ed)? that\s+"
     r"|^according to the (?:authors?|researchers?|paper|study|text),?\s+",
     re.I,
 )
-# "..., as stated in the paper" and "The text confirms that ..."
+# "..., as stated in the paper"
 _TEXT = re.compile(
     r",? as (?:it is )?(?:stated|described|noted|mentioned|specified|outlined)"
-    r" in the (?:paper|text|study)"
-    r"|^the (?:text|paper|study) (?:also )?(?:confirms|states|says|specifies"
-    r"|notes|explains|mentions|describes) that\s+",
+    r" in the (?:paper|text|study)",
     re.I,
 )
 # "Yes, transect length is 30D" does not answer "How do you calculate it?"
