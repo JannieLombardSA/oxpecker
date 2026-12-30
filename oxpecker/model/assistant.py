@@ -25,7 +25,7 @@ import urllib.request
 from pathlib import Path
 
 from .net import NetError
-from .ollama import after_thinking
+from .ollama import AFRESH, after_thinking
 from .system import QUIET, WINDOWS, program
 from .words import say
 
@@ -216,12 +216,13 @@ class Helper:
         self.stop()
         raise NetError(say("helper.no_start", log=str(self.log)))
 
-    def ask(self, rules, task):
+    def ask(self, rules, task, afresh=False):
         """Give the model a task.
 
         Arguments:
         rules -- how it must behave
         task -- what to do, with the sentences to work from
+        afresh -- True for another answer than the last time
 
         Returns:
         The answer as text.
@@ -232,7 +233,8 @@ class Helper:
                 {"role": "system", "content": rules},
                 {"role": "user", "content": task},
             ],
-            "temperature": 0,  # the same paper gives the same summary
+            # At 0 the same question always gets the same answer.
+            "temperature": AFRESH if afresh else 0,
             "max_tokens": LONGEST_ANSWER,
         }
         try:

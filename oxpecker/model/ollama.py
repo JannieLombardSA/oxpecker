@@ -17,6 +17,7 @@ from .system import QUIET, program
 from .words import say
 
 HOME = "http://127.0.0.1:11434"  # where Ollama always listens
+AFRESH = 0.6  # how freely the model may word another answer
 CONTEXT = 6144  # room for the question and the answer, in tokens
 ANSWER_WAIT = 900  # seconds; without a graphics card it can take minutes
 # Families that write well enough, best first. The number after the colon is
@@ -124,12 +125,13 @@ class Helper:
         """
         self.name = name
 
-    def ask(self, rules, task):
+    def ask(self, rules, task, afresh=False):
         """Give the model a task.
 
         Arguments:
         rules -- how it must behave
         task -- what to do, with the sentences to work from
+        afresh -- True for another answer than the last time
 
         Returns:
         The answer as text.
@@ -142,7 +144,11 @@ class Helper:
             ],
             "stream": False,
             "think": True,  # apart from the answer, which is poor without
-            "options": {"temperature": 0, "num_ctx": CONTEXT},
+            # At 0 the same question always gets the same answer.
+            "options": {
+                "temperature": AFRESH if afresh else 0,
+                "num_ctx": CONTEXT,
+            },
         }
         try:
             return self._send(body)

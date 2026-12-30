@@ -245,7 +245,7 @@ def sober(text, evidence):
     return text[: extra.start()] + "."
 
 
-def write(helper, task, evidence, question=""):
+def write(helper, task, evidence, question="", afresh=False):
     """Let the model write, and check it.
 
     Arguments:
@@ -253,15 +253,15 @@ def write(helper, task, evidence, question=""):
     task -- what to write
     evidence -- the Sentence objects to write from
     question -- what the person asked, or an empty text for a summary
+    afresh -- True for other words than the last time
 
     Returns:
     (points, dropped): a Point for each sentence, and how many were left
     out because the paper does not back them at all.
     """
     paper = " ".join(s.text for s in evidence)
-    text = helper.ask(
-        say("prompt.write_rules"), say("prompt.write", text=paper, task=task)
-    )
+    task = say("prompt.write", text=paper, task=task)
+    text = helper.ask(say("prompt.write_rules"), task, afresh)
     if NONE in text.upper():
         return [], 0
     points, dropped, seen, opens = [], 0, set(), False
@@ -282,13 +282,14 @@ def write(helper, task, evidence, question=""):
     return points, dropped
 
 
-def summarise(helper, found, part):
+def summarise(helper, found, part, afresh=False):
     """Summarise one side of the paper.
 
     Arguments:
     helper -- the local model
     found -- the Sentence objects of the paper
     part -- one of PARTS
+    afresh -- True for another summary than the last time
 
     Returns:
     (points, dropped), as from write().
@@ -300,7 +301,7 @@ def summarise(helper, found, part):
     evidence = _fit(paper, best_of(found, part) + same + paper)
     if not evidence:
         return [], 0
-    return write(helper, say(f"prompt.{part}"), evidence)
+    return write(helper, say(f"prompt.{part}"), evidence, "", afresh)
 
 
 def answer(helper, found, question, before=()):

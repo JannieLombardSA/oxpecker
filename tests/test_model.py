@@ -1087,7 +1087,7 @@ class Writer:
         """
         self.text, self.read = text, []
 
-    def ask(self, rules, task):
+    def ask(self, rules, task, afresh=False):
         """Remember the task and answer."""
         self.read.append(task)
         return self.text

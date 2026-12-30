@@ -43,7 +43,9 @@ from oxpecker.view.main_window import MainWindow
 from oxpecker.view.pages.source_form import SourceForm
 from oxpecker.view.paper_card import PaperCard, PaperStrip
 from oxpecker.view.widgets import Card
+from oxpecker.viewmodel import paper_vm
 from oxpecker.viewmodel.app_vm import AppViewModel
+from oxpecker.viewmodel.summary_vm import SummaryViewModel
 
 SHOTS = os.environ.get("OXPECKER_SHOTS", "")
 PAGES = [
@@ -150,6 +152,7 @@ class Handler(BaseHTTPRequestHandler):
             self._give(b"{}", 400)
             return
         Handler.asked.append(body["messages"][-1]["content"])
+        Handler.free = body["options"]["temperature"]
         text = body["messages"][-1]["content"].split("\n\n")[1]
         content = text.split(". ")[-1]
         self._give(json.dumps({"message": {"content": content}}).encode())
@@ -721,6 +724,39 @@ class Windows(unittest.TestCase):
         self.w.go("library")
         self.w.read(paper)
         self.assertEqual(len(talk.vm.entries), 2)
+
+    def test_summary_is_kept(self):
+        """A summary is made once, unless the person wants another."""
+        Handler.ollama = True
+        self.addCleanup(setattr, Handler, "ollama", False)
+        paper = self.in_library()
+        self.w.read(paper)
+        reader = self.w.pages["reader"]
+        reader._toggle_summary()
+        self.wait(lambda: len(reader.panel.summary.vm.plain) == 4)
+        self.assertEqual(Handler.free, 0)
+        made, before = len(Handler.asked), reader.panel.summary.vm.as_text()
+        # The app is closed and opened again.
+        app = AppViewModel(Store(self.app.store.data), lambda: None)
+        again = SummaryViewModel(app, self.w.projects)
+        again.open(paper, reader.vm.path)
+        again.start()
+        self.settle(200)
+        self.assertEqual(again.as_text(), before)
+        self.assertEqual(len(Handler.asked), made)  # the model was not asked
+        self.assertTrue(again.can_repeat)
+        self.assertIn("qwen3:4b", again.notes()[0])
+        # Closed too early: the old one is still there.
+        again.again()
+        self.assertFalse(again.can_repeat)
+        again._part_ready(again.path, "about", [], 0)
+        kept = app.store.summary(paper_vm.key_of(paper))
+        self.assertTrue(kept["parts"]["about"])
+        self.wait(lambda: again.can_repeat)
+        self.assertGreater(Handler.free, 0)  # other words this time
+        app.close()
+        self.w.read(paper)
+        self.shot("36-summary-kept")
 
     @staticmethod
     def words(widget):

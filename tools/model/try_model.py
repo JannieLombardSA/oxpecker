@@ -114,13 +114,13 @@ def show(title, points, dropped, start):
 class Loud(ollama.Helper):
     """The helper, but it also prints what the model really wrote."""
 
-    def ask(self, rules, task):
+    def ask(self, rules, task, afresh=False):
         """Ask, and print the answer as it came.
 
         Arguments:
-        rules, task -- as in Helper.ask()
+        rules, task, afresh -- as in Helper.ask()
         """
-        said = super().ask(rules, task)
+        said = super().ask(rules, task, afresh)
         print("  raw:", said.replace("\n", "\n       "))
         return said
 

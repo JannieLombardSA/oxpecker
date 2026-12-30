@@ -88,6 +88,10 @@ class Store:
             "(key TEXT PRIMARY KEY, data TEXT)"
         )
         self.db.execute(
+            "CREATE TABLE IF NOT EXISTS summaries "
+            "(key TEXT PRIMARY KEY, data TEXT)"
+        )
+        self.db.execute(
             "CREATE TABLE IF NOT EXISTS papers (key TEXT PRIMARY KEY, "
             "checked TEXT, report TEXT, appraisal TEXT DEFAULT '{}', "
             "full_text TEXT DEFAULT '')"
@@ -316,11 +320,37 @@ class Store:
 
         Arguments:
         key -- the paper's key
-        entries -- the list from talk_panel.py
+        entries -- the list from talk_vm.py
         """
         self.db.execute(
             "INSERT OR REPLACE INTO talks VALUES(?, ?)",
             (key, json.dumps(entries)),
+        )
+        self.db.commit()
+
+    def summary(self, key):
+        """Return the summary of a paper that was made before.
+
+        Arguments:
+        key -- the paper's key
+
+        Returns:
+        The dictionary from summary_vm.py, empty if there is none.
+        """
+        q = "SELECT data FROM summaries WHERE key = ?"
+        row = self.db.execute(q, (key,)).fetchone()
+        return json.loads(row[0]) if row else {}
+
+    def save_summary(self, key, data):
+        """Remember the summary of a paper.
+
+        Arguments:
+        key -- the paper's key
+        data -- the dictionary from summary_vm.py
+        """
+        self.db.execute(
+            "INSERT OR REPLACE INTO summaries VALUES(?, ?)",
+            (key, json.dumps(data)),
         )
         self.db.commit()
 

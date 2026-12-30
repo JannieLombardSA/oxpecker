@@ -837,13 +837,15 @@ class AppViewModel(QObject):
             self.engine = assistant.Helper(self.models)
         return self.engine
 
-    def summarise(self, path, helper, found):
+    def summarise(self, path, helper, found, parts, afresh=False):
         """Summarise in plain words, one question after the other.
 
         Arguments:
         path -- the PDF, so that a late answer is not shown at another one
         helper -- the local model
         found -- the sentences of the paper
+        parts -- the questions to answer, from summary.PARTS
+        afresh -- True for another summary than the last time
         """
 
         def work(job):
@@ -852,10 +854,10 @@ class AppViewModel(QObject):
             Arguments:
             job -- the running Job
             """
-            for part in summary.PARTS:
+            for part in parts:
                 if job.stop:
                     return
-                yield (part, *writing.summarise(helper, found, part))
+                yield (part, *writing.summarise(helper, found, part, afresh))
 
         self.jobs.start(
             "helper", work, lambda got: self.summarised.emit(path, *got)

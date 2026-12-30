@@ -1,4 +1,10 @@
-"""VIEW-MODEL: the summary of the paper that is open."""
+"""VIEW-MODEL: the summary of the paper that is open.
+
+A summary takes the model minutes, so it is kept with the paper. Each part
+is kept as soon as it is there. After a break only the rest is made.
+"""
+
+from datetime import date
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
@@ -6,7 +12,7 @@ from ..model import projects, summary
 from ..model.review import paper_key
 from ..model.system import WINDOWS
 from ..model.words import count, say
-from .answers import as_text
+from .answers import as_text, pack, unpack
 
 # On Windows the engine comes with the app.
 NEED = "summary.need_size_windows" if WINDOWS else "summary.need_size"
@@ -33,7 +39,9 @@ class SummaryViewModel(QObject):
         self.paper, self.path, self.found = None, "", None
         self.helper, self.kind = None, PLAIN
         self.plain, self.dropped = {}, 0
+        self.by, self.when = "", ""  # which model wrote it, on which day
         self.begun = False  # True once the model was asked for this paper
+        self.afresh = False  # True while another summary is being made
         self.waiting = False  # True until the paper is worked out
         self.wanted = False  # True if the summary itself must be shown
         app.laid_out.connect(self._laid_out)
@@ -49,12 +57,37 @@ class SummaryViewModel(QObject):
         path -- its PDF
         """
         self.paper, self.path, self.found = paper, path, None
-        self.plain, self.dropped = {}, 0
-        self.begun = self.waiting = self.wanted = False
+        self.begun = self.waiting = self.wanted = self.afresh = False
+        self._recall()
         # A summary of the paper before this one may still be running. The
         # set-up may too, but that must go on.
         if self.helper:
             self.app.jobs.stop("helper")
+
+    def _recall(self):
+        """Take the summary that was made before, if there is one."""
+        kept = self.app.store.summary(paper_key(self.paper))
+        parts = kept.get("parts", {})
+        self.plain = {k: unpack(v) for k, v in parts.items()}
+        self.dropped = kept.get("dropped", 0)
+        self.by, self.when = kept.get("by", ""), kept.get("when", "")
+
+    def _keep(self):
+        """Keep the summary with the paper."""
+        self.app.store.save_summary(
+            paper_key(self.paper),
+            {
+                "parts": {k: pack(v) for k, v in self.plain.items()},
+                "dropped": self.dropped,
+                "by": self.by,
+                "when": self.when,
+            },
+        )
+
+    @property
+    def _left(self):
+        """Return the questions that have no answer yet."""
+        return [part for part in summary.PARTS if part not in self.plain]
 
     def read(self):
         """Read the paper. "ready" follows when that is done."""
@@ -72,8 +105,20 @@ class SummaryViewModel(QObject):
         self.changed.emit()
 
     def start(self):
-        """Read the paper and summarise it."""
+        """Show the summary, and make it if that was not done before."""
         self.wanted = True
+        if self.kind == PLAIN and not self._left:
+            self.changed.emit()  # nothing has to be read or asked
+        else:
+            self.read()
+
+    def again(self):
+        """Make another summary, because this one is not good enough.
+
+        The old one is only replaced when the new one is complete.
+        """
+        self.plain, self.dropped, self.begun = {}, 0, False
+        self.afresh = self.wanted = True
         self.read()
 
     def _begin(self):
@@ -83,10 +128,15 @@ class SummaryViewModel(QObject):
             and self.helper
             and self.found
             and self.kind == PLAIN
+            and self._left
             and not self.begun
         ):
             self.begun = True
-            self.app.summarise(self.path, self.helper, self.found)
+            self.by = self.helper.name
+            self.when = date.today().isoformat()
+            self.app.summarise(
+                self.path, self.helper, self.found, self._left, self.afresh
+            )
 
     def _laid_out(self, path, *_):
         """Go on once the paper is worked out.
@@ -105,8 +155,7 @@ class SummaryViewModel(QObject):
         kind -- QUICK or PLAIN
         """
         self.kind = kind
-        self._begin()
-        self.changed.emit()
+        self.start()
 
     def _part_ready(self, path, part, points, dropped):
         """Keep the answer to one question as soon as it is there.
@@ -121,6 +170,10 @@ class SummaryViewModel(QObject):
             return  # the person has opened another paper since
         self.plain[part] = points
         self.dropped += dropped
+        if not self._left:
+            self.afresh = False
+        if not self.afresh:
+            self._keep()
         if self.kind == PLAIN:
             self.changed.emit()
 
@@ -128,20 +181,27 @@ class SummaryViewModel(QObject):
     @property
     def can_choose(self):
         """Return True if there are two kinds of summary to choose from."""
-        return bool(self.helper and self.found)
+        return bool((self.helper and self.found) or not self._left)
 
     @property
     def needs_model(self):
         """Return True if a model must still be set up."""
-        return bool(self.found) and not self.helper
+        return bool(self.found) and not self.helper and bool(self._left)
+
+    @property
+    def can_repeat(self):
+        """Return True if there is a finished summary to make again."""
+        return self._is_plain and not self._left
 
     @property
     def _shown(self):
         """Return which kind is shown now."""
-        return self.kind if self.helper else QUICK
+        return self.kind if self.helper or not self._left else QUICK
 
     def help(self):
         """Return the line that says what is shown."""
+        if self._is_plain:
+            return say("summary.plain_help")
         if self.found is None:
             return say("summary.working")
         if not self.found:
@@ -153,7 +213,7 @@ class SummaryViewModel(QObject):
 
         The points are None while the model is busy with them.
         """
-        if not self.found:
+        if not self.found and not self._is_plain:
             return []
         if self._shown == QUICK:
             parts = summary.quick(self.found)
@@ -163,9 +223,9 @@ class SummaryViewModel(QObject):
 
     def notes(self):
         """Return what must be said below the summary."""
-        if not self.found or self._shown == QUICK:
+        if not self._is_plain:
             return []
-        out = []
+        out = [say("summary.made", name=self.by, when=self.when)]
         if any(not p.sources for v in self.plain.values() for p in v):
             out.append(say("summary.no_page"))
         if self.dropped:

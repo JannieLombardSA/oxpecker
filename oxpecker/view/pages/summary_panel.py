@@ -1,7 +1,7 @@
 """VIEW: the summary beside the paper."""
 
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QMenu, QPushButton, QVBoxLayout
+from PyQt6.QtWidgets import QMenu, QMessageBox, QPushButton, QVBoxLayout
 
 from ...model.words import say
 from ...viewmodel.summary_vm import PLAIN, QUICK
@@ -48,11 +48,13 @@ class SummaryPanel(Page):
         self.box.addWidget(self.kind)
         self.box.addWidget(self.help)
         self.box.addLayout(self.parts)
+        self.again = button(say("summary.again"), self._again)
         self.box.addLayout(
             Flow(
                 button(say("summary.copy"), self._copy),
                 button(say("summary.save"), vm.add_to_notes, "", "save"),
                 self.to_project,
+                self.again,
             )
         )
         self.box.addStretch(1)
@@ -66,6 +68,7 @@ class SummaryPanel(Page):
         clear(self.parts)
         clear(self.setup)
         self.kind.setVisible(self.vm.can_choose)
+        self.again.setVisible(self.vm.can_repeat)
         if self.vm.needs_model:
             self.setup.addWidget(self._set_up())
         self.help.setText(self.vm.help())
@@ -129,6 +132,14 @@ class SummaryPanel(Page):
         self.progress.setText(text)
 
     # ---- keeping it ----
+    def _again(self):
+        """Make another summary, if the person has the time for it."""
+        sure = QMessageBox.question(
+            self, say("summary.again"), say("summary.again_ask")
+        )
+        if sure == QMessageBox.StandardButton.Yes:
+            self.vm.again()
+
     def _copy(self):
         """Copy the summary, to paste it elsewhere."""
         QGuiApplication.clipboard().setText(self.vm.as_text())

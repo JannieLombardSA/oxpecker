@@ -2,6 +2,17 @@
 
 All notable changes to Oxpecker are recorded in this file. Every version is available for Linux and Windows from 1.3.0 onwards.
 
+## 1.4.3
+
+### Added
+
+- *Summarise again*, for a new summary with different wording. The existing summary is retained until the new one is complete.
+
+### Changed
+
+- Summaries are stored with the paper and displayed immediately when it is reopened, also after the application was closed. An interrupted summary resumes with the parts that are still missing.
+- The language model and the date are stated below each summary.
+
 ## 1.4.2
 
 ### Changed

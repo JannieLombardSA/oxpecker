@@ -116,7 +116,7 @@
  "empty_title": "Nothing is open", "empty_text": "Open a paper from your library to read it here.", "book": "Easy reading", "pages": "As printed", "smaller": "A\u2212", "larger": "A+", "looks": {"light": "Light", "sepia": "Sepia", "dark": "Dark"}, "page": "Page ", "of": " of {n}", "find": "Find in this paper", "not_found": "Not found", "hits": "{n} found",
  "from_pdf": "This is the text of the PDF in a form that is easier to read. Click a figure or table to see it larger. If something looks wrong, choose As printed.", "is_scan": "This PDF is a scan without text. Choose As printed to read it.", "gone": "The PDF is no longer where it was saved.", "summarise": "Summarise", "hide": "Hide summary"
 },
-"summary": {"have_one": "I already have Ollama", "no_ollama": "The app found no fitting model in Ollama. Start Ollama and try again, or press Set it up.", 
+"summary": {"again": "Summarise again", "again_ask": "The model reads the paper once more and words the summary differently. This takes a few minutes. The summary you have now is kept until the new one is complete.", "made": "Written by {name} on {when}, and kept with the paper.", "have_one": "I already have Ollama", "no_ollama": "The app found no fitting model in Ollama. Start Ollama and try again, or press Set it up.", 
  "title": "Summary", "quick": "The paper's own words", "plain": "In plain words",
  "quick_help": "These sentences come from the paper, word for word, so they can be hard to read. Click a page number to see where they stand.",
  "plain_help": "Written by the model on your computer. It can make mistakes. Click a page number to compare with the paper.",
