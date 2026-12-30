@@ -5,7 +5,7 @@ name: Real model
 on:
   push:
     branches: [main]
-    paths: ["tools/model/**", "oxpecker/model/writing.py"]
+    paths: ["tools/model/**", "oxpecker/model/writing.py", ".github/workflows/model.yml"]
   workflow_dispatch:
 
 jobs:
@@ -24,7 +24,14 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -yq poppler-utils
           curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve > /tmp/ollama.log 2>&1 &)
+          sleep 5
           ollama pull qwen3:4b
 
       - name: Ask
-        run: python3 -u tools/model/try_model.py qwen3:4b ${{ matrix.paper }}
+        run: |
+          curl -s http://127.0.0.1:11434 || (ollama serve > /dev/null 2>&1 &)
+          sleep 3
+          python3 -u tools/model/try_model.py qwen3:4b ${{ matrix.paper }} \
+            | tee answers.txt
+          (echo '```'; cat answers.txt; echo '```') >> "$GITHUB_STEP_SUMMARY"
