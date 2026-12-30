@@ -46,6 +46,13 @@ _SO = re.compile(
     r"(.+?)[.]?$",
     re.I,
 )
+# "The paper does not mention any costs" is an answer, but not a sentence
+# that can be found in the paper.
+_ABSENT = re.compile(
+    r"^the (?:paper|text|study) (?:does not|doesn't|never) "
+    r"(?:mention|say|state|give|report|contain|specify|provide|describe)\b",
+    re.I,
+)
 # What the model may put before a line although it was told not to:
 # "- ", "2. " or "### "
 _MARKS = re.compile(r"^(?:[-*\u2022#]+\s+|\d{1,2}[.)]\s+)")
@@ -151,6 +158,8 @@ def trace(text, evidence, before=""):
     nearby = numbers_in(f"{before} {text}", True) & known
     if not numbers_in(text) <= known | _sums(nearby):
         return None
+    if _ABSENT.search(text):
+        return []
     if shared(text, evidence) < GROUND:
         return None
     near = closest(text, evidence, 6)

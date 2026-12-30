@@ -14,7 +14,7 @@ Find research papers, see whether they can be trusted, read them, and do a prope
 
 - **Find papers.** Type a topic, such as *black rhino diet*. You get journal articles and theses, and nothing else: no preprints, reports or web pages. The best matches come first, with their authors, journal and a match percentage. Nothing is saved or downloaded until you ask.
 - **Check a paper.** See whether it was retracted, corrected or has a warning, with the source and a link.
-- **Tidy up.** Tick papers in your library and take out many at once. Undo puts them back.
+- **An orderly library.** Papers stand in groups by subject, author, year, journal, project or PDF, and you can make your own categories. Tick papers to move or take out many at once. Undo puts them back.
 - **Read.** *As printed* shows the pages as the journal made them. *Easy reading* shows the same paper as one column with larger text, with its headings, figures and tables.
 - **Summarise.** What it is about, what they did, what they found and what they say it means, with page numbers.
 - **Explain.** Highlight something you don't understand, right-click it and choose *Explain this*.
@@ -30,7 +30,7 @@ Find research papers, see whether they can be trusted, read them, and do a prope
 
 *In plain words* needs a language model that runs on your own computer. If you have [Ollama](https://ollama.com) with a fitting model, such as `qwen3:4b`, the app uses that and there is nothing to set up. Otherwise press **Set it up** in the reader: the app installs a small engine (llama.cpp, from Ubuntu 26.04's own packages) and downloads the model once (Qwen 3.5 4B, 2.7 GB, Apache 2.0 licence). The paper does not leave your computer.
 
-A language model can be wrong, so the app checks it. Each point must name the sentences it comes from. A point is dropped if its numbers are not in those sentences, if it shares too few words with them, or if it says the opposite. This catches invented facts, but not every wrong turn of phrase. Compare with the page before you quote.
+A language model can be wrong, so the app checks it. It looks up each sentence in the paper and shows the page. A sentence is left out if it has a number that is not in the paper, if it is about something else, or if it says the opposite. Where no page is shown, the app could not find the sentence in the paper. This catches invented facts, but not every wrong turn of phrase. Compare with the page before you quote.
 
 Explanations come from the app's own glossary first. Anything the model adds is marked as general knowledge that was not checked.
 

@@ -399,7 +399,7 @@ def shared(text, sources):
 # "The authors say that ..." is no way to talk. What follows can stand alone.
 _SAID = re.compile(
     r"^(?:the|these|this) (?:authors?|researchers?|writers?|paper|study"
-    r"|results?|text|research|findings)(?: also| then| explicitly| clearly)?"
+    r"|results?|text|research|findings)(?: also| then| \w+ly)?"
     r" (?:say|state|report|find|found|show|note|explain|mention|conclude"
     r"|describe|warn|indicate|confirm|specifie|specify)(?:s|d|ed)? that\s+"
     r"|^according to the (?:authors?|researchers?|paper|study|text),?\s+",

@@ -1176,6 +1176,14 @@ class Summary(unittest.TestCase):
             ),
         )
 
+    def test_silence_is_an_answer(self):
+        """The model may say that the paper is silent about something."""
+        found = summary.sentences(PAPER)
+        text = "The paper does not mention any costs."
+        points, dropped, _ = writing.answer(Writer(text), found, "Costs?")
+        self.assertEqual(([p.text for p in points], dropped), ([text], 0))
+        self.assertEqual(points[0].sources, [])
+
     def test_long_paper(self):
         """Of a long paper the model reads the parts that matter."""
         filler = "The plots were visited every month by the same two people."

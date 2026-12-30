@@ -9,6 +9,7 @@ from urllib.parse import quote
 
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
+    QWIDGETSIZE_MAX,
     QCheckBox,
     QFileDialog,
     QMenu,
@@ -322,7 +323,6 @@ class PaperStrip(PaperCard):
         self.first_ticked = ticked
         super().__init__(paper, app, nav, on_tick=on_tick)
         self.setProperty("role", "strip")
-        self.setMinimumHeight(STRIP_HEIGHT)
 
     def resizeEvent(self, event):
         """Put the buttons below in a narrow window (called by Qt).
@@ -344,7 +344,14 @@ class PaperStrip(PaperCard):
         clear(self.box)
         p, state = self.paper, self.app.state(self.paper)
         gone = not state.saved
-        self.box.setContentsMargins(14, 8, 12, 8)
+        # A strip that was taken out keeps its height, so nothing moves.
+        if gone and self.isVisible():
+            self.setFixedHeight(self.height())
+        else:
+            self.setMinimumHeight(STRIP_HEIGHT)
+            self.setMaximumHeight(QWIDGETSIZE_MAX)
+        edge = 4 if gone else 8
+        self.box.setContentsMargins(14, edge, 12, edge)
         self.box.setSpacing(6)
         title = label(p["title"], "gone" if gone else "strong", True)
         about = " \u00b7 ".join((short_authors(p["authors"]), byline(p)))

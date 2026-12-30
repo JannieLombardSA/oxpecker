@@ -1,5 +1,15 @@
 # Changes
 
+## 1.4.0
+
+- Much better answers and summaries. The model may now think before it writes, and it writes ordinary sentences instead of filling in a form. The app finds the pages and does the checking. An answer takes longer than before.
+- The model always reads the abstract, and more of a long paper.
+- If the paper does not settle your question, the answer says so.
+- Conclusions that the model adds by itself are left out, and a sentence that the app can't find in the paper is shown without a page.
+- The library is in groups: by subject, author, year, journal, project, or whether there is a PDF. Click on a group to fold it. The app works out the subjects, and you can make your own categories and move papers into them.
+- Every paper in the library is one line across the page instead of a block.
+- Less memory is needed on the graphics card, so it fits on one with 4 GB.
+
 ## 1.3.0
 
 - Asking about a paper is now a conversation. The question appears at once, the box is ready for the next one, you see how long it takes, and it scrolls to the answer. You can ask further about an answer, and the conversation is kept with the paper.
