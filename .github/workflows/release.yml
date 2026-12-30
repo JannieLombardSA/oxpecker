@@ -66,15 +66,24 @@ jobs:
       - name: Publish
         run: |
           VERSION=$(python3 -c "import oxpecker; print(oxpecker.__version__)")
-          if gh release view "v$VERSION" > /dev/null 2>&1; then
-            echo "Version $VERSION is published already."
-            exit 0
+          # The part of the changelog about one version
+          notes() {
+            awk -v v="## $1" '$0 == v {on = 1; next} /^## / {on = 0} on' \
+              CHANGELOG.md > notes.md
+          }
+          if ! gh release view "v$VERSION" > /dev/null 2>&1; then
+            notes "$VERSION"
+            gh release create "v$VERSION" dist/* --title "Oxpecker $VERSION" \
+              --notes-file notes.md
           fi
-          # The part of the change log about this version
-          awk -v v="## $VERSION" '$0 == v {on = 1; next} /^## / {on = 0} on' \
-            CHANGELOG.md > notes.md
-          gh release create "v$VERSION" dist/* --title "Oxpecker $VERSION" \
-            --notes-file notes.md
+          # The notes of every release follow the changelog.
+          for TAG in $(gh release list --limit 100 --json tagName -q '.[].tagName')
+          do
+            notes "${TAG#v}"
+            if [ -s notes.md ]; then
+              gh release edit "$TAG" --notes-file notes.md
+            fi
+          done
 
   windows:
     needs: release  # it takes longer, so it is added when it is ready

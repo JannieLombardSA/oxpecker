@@ -1,69 +1,127 @@
-# Changes
+# Changelog
+
+All notable changes to Oxpecker are recorded in this file. Every version is available for Linux and Windows from 1.3.0 onwards.
 
 ## 1.4.1
 
-- Highlighting text on the printed pages is immediate, and runs on over several pages. Hold the mouse at the edge and the pages scroll along. Double-click highlights one word, and Ctrl+C copies.
-- Scanned pages are drawn in the background, so the window no longer stands still while you scroll or highlight.
-- A quote that runs over pages leaves out the page numbers and running titles in between.
-- An answer is checked for numbers that were given to the wrong side of a comparison, such as "with elephants" where the paper has the number for "without elephants".
+### Added
+
+- Text selection across multiple pages in the *As printed* view, with automatic scrolling at the edge of the window.
+- Double-click to select a word, and Ctrl+C to copy the selection.
+- Verification that figures in an answer are attributed to the correct side of a comparison (presence or absence of a factor).
+
+### Changed
+
+- Pages are rendered in the background, which keeps the reader responsive with scanned documents.
+- Quotations that span pages omit running titles and page numbers.
+
+### Fixed
+
+- Text selection was slow to appear, and did not appear at all when the pointer was between letters or in the margin.
 
 ## 1.4.0
 
-- Much better answers and summaries. The model may now think before it writes, and it writes ordinary sentences instead of filling in a form. The app finds the pages and does the checking. An answer takes longer than before.
-- The model always reads the abstract, and more of a long paper.
-- If the paper does not settle your question, the answer says so.
-- Conclusions that the model adds by itself are left out, and a sentence that the app can't find in the paper is shown without a page.
-- The library is in groups: by subject, author, year, journal, project, or whether there is a PDF. Click on a group to fold it. The app works out the subjects, and you can make your own categories and move papers into them.
-- Every paper in the library is one line across the page instead of a block.
-- Less memory is needed on the graphics card, so it fits on one with 4 GB.
+### Added
+
+- Library grouping by subject, author, year, journal, project or PDF availability, with collapsible groups.
+- User-defined categories, which take precedence over the subjects assigned by the application.
+
+### Changed
+
+- Summaries and answers are generated as continuous prose, after a reasoning step by the language model. Quality is considerably higher; processing time per answer has increased.
+- The abstract is always included in the text supplied to the language model, together with a larger share of long papers.
+- Answers state explicitly when a paper does not settle the question.
+- Library entries are displayed as full-width rows.
+- Reduced graphics memory requirement, suitable for cards with 4 GB.
+
+### Fixed
+
+- Conclusions added by the language model without support in the paper are removed. Sentences that cannot be located in the paper are shown without a page reference.
 
 ## 1.3.0
 
-- Asking about a paper is now a conversation. The question appears at once, the box is ready for the next one, you see how long it takes, and it scrolls to the answer. You can ask further about an answer, and the conversation is kept with the paper.
-- Summaries and answers are written in paragraphs, in a normal letter size, and say things directly instead of "the authors say".
-- Explanations of highlighted text are part of the same conversation.
-- Copy an answer, or add it to a project.
-- Fewer correct sentences are left out: "0,1" and "0.1", "1 350" and "1350", and "five" and "5" now count as the same number.
-- Oxpecker for Windows 10 and 11, with one installer that has everything in it.
+### Added
+
+- Windows 10 and 11 support, with a self-contained installer.
+- Conversation view for questions about a paper, with follow-up questions, progress indication and history per paper.
+- Options to copy an answer or add it to a project.
+
+### Changed
+
+- Summaries and answers are set in paragraphs at standard text size.
+- Explanations of selected text form part of the conversation.
+
+### Fixed
+
+- Equivalent notations of a number (such as 0,1 and 0.1, or 1 350 and 1350) are recognised as equal during verification.
 
 ## 1.2.3
 
-- Search by author looks up the person first and then gets everything he or she wrote, newest first. Before, only the first 100 papers by people with that surname were looked at.
-- The app says which person it found, and where he or she works.
+### Changed
+
+- Author searches identify the person first and then retrieve the complete list of publications, most recent first.
+- The identified author and affiliation are displayed with the results.
+
+### Fixed
+
+- Author searches were limited to the first 100 publications under a surname.
 
 ## 1.2.2
 
-- Search by author: "R.H. Westfall plant number scale" gives papers by Westfall on that topic, and the best match gets 100%.
-- "Written by" under Change the search.
-- Papers with your words far apart are left out, and the number left out is shown.
-- A paper with your exact term or title in its title gets at least 95%.
+### Added
+
+- Author search, on its own or combined with a topic, and a *Written by* field in the search options.
+
+### Changed
+
+- Papers in which the search terms are unrelated to each other are excluded, and the number excluded is displayed.
+- Papers with the exact search term in the title receive a match score of at least 95%.
 
 ## 1.2.1
 
-- Questions about a paper: the model now reads the whole paper, or the most fitting parts of a long one, instead of a few sentences, and answers directly before it gives the reasons.
-- Short names such as VBT count when the app looks for an answer.
-- Correct answers in other words than the paper's are no longer thrown away.
-- If there is no clear answer, the app shows the sentences that come closest.
-- The app says which model answered.
-- Better summaries of short papers without section headings.
+### Added
+
+- The closest passages are displayed when no clear answer is available.
+- The language model used is identified with each answer.
+
+### Changed
+
+- Questions are answered from the full paper, or from the most relevant sections of a long paper.
+- Improved summaries of short papers without section headings.
+
+### Fixed
+
+- Abbreviations of three letters or fewer were ignored in questions.
+- Correct answers phrased differently from the paper were discarded.
 
 ## 1.2.0
 
-- Reading: papers open as they were printed. Easy reading now keeps headings, bold and italic text, lists, figures and tables.
-- Projects keep papers, notes, quotes and summaries together.
-- Statements show what supports and contradicts them, and warn when they are weak.
-- References in more than 2,000 styles, and an outline to save for Word or LibreOffice.
-- A model that is already in Ollama is used, so nothing has to be downloaded again.
-- Settings has a button to update the app.
+### Added
+
+- *As printed* view, showing the original page layout.
+- Projects for papers, notes, quotations and summaries.
+- Statements with supporting and contradicting evidence, and warnings for weak support.
+- References in more than 2,000 citation styles, and export of an outline for Word or LibreOffice.
+- Support for language models already installed in Ollama.
+- In-application updates.
+
+### Changed
+
+- *Easy reading* preserves headings, emphasis, lists, figures and tables.
 
 ## 1.1.0
 
-- Only journal articles, conference papers and theses are found.
-- The app opens only science websites that it knows, and blocks all others.
-- A built-in browser for papers that only a person can download.
-- Many papers can be taken out of the library at once, with Undo.
-- Summaries and explanations in plain words, with a set-up of one button.
+### Added
+
+- Built-in browser for papers that cannot be downloaded automatically.
+- Removal of multiple papers from the library in one step, with undo.
+- Plain-language summaries and explanations, with one-step installation.
+
+### Changed
+
+- Search results are limited to journal articles, conference papers and theses.
+- Access is restricted to a list of recognised scientific websites.
 
 ## 1.0.0
 
-- A new design, a short course, and a guided review in nine steps.
+- Initial version with a redesigned interface, an introductory course and a guided review in nine steps.

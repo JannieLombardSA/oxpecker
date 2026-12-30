@@ -1,6 +1,6 @@
 # Oxpecker
 
-Find research papers, see whether they can be trusted, read them, and do a proper literature review. For ecology and animal science, on Linux. Free.
+Find research papers, see whether they can be trusted, read them, and do a proper literature review. For ecology and animal science, on Linux and Windows. Free and open source.
 
 ## Install
 
