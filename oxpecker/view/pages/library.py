@@ -382,7 +382,10 @@ class LibraryPage(QWidget):
         """Write the ticked papers to a file, or all if none is ticked."""
         ris, table = say("library.export_ris"), say("library.export_csv")
         path, kind = QFileDialog.getSaveFileName(
-            self, say("library.export_title"), "library.ris", f"{ris};;{table}"
+            self,
+            say("library.export_title"),
+            self.app.export_place(["04_Exports"], ["Library"], ".ris"),
+            f"{ris};;{table}",
         )
         if not path:
             return

@@ -16,6 +16,7 @@ from ..model import (
     evidence,
     explain,
     feedback,
+    filing,
     guided_report,
     layout,
     ollama,
@@ -193,15 +194,15 @@ class AppViewModel(QObject):
         self.paper_changed.emit(review.paper_key(paper))
         self.library_changed.emit()
 
-    def download(self, paper, topic=""):
+    def download(self, paper):
         """Fetch a paper that the person chose, and keep it.
 
         Arguments:
         paper -- the paper dictionary
-        topic -- the name of a subfolder, or an empty text
         """
         key, sources = review.paper_key(paper), self.sources
-        folder = self.folder / download.folder_name(topic)
+        folder = self.folder
+        filing.explain(folder)
         if key in self.busy_keys:
             return
         self.busy_keys.add(key)
@@ -352,11 +353,105 @@ class AppViewModel(QObject):
         if not documents.matches_title(text, paper["title"]):
             return say("download.wrong_pdf", title=paper["title"])
         self.store.keep(paper)
-        self.store.set_pdf(paper, path, text)
+        self.store.set_pdf(paper, self._filed(paper, path), text)
         key = review.paper_key(paper)
         self.messages[key] = say("download.attached")
         self._changed(paper)
         return ""
+
+    def _filed(self, paper, path):
+        """Put a copy of a PDF from elsewhere in its proper place.
+
+        Arguments:
+        paper -- the paper dictionary
+        path -- the PDF, which stays where it is
+
+        Returns:
+        The path of the copy, or of the PDF itself if that is in the folder
+        of the app already, or if it can't be copied.
+        """
+        root = self.folder
+        if root in Path(path).parents:
+            return str(path)
+        filing.explain(root)
+        new = filing.free(filing.place_of(root, paper))
+        moves = [filing.Move("", str(path), str(new), copied=True)]
+        failed = filing.carry_out(root, moves, lambda _: None)
+        return str(path) if failed else str(new)
+
+    # ---- filing ----
+    def out_of_place(self):
+        """Return the PDFs that are not where they belong, as Moves."""
+        entries = [
+            (e.key, e.paper, e.pdf) for e in self.store.library() if e.pdf
+        ]
+        return filing.plan(self.folder, entries)
+
+    def put_in_order(self, moves):
+        """Move PDFs to their proper place, and remember how to undo it.
+
+        Arguments:
+        moves -- from out_of_place()
+
+        Returns:
+        How many could not be moved.
+        """
+        return self._carry_out(moves, moves)
+
+    def undo_order(self):
+        """Bring the PDFs back that were moved last.
+
+        Returns:
+        How many could not be moved.
+        """
+        kept = [filing.Move(*m) for m in self.store.settings["filed"]]
+        return self._carry_out(filing.back(kept), [])
+
+    def _carry_out(self, moves, undo):
+        """Move files, and keep the library in step after each one.
+
+        Arguments:
+        moves -- the Moves
+        undo -- what is remembered to undo it later
+
+        Returns:
+        How many failed.
+        """
+        filing.explain(self.folder)
+        failed = filing.carry_out(
+            self.folder,
+            moves,
+            lambda m: self.store.move_pdf(m.key, m.old, m.new),
+        )
+        self.store.save_settings(
+            filed=[
+                [m.key, m.old, m.new, m.copied]
+                for m in undo
+                if m not in failed
+            ]
+        )
+        self.library_changed.emit()
+        return len(failed)
+
+    def export_place(self, folder, parts, ending):
+        """Return where something that the app writes is best saved.
+
+        Arguments:
+        folder -- a folder and its subfolders, such as ["02_Projects", "x"]
+        parts -- what it is, for its name
+        ending -- such as ".docx"
+
+        Returns:
+        The path as text. The folder is made, so the window for saving can
+        open in it.
+        """
+        place = self.folder.joinpath(folder[0], *map(filing.clean, folder[1:]))
+        filing.explain(self.folder)
+        try:
+            place.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            place = Path.home()
+        return str(filing.dated(place, parts, ending))
 
     def check(self, paper, again=False):
         """Check a paper against the records. This does not save it.

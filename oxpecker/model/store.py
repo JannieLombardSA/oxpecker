@@ -28,6 +28,7 @@ DEFAULTS = {
     "lessons": [],  # lessons that were done before there was an Academy
     "academy": {},  # lessons, questions, own answers and marks
     "last_read": "",
+    "filed": [],  # the PDFs that were moved last, to undo it
 }
 # Columns added since the first version, so an older library still opens.
 _ADDED = {
@@ -245,6 +246,20 @@ class Store:
             full_text=full_text,
             paper=json.dumps(paper),
         )
+
+    def move_pdf(self, key, old, new):
+        """Note that a PDF was moved. The reading position goes with it.
+
+        Arguments:
+        key -- the paper's key
+        old, new -- the paths
+        """
+        q = "UPDATE papers SET pdf = ? WHERE key = ?"
+        self.db.execute(q, (new, key))
+        self.db.execute("DELETE FROM reading WHERE path = ?", (new,))
+        q = "UPDATE reading SET path = ? WHERE path = ?"
+        self.db.execute(q, (new, old))
+        self.db.commit()
 
     def save_judgement(self, key, data):
         """Save the person's own opinion of a paper.

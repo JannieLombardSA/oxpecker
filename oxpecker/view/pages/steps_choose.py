@@ -297,11 +297,8 @@ class ReadStep(Step):
             card.box.addLayout(row(label(text, "strong"), None, change))
             return card
         state = self.app.state(paper)
-        topic = self.vm.data["name"]
         # The library button is not needed here: this is about the review.
-        first = action_buttons(self, self.app, self.nav, paper, state, topic)[
-            :-1
-        ]
+        first = action_buttons(self, self.app, self.nav, paper, state)[:-1]
         card.box.addLayout(Flow(*first))
         if state.message and not state.pdf:
             card.box.addWidget(label(state.message, "warn"))

@@ -1,7 +1,7 @@
 """VIEW-MODEL: which web pages may be opened, and what is done with a PDF."""
 
 from ..model import websites
-from ..model.download import file_name
+from ..model.filing import file_name
 from .paper_vm import web_address
 
 

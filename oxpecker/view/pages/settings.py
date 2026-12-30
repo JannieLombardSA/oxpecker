@@ -17,6 +17,7 @@ from ..widgets import (
     open_folder,
     row,
 )
+from .filing_form import FilingForm
 
 KEY_PAGE = "https://openalex.org/settings/api"
 
@@ -56,6 +57,7 @@ class SettingsPage(Page):
         self.box.addWidget(self._updates())
         self._part("look", self.look)
         self._part("folder", row(self.folder, choose))
+        self.box.addWidget(self._filing())
         self.box.addWidget(self._places())
         self._part("email", self.email, help_text=True)
         self._part("key", row(self.key, get_key), help_text=True)
@@ -73,6 +75,37 @@ class SettingsPage(Page):
             )
         )
         self.box.addStretch(1)
+
+    def _filing(self):
+        """Return the card about how files are named and where they stand."""
+        self.filed = label("", "good")
+        self.undo = button(say("filing.undo"), self._undo_order)
+        self.undo.setVisible(self.vm.can_undo)
+        return Card(
+            label(say("filing.title"), "heading"),
+            label(say("filing.text")),
+            label(say("filing.example"), "quote"),
+            Flow(
+                button(say("filing.go"), self._order, "main", "library"),
+                self.undo,
+            ),
+            self.filed,
+        )
+
+    def _order(self):
+        """Show what would be moved, and move it if the person agrees."""
+        moves = self.vm.out_of_place()
+        if not moves:
+            self.filed.setText(say("filing.fine"))
+            return
+        if FilingForm(self, self.vm.as_lines(moves)).exec():
+            self.filed.setText(self.vm.put_in_order(moves))
+            self.undo.setVisible(self.vm.can_undo)
+
+    def _undo_order(self):
+        """Bring the files back that were moved last."""
+        self.filed.setText(self.vm.undo_order())
+        self.undo.setVisible(self.vm.can_undo)
 
     def _places(self):
         """Return the card that says where everything is kept."""

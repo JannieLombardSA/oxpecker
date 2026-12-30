@@ -6,6 +6,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from ..model import websites
 from ..model.checker import short_authors
+from ..model.filing import file_name
 from ..model.findings import WATCH, Level
 from ..model.review import paper_key
 from ..model.words import count, say
@@ -269,6 +270,12 @@ class PaperViewModel(QObject):
         """Return where other scientists comment on the paper."""
         doi = self.paper["doi"]
         return f"https://pubpeer.com/search?q={quote(doi, safe='')}"
+
+    def report_place(self):
+        """Return where the evidence report belongs, with its name."""
+        name = file_name(self.paper).removesuffix(".pdf").split("_")
+        parts = [*name, say("filing.evidence")]
+        return self.app.export_place(["04_Exports"], parts, ".pdf")
 
     def report_html(self):
         """Return the evidence report."""

@@ -214,7 +214,7 @@ class PaperPage(Page):
         path, _ = QFileDialog.getSaveFileName(
             self,
             say("paper.report"),
-            say("paper.report_file"),
+            self.vm.report_place(),
             say("paper.pdf_file"),
         )
         if path:

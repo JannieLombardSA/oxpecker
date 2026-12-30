@@ -1,5 +1,6 @@
 """VIEW-MODEL: the settings, and updating the app."""
 
+import os
 import re
 
 from PyQt6.QtCore import QObject, pyqtSignal
@@ -7,7 +8,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from .. import __version__
 from ..model import websites
 from ..model.system import WINDOWS
-from ..model.words import say
+from ..model.words import count, say
 
 # On Windows the update goes on after the app has closed.
 ON = "_windows" if WINDOWS else ""
@@ -65,6 +66,56 @@ class SettingsViewModel(QObject):
             (say(f"places.{name}"), say(f"places.{name}_text"), str(folder))
             for name, folder in out
         ]
+
+    # ---- filing ----
+    @property
+    def can_undo(self):
+        """Return True if the last order can be undone."""
+        return bool(self.app.store.settings["filed"])
+
+    def out_of_place(self):
+        """Return the PDFs that are not where they belong."""
+        return self.app.out_of_place()
+
+    def as_lines(self, moves):
+        """Describe moves for the person.
+
+        Arguments:
+        moves -- from out_of_place()
+
+        Returns:
+        A list of (old place, new place, True if the old one stays). Paths
+        inside the folder of the app are shown without that folder.
+        """
+        root = f"{self.app.folder}{os.sep}"
+        return [
+            (m.old.removeprefix(root), m.new.removeprefix(root), m.copied)
+            for m in moves
+        ]
+
+    def put_in_order(self, moves):
+        """Move the files.
+
+        Arguments:
+        moves -- from out_of_place()
+
+        Returns:
+        What came of it, in words.
+        """
+        failed = self.app.put_in_order(moves)
+        text = count("filing.done", len(moves) - failed)
+        return f"{text} {count('filing.failed', failed)}" if failed else text
+
+    def undo_order(self):
+        """Bring the files back.
+
+        Returns:
+        What came of it, in words.
+        """
+        failed = self.app.undo_order()
+        if failed:
+            return count("filing.failed", failed)
+        return say("filing.undone")
 
     def save(self, **values):
         """Save the settings of the page.

@@ -50,6 +50,7 @@ from oxpecker.model.words import say
 from oxpecker.view import printing, theme
 from oxpecker.view.main_window import MainWindow
 from oxpecker.view.pages.attempt import Attempt
+from oxpecker.view.pages.filing_form import FilingForm
 from oxpecker.view.pages.lesson import Question
 from oxpecker.view.pages.project_notes import NotesView
 from oxpecker.view.pages.record_form import PlaceForm, RecordForm
@@ -411,7 +412,7 @@ class Windows(unittest.TestCase):
             c.paper for c in cards if c.paper["title"] == TITLES[1][0]
         )
         for p in (paper, blocked):
-            self.app.download(p, "Black Rhino ecology")
+            self.app.download(p)
         self.wait(
             lambda: self.app.state(paper).pdf
             and self.app.state(blocked).message
@@ -1203,6 +1204,44 @@ class Windows(unittest.TestCase):
         vm.sections.arrange([])
         self.assertEqual(len(vm.sections.shown("notes")), 1)
         self.assertEqual(vm.choices()[0][2], [])
+
+    def test_files_in_order(self):
+        """Files of an older version get their place, and can go back."""
+        paper = self.in_library()
+        key = paper_key(paper)
+        store, page = self.app.store, self.w.pages["settings"]
+        self.app.put_in_order(self.app.out_of_place())
+        self.assertEqual(self.app.out_of_place(), [])
+        self.assertTrue((self.app.folder / "00_README.txt").exists())
+        now = Path(store.entry(key).pdf)
+        messy = (
+            self.app.folder / "Plant Number scale" / "Example 2024 Diet.pdf"
+        )
+        messy.parent.mkdir()
+        now.rename(messy)
+        store.move_pdf(key, str(now), str(messy))
+        store.save_spot(str(messy), 1.5, 0.4)
+        self.w.go("settings")
+        moves = page.vm.out_of_place()
+        form = FilingForm(page, page.vm.as_lines(moves))
+        form.show()
+        self._picture(form, "96-filing")
+        FilingForm.exec, real = lambda _: True, FilingForm.exec
+        page._order()
+        self.assertEqual(Path(store.entry(key).pdf), now)
+        self.assertEqual(store.spot(str(now)), (1.5, 0.4))
+        self.assertFalse(messy.parent.exists())
+        page.ensureWidgetVisible(page.undo)
+        self.shot("97-settings-filing")
+        page._undo_order()
+        FilingForm.exec = real
+        self.assertEqual(Path(store.entry(key).pdf), messy)
+        self.assertTrue(messy.exists() and page.undo.isHidden())
+        # A PDF from elsewhere is copied in, and stays where it was.
+        own = Path(self.dir.name) / "x.pdf"
+        self.assertEqual(self.app.attach(paper, str(own)), "")
+        self.assertIn(self.app.folder, Path(store.entry(key).pdf).parents)
+        self.assertTrue(own.exists())
 
     def test_settings_and_opinion_are_kept(self):
         """What is typed on a page comes back when it is opened again."""

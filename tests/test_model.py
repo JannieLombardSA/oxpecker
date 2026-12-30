@@ -18,6 +18,7 @@ from oxpecker.model import (
     evidence,
     explain,
     feedback,
+    filing,
     guided,
     guided_chart,
     guided_report,
@@ -486,6 +487,95 @@ class Docs(unittest.TestCase):
         old["sections"] = sections.arrange(old, [])
         self.assertEqual(old["notes"][1]["section"], sections.NONE)
         self.assertEqual(len(old["notes"]), 2)
+
+    def test_names(self):
+        """Names sort well, have no spaces, and never cut a word."""
+
+        def paper(authors, title="A title", kind="article", year=2010):
+            """Make a paper."""
+            return {
+                "authors": authors,
+                "title": title,
+                "type": kind,
+                "year": year,
+            }
+
+        for authors, who in (
+            (["Kenneth G. Buk"], "Buk"),
+            (["K. Buk", "M. Knight"], "Buk-Knight"),
+            (["S. Morgan", "R. Mackey", "R. Slotow"], "Morgan-et-al"),
+            (["Selma de Swardt"], "De-Swardt"),
+            (["A. G\u00f6tze"], "Gotze"),
+            ([], "Unknown"),
+        ):
+            name = filing.file_name(paper(authors))
+            self.assertEqual(name, f"{who}_2010_A-title.pdf")
+        long = (
+            "Investigating the effects of small mammals on nitrogen in Natal"
+        )
+        name = filing.file_name(paper(["S. Buk"], long, year=""))
+        self.assertEqual(
+            name,
+            "Buk_no-year_Investigating-the-effects-of-small-mammals-on-"
+            "nitrogen-in.pdf",
+        )
+        thesis = filing.place_of("/x", paper(["S. Buk"], kind="dissertation"))
+        self.assertEqual(thesis.parent, Path("/x/01_Literature/02_Theses"))
+        self.assertEqual(filing.clean("Graze/browse: 50%?"), "Graze-browse-50")
+
+    def test_versions(self):
+        """An older version is never replaced."""
+        day = date(2026, 12, 30)
+        with tempfile.TemporaryDirectory() as folder:
+            for n in ("v01", "v02"):
+                path = filing.dated(
+                    folder, ["In sects", "", "Notes"], ".x", day
+                )
+                self.assertEqual(path.name, f"2026-12-30_In-sects_Notes_{n}.x")
+                path.write_text("")
+
+    def test_order(self):
+        """Files go to their place, and back. Nothing gets lost."""
+        with tempfile.TemporaryDirectory() as folder:
+            base = Path(folder)
+            root = base / "Oxpecker"
+            old = {
+                "a": root / "Plant Number Scale" / "Smit 2010 Diet.pdf",
+                "b": root / "Plant Number scale 2" / "Smit 2010 Diet.pdf",
+                "c": base / "Zotero" / "x.pdf",
+            }
+            entries = []
+            for key, path in old.items():
+                path.parent.mkdir(parents=True)
+                path.write_text(key)
+                about = {
+                    "authors": ["A. Smit"],
+                    "title": "Diet",
+                    "type": "article",
+                    "year": 2010,
+                }
+                entries.append((key, about, str(path)))
+            mine = root / "Plant Number Scale" / "my own notes.txt"
+            mine.write_text("mine")
+            moves = filing.plan(root, entries)
+            self.assertEqual(
+                [Path(m.new).name for m in moves],
+                [f"Smit_2010_Diet{n}.pdf" for n in ("", "-2", "-3")],
+            )
+            self.assertEqual([m.copied for m in moves], [False, False, True])
+            done = []
+            self.assertEqual(filing.carry_out(root, moves, done.append), [])
+            self.assertEqual(
+                [Path(m.new).read_text() for m in done], list("abc")
+            )
+            self.assertTrue(old["c"].exists())
+            self.assertTrue(mine.exists())  # the person's own file stays
+            self.assertFalse(old["b"].parent.exists())
+            now = [(m.key, e[1], m.new) for m, e in zip(moves, entries)]
+            self.assertEqual(filing.plan(root, now), [])
+            filing.carry_out(root, filing.back(done), lambda _: None)
+            for key, path in old.items():
+                self.assertEqual(path.read_text(), key)
 
     def test_printed_page(self):
         """The citation needs the number in print, not the place in a file."""
@@ -1010,7 +1100,7 @@ class Review(unittest.TestCase):
             path, outcome, _ = download.fetch(p, d, Sources(), get)
             self.assertEqual(
                 (Path(path).name, outcome),
-                ("OBrien 2017 A lion paper.pdf", "scan"),
+                ("OBrien_2017_A-lion-paper.pdf", "scan"),
             )
             for pdfs, free, want in (
                 (["https://doi.org/page"], True, "refused"),
@@ -1021,7 +1111,7 @@ class Review(unittest.TestCase):
                 self.assertEqual(
                     download.fetch(q, d, Sources(), get)[:2], ("", want)
                 )
-            self.assertEqual(len(list(Path(d).iterdir())), 1)
+            self.assertEqual(len(list(Path(d).rglob("*.*"))), 1)
 
     def test_passages(self):
         """Sentences are copied word for word, with their page."""

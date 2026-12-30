@@ -238,10 +238,8 @@ class FindPage(Page):
             return
         if not papers:
             self.list.addWidget(label(say("find.nothing"), "soft"))
-        topic = self.vm.data["topic"]
         cards = [
-            PaperCard(p, self.app, self.nav, topic)
-            for p in papers[: self.shown]
+            PaperCard(p, self.app, self.nav) for p in papers[: self.shown]
         ]
         self.list.addWidget(Cards(cards))
         left = len(papers) - self.shown

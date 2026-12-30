@@ -606,32 +606,31 @@ class ProjectsPage(Page):
         """Save the outline of a chapter for Word or LibreOffice."""
         section = self.vm.sections.chosen
         html = self.vm.cites.document(("statements", "notes"), section)
-        self.save_document(html, self.document_name(section))
+        self.save_document(html, self.document_place(section))
 
-    def document_name(self, section, more=""):
-        """Return a name for the file of a document.
+    def document_place(self, section, more="Outline"):
+        """Return where a document of this project belongs, with its name.
 
         Arguments:
         section -- a section, or ALL
         more -- what else goes in the name, or an empty text
         """
-        parts = [self.vm.data["name"], more]
-        if section != ALL:
-            parts.insert(1, self.vm.sections.name(section))
-        name = " - ".join(p for p in parts if p)
-        # These can't be in the name of a file on Windows or Linux.
-        return "".join("-" if c in '\\/:*?"<>|' else c for c in name)
+        name = self.vm.data["name"]
+        inside = "" if section == ALL else self.vm.sections.name(section)
+        return self.vm.app.export_place(
+            ["02_Projects", name], [name, more, inside], ".docx"
+        )
 
     def save_document(self, html, name):
         """Save a text for Word or LibreOffice.
 
         Arguments:
         html -- the text
-        name -- the name of the file to begin with, without its kind
+        name -- the path to begin with, which the person can change
         """
         word, office = say("project.docx"), say("project.odt")
         path, kind = QFileDialog.getSaveFileName(
-            self, say("project.save_as"), name + ".docx", f"{word};;{office}"
+            self, say("project.save_as"), name, f"{word};;{office}"
         )
         if not path:
             return

@@ -244,7 +244,7 @@ class ReportStep(Step):
     def _save(self):
         """Write the report and the tables behind it."""
         folder = QFileDialog.getExistingDirectory(
-            self, say("guided.report.choose"), str(self.app.folder.parent)
+            self, say("guided.report.choose"), self.vm.report_place()
         )
         if not folder:
             return

@@ -100,7 +100,7 @@ class NotesView(QWidget):
         section -- the section, or ALL
         """
         html = self.cites.document(("notes",), section)
-        name = self.page.document_name(section, say("project.notes"))
+        name = self.page.document_place(section, say("project.notes"))
         self.page.save_document(html, name)
 
     def _together(self):

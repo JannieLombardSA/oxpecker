@@ -3,13 +3,12 @@
 Nothing here goes around a paywall or a website's refusal.
 """
 
-import re
 import shutil
 import subprocess
 import time
 from pathlib import Path
 
-from . import documents, websites
+from . import documents, filing, websites
 from .net import NetError, get_bytes
 
 # What came of a download. The words for each are in the language file.
@@ -22,36 +21,6 @@ SAVED, SCAN, ODD, REFUSED, REFUSED_KEY, NO_PDF, NOT_FREE = (
     "no_pdf",
     "not_free",
 )
-
-
-def file_name(paper):
-    """Return a file name a person can recognise.
-
-    Arguments:
-    paper -- the paper dictionary
-
-    Returns:
-    For example "Tatman 2000 Ranging behaviour and habitat usage.pdf".
-    """
-    author = (paper["authors"] or [""])[0].split()
-    first = author[-1] if author else ""
-    # Keep letters, digits, spaces and hyphens; the rest upsets some disks
-    title = " ".join(re.sub(r"[^\w\s-]", " ", paper["title"]).split())
-    name = f"{first} {paper['year']} {title[:90]}"
-    return re.sub(r"[^\w -]", "", name).strip() + ".pdf"
-
-
-def folder_name(topic):
-    """Return a folder name for a topic.
-
-    Arguments:
-    topic -- what the person typed
-
-    Returns:
-    The topic without characters that are not allowed in names.
-    """
-    # "Lion/leopard: diet?" -> "Lion leopard diet"
-    return " ".join(re.sub(r"[^\w\s-]", " ", topic).split())[:60]
 
 
 def _places(paper, sources):
@@ -80,7 +49,7 @@ def fetch(paper, folder, sources, get=get_bytes):
 
     Arguments:
     paper -- the paper dictionary
-    folder -- where to save it
+    folder -- the folder of the app; see filing.place_of()
     sources -- the online Sources
     get -- the function that downloads one address (tests replace it)
 
@@ -88,7 +57,7 @@ def fetch(paper, folder, sources, get=get_bytes):
     (path, outcome, text): the file, or an empty text if none could be
     fetched; one of the outcomes above; and the text of the PDF.
     """
-    target = Path(folder) / file_name(paper)
+    target = filing.place_of(folder, paper)
     if target.exists():
         return _judge(target, paper)
     tried = set()
@@ -167,7 +136,7 @@ def match(paths, papers, folder):
         text = text_of(path)
         for paper in left:
             if text and documents.matches_title(text, paper["title"]):
-                target = Path(folder) / file_name(paper)
+                target = filing.place_of(folder, paper)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 if not target.exists():
                     shutil.copy2(path, target)

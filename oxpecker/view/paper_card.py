@@ -66,7 +66,7 @@ def badges(tags):
     return [badge(words, tone) for words, tone in tags]
 
 
-def action_buttons(card_owner, app, nav, paper, state, topic=""):
+def action_buttons(card_owner, app, nav, paper, state):
     """Return the buttons that fit the state of a paper.
 
     Arguments:
@@ -75,7 +75,6 @@ def action_buttons(card_owner, app, nav, paper, state, topic=""):
     nav -- the main window
     paper -- the paper dictionary
     state -- its State
-    topic -- the subfolder for a download, or an empty text
 
     Returns:
     A list of buttons, the next step first.
@@ -86,7 +85,7 @@ def action_buttons(card_owner, app, nav, paper, state, topic=""):
         "busy": ("card.downloading", None, "main", ""),
         "download": (
             "card.download",
-            lambda: app.download(paper, topic),
+            lambda: app.download(paper),
             "main",
             "download",
         ),
@@ -113,20 +112,19 @@ def action_buttons(card_owner, app, nav, paper, state, topic=""):
 class PaperCard(Card):
     """A card that keeps itself up to date."""
 
-    def __init__(self, paper, app, nav, topic="", on_tick=None):
+    def __init__(self, paper, app, nav, on_tick=None):
         """Make the card.
 
         Arguments:
         paper -- the paper dictionary
         app -- the AppViewModel
         nav -- the main window, which opens papers and pages
-        topic -- the subfolder for a download, or an empty text
         on_tick -- for the library: called with the paper's key and True
             or False when the person ticks the card
         """
         super().__init__()
         self.paper, self.app, self.nav = paper, app, nav
-        self.topic, self.on_tick, self.ticked = topic, on_tick, False
+        self.on_tick, self.ticked = on_tick, False
         self.key = paper_vm.key_of(paper)
         app.paper_changed.connect(self._news)
         self.show_paper()
@@ -178,7 +176,7 @@ class PaperCard(Card):
         if gone:
             back = button(say("card.put_back"), lambda: self.app.put_back([p]))
             return [back, label(say("card.taken_out"), "soft")]
-        out = action_buttons(self, self.app, self.nav, p, state, self.topic)
+        out = action_buttons(self, self.app, self.nav, p, state)
         out.append(
             button(say("card.details"), lambda: self.nav.open_paper(p), "link")
         )

@@ -12,11 +12,14 @@ All notable changes to Oxpecker are recorded in this file. Every version is avai
 - Academy: every lesson ends with a score and advice, and every course shows which lessons to look at again.
 - Academy: every lesson has an exercise. Written answers are assessed point by point, with an overall result, and can be improved and checked again.
 - Academy: the questions about the reader's own study say exactly what to write, with an example.
+- Files: all files are kept in a fixed folder structure (literature by type of document, projects, reviews and exports) with consistent names, dates and version numbers. A README in the folder explains the structure.
+- Settings: existing files can be moved into this structure. The changes are shown first and can be undone. No files are deleted.
 - Projects: notes that report the findings of another study name that study, so that the original source can be cited.
 
 ### Changed
 
 - Projects: the outline can be saved as a Word document, and follows the sections.
+- Files: a PDF that is added from another folder is copied into the structure. The original file stays where it is.
 - Projects: the source of a note is kept when the paper is removed from the project.
 - Academy: lessons use the full width of the window, with the text and the exercises side by side. Courses, lessons and terms are shown in columns.
 - Academy: a wrong answer is shown in red and the correct answer in green.

@@ -10,6 +10,7 @@ from ..model import (
     checker,
     course,
     documents,
+    filing,
     guided,
     guided_chart,
     guided_report,
@@ -815,6 +816,11 @@ class GuidedViewModel(QObject):
         log = self.store.read_log(self.id)
         return guided_report.report(self.data, self.records, log)
 
+    def report_place(self):
+        """Return the folder where the reports of this review belong."""
+        folder = ["03_Reviews", self.data["name"]]
+        return str(Path(self.app.export_place(folder, [], "")).parent)
+
     def write_tables(self, folder):
         """Write the tables behind the report.
 
@@ -822,12 +828,9 @@ class GuidedViewModel(QObject):
         folder -- where to put them
 
         Returns:
-        The Path of the new folder inside it.
+        The Path of the new folder inside it, with the date and a version.
         """
-        # "Bush/grass: effect?" -> "Bush grass effect"
-        name = checker.clean(self.data["name"])
-        safe = "".join(c if c.isalnum() or c in " -" else " " for c in name)
-        target = Path(folder) / " ".join(safe.split())
+        target = filing.dated(folder, [self.data["name"]])
         log = self.store.read_log(self.id)
         return guided_report.write_tables(target, self.data, self.records, log)
 
