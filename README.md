@@ -21,7 +21,8 @@ Find research papers, see whether they can be trusted, read them, and do a prope
 - **Projects.** Keep the papers, notes, quotes and summaries for one piece of work together. Every note shows who wrote it: you, the paper, or the model.
 - **Statements.** Write down what you want to say, and hang the sentences that support or contradict it under it, with page numbers. The app warns you when a statement rests on one paper, when papers contradict it, or when a paper behind it was retracted. It never says that a statement is true.
 - **References.** Choose a style, such as Harvard, APA, Vancouver, Chicago or that of a South African university or journal. There are more than 2,000. Copy one reference, the citation for in the text, or the whole list, or save an outline of your chapter for Word or LibreOffice.
-- **Guided review.** Nine steps from question to report, with a written record of every decision.
+- **Guided review.** Ten steps from question to report, following the steps of a structured review, with a written record of every decision. Stop at any point and continue later.
+- **Work with other databases.** Import reference lists (RIS, BibTeX, CSV) from Zotero, Scopus, Web of Science and others, and use or copy search strings for Scopus and Web of Science.
 - **Learn.** A 20-minute course on literature reviews, for people who have never done one.
 
 ## Summaries in plain words (optional)

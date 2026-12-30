@@ -4,8 +4,10 @@ Pages never style themselves. They put these blocks together, and the style
 file decides how a "title", a "card" or a "main" button looks.
 """
 
-from PyQt6.QtCore import QRect, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
+from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
+    QApplication,
     QBoxLayout,
     QFrame,
     QGridLayout,
@@ -200,6 +202,55 @@ def column(*items):
     return fill(out, *items)
 
 
+def page_of(widget):
+    """Return the Page that a widget is on, or None.
+
+    Arguments:
+    widget -- the widget
+    """
+    while widget and not isinstance(widget, Page):
+        widget = widget.parentWidget()
+    return widget
+
+
+def _pass_focus_on(widget):
+    """Give the keyboard to the page before a widget disappears.
+
+    Otherwise Qt gives it to the next button it finds, such as Home, and that
+    lights up for no reason.
+
+    Arguments:
+    widget -- the widget that is about to go
+    """
+    focus = QApplication.focusWidget()
+    if focus and (focus is widget or widget.isAncestorOf(focus)):
+        page = page_of(widget)
+        if page:
+            page.setFocus()
+
+
+def replace(layout, old, new):
+    """Put a widget in the place of another one.
+
+    Arguments:
+    layout -- the layout they are in
+    old, new -- the widgets
+    """
+    _pass_focus_on(old)
+    layout.replaceWidget(old, new)
+    old.hide()
+    old.deleteLater()
+
+
+def open_folder(folder):
+    """Show a folder in the file manager.
+
+    Arguments:
+    folder -- its path
+    """
+    QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+
 def clear(layout):
     """Take everything out of a layout.
 
@@ -209,6 +260,7 @@ def clear(layout):
     while layout.count():
         item = layout.takeAt(0)
         if item.widget():
+            _pass_focus_on(item.widget())
             item.widget().hide()
             item.widget().deleteLater()
         elif item.layout():
@@ -337,6 +389,9 @@ class Flow(QLayout):
         return y + high - rect.y()
 
 
+ABOVE = 14  # pixels of room above what must stay in sight
+
+
 class Page(QScrollArea):
     """A page that scrolls and uses the room there is."""
 
@@ -371,6 +426,33 @@ class Page(QScrollArea):
     def top(self):
         """Scroll to the start."""
         self.verticalScrollBar().setValue(0)
+
+    def keep_place(self, draw, anchor=None):
+        """Draw a part again without the page jumping.
+
+        Arguments:
+        draw -- the function that draws it
+        anchor -- returns None, or (widget, pin). The page scrolls so that
+            the widget starts at the top: always if pin is True, and
+            otherwise only if its start is above the window.
+        """
+        bar = self.verticalScrollBar()
+        before = bar.value()
+        self.setUpdatesEnabled(False)
+        draw()
+
+        def settle():
+            """Go back, once the new parts have their size."""
+            found, place = anchor() if anchor else None, before
+            if found and found[0]:
+                one, pin = found
+                spot = one.mapTo(self.widget(), one.rect().topLeft()).y()
+                top = max(0, spot - ABOVE)
+                place = top if pin else min(before, top)
+            bar.setValue(place)
+            self.setUpdatesEnabled(True)
+
+        QTimer.singleShot(0, settle)
 
 
 class Cards(QWidget):

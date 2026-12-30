@@ -158,6 +158,7 @@ class AppViewModel(QObject):
         paper -- the paper dictionary
         """
         self.store.keep(paper)
+        self.told.emit(say("places.kept"))
         self._changed(paper)
 
     def take_out(self, papers):
@@ -228,6 +229,7 @@ class AppViewModel(QObject):
         if path:
             self.store.keep(paper)
             self.store.set_pdf(paper, path, text)
+            self.told.emit(say("places.saved", folder=Path(path).parent))
             self.library_changed.emit()
 
     def _done_with(self, key):

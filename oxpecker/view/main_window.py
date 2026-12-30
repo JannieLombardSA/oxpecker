@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ..model.words import count, say
+from ..viewmodel.guided_vm import GuidedViewModel
 from ..viewmodel.library_vm import LibraryViewModel
 from ..viewmodel.projects_vm import ProjectsViewModel
 from . import theme
@@ -68,6 +69,7 @@ class MainWindow(QMainWindow):
         self.pages, self.buttons = {}, {}
         self.projects = ProjectsViewModel(app)
         self.library = LibraryViewModel(app, self.projects)
+        self.guided = GuidedViewModel(app)
         self.here, self.before = "", []
         self.stack = QStackedWidget()
         self.back = button(say("nav.back"), self.go_back, "link", "back")
@@ -289,6 +291,15 @@ class MainWindow(QMainWindow):
         """
         self._show("projects")
         self.pages["projects"].open(number)
+
+    def open_review(self, number):
+        """Go on with a guided review.
+
+        Arguments:
+        number -- its number
+        """
+        self._show("guided")
+        self.pages["guided"].open(number)
 
     # ---- updates ----
     def _update_found(self, release, asked):

@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import QInputDialog, QVBoxLayout, QWidget
 from ...model.words import say
 from ...viewmodel import paper_vm
 from ..paper_card import badges
-from ..widgets import Flow, label
+from ..widgets import Flow, label, page_of
 
 
 class Step(QWidget):
@@ -24,6 +24,8 @@ class Step(QWidget):
         self.box = QVBoxLayout(self)
         self.box.setContentsMargins(0, 0, 0, 0)
         self.box.setSpacing(10)
+        self.parts = []  # what to draw again when the review changes
+        vm.changed.connect(self._changed)
         self.build()
 
     def build(self):
@@ -35,8 +37,24 @@ class Step(QWidget):
         Arguments:
         draw -- the function that draws it
         """
-        self.vm.changed.connect(draw)
+        self.parts.append(draw)
         draw()
+
+    def anchor(self):
+        """Return what must be in sight after a change.
+
+        Returns:
+        None, or (widget, pin) as in Page.keep_place().
+        """
+
+    def _changed(self):
+        """Draw the changing parts again, in place."""
+        page = page_of(self)
+        for draw in self.parts:
+            if page:
+                page.keep_place(draw, self.anchor)
+            else:
+                draw()
 
 
 def paper_head(paper, authors=6):

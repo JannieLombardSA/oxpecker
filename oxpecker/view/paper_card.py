@@ -5,6 +5,8 @@ fit, and what can I do with it. The main button is always the next step:
 Download, then Read.
 """
 
+from pathlib import Path
+
 from PyQt6.QtCore import Qt, QTimer
 from PyQt6.QtWidgets import (
     QWIDGETSIZE_MAX,
@@ -28,6 +30,7 @@ from .widgets import (
     column,
     fill,
     label,
+    open_folder,
     row,
 )
 
@@ -344,6 +347,11 @@ class PaperStrip(PaperCard):
                 say("card.attach"), lambda: attach_pdf(self, self.app, p)
             )
             menu.addAction(say("card.publisher"), lambda: self.nav.browse(p))
+        pdf = self.app.pdf_of(p)
+        if pdf:
+            menu.addAction(
+                say("places.show"), lambda: open_folder(Path(pdf).parent)
+            )
         self.on_move(menu.addMenu(say("library.move")), [self.key])
         menu.addSeparator()
         menu.addAction(say("card.remove"), lambda: self.app.take_out([p]))

@@ -8,6 +8,7 @@ import csv
 import io
 import re
 from pathlib import Path
+from urllib.parse import unquote
 
 from .documents import find_dois
 from .review import basic_paper
@@ -30,6 +31,7 @@ _RIS = {
     "IS": "issue",
     "SP": "first",
     "EP": "last",
+    "L1": "file",
 }
 # Column headings in CSV files -> our names, all in small letters
 _CSV = {
@@ -75,8 +77,28 @@ def _paper(fields, name):
         " ".join(a.split()) for a in fields.get("authors", []) if a.strip()
     ]
     paper["sources"] = [name]
+    if fields.get("file"):
+        paper["file"] = fields["file"]
     paper["id"] = paper["doi"] or f"{name}:{title.lower()}"
     return paper
+
+
+def pdf_of(paper, folder):
+    """Find the PDF that a list has for a paper, as Zotero writes it.
+
+    Arguments:
+    paper -- from read()
+    folder -- the folder of the list
+
+    Returns:
+    The Path, or None if there is no such file on this computer.
+    """
+    # "Full Text:files/12/Smit.pdf:application/pdf" -> "files/12/Smit.pdf"
+    for part in re.split(r";|(?<!^[A-Za-z]):(?![\\/])", paper.get("file", "")):
+        name = unquote(part.strip().removeprefix("file://"))
+        if name.lower().endswith(".pdf") and (Path(folder) / name).is_file():
+            return Path(folder) / name  # a full path stays as it is
+    return None
 
 
 def _read_ris(text):

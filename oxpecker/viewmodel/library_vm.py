@@ -1,9 +1,13 @@
 """VIEW-MODEL: what the library page can do."""
 
+from pathlib import Path
+
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..model import categories
+from ..model import categories, imports
 from ..model.findings import Level
+from ..model.review import paper_key
+from ..model.words import say
 
 WAYS = categories.WAYS  # how the library can be divided
 FEW = 15  # a library this small starts with all its groups open
@@ -117,6 +121,39 @@ class LibraryViewModel(QObject):
             for e in self.entries()
             if not self.ticked or e.key in self.ticked
         ]
+
+    def bring_in(self, path):
+        """Put the papers of a reference list in the library.
+
+        Arguments:
+        path -- a file from Zotero, Scopus and others
+
+        Returns:
+        (message, went well).
+        """
+        path, store = Path(path), self.app.store
+        try:
+            papers = imports.read(path, path.stem)
+        except (ValueError, OSError) as e:
+            return str(e), False
+        new, pdfs, before = {}, {}, self.total()
+        for paper in papers:
+            key = paper_key(paper)
+            if store.entry(key):
+                store.put_back(key)  # what the app knows of it is better
+                continue
+            pdf = imports.pdf_of(paper, path.parent)
+            paper.pop("file", None)
+            new[key] = paper
+            if pdf:
+                pdfs[key] = str(pdf)
+        store.keep_all(new.values(), pdfs)
+        self.changed.emit()
+        added = self.total() - before
+        return (
+            say("library.imported", n=len(papers), new=added, pdfs=len(pdfs)),
+            True,
+        )
 
     # ---- papers of an older version ----
     def old_count(self):

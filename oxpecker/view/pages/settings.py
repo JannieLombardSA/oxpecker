@@ -6,7 +6,17 @@ from PyQt6.QtWidgets import QCheckBox, QFileDialog, QLineEdit
 
 from ...model.words import say
 from ...viewmodel.settings_vm import SettingsViewModel
-from ..widgets import Card, Chips, Flow, Note, Page, button, label, row
+from ..widgets import (
+    Card,
+    Chips,
+    Flow,
+    Note,
+    Page,
+    button,
+    label,
+    open_folder,
+    row,
+)
 
 KEY_PAGE = "https://openalex.org/settings/api"
 
@@ -46,6 +56,7 @@ class SettingsPage(Page):
         self.box.addWidget(self._updates())
         self._part("look", self.look)
         self._part("folder", row(self.folder, choose))
+        self.box.addWidget(self._places())
         self._part("email", self.email, help_text=True)
         self._part("key", row(self.key, get_key), help_text=True)
         self._part("watch", self.watch, help_text=True)
@@ -62,6 +73,26 @@ class SettingsPage(Page):
             )
         )
         self.box.addStretch(1)
+
+    def _places(self):
+        """Return the card that says where everything is kept."""
+        card = Card(
+            label(say("places.title"), "heading"),
+            label(say("places.text"), "soft"),
+        )
+        for title, text, folder in self.vm.places():
+            go = button(
+                say("places.open"),
+                lambda f=folder: open_folder(f),
+                "",
+                "library",
+            )
+            line = row(label(title, "strong"), go)
+            line.setStretch(0, 1)
+            card.box.addLayout(line)
+            card.box.addWidget(label(text, "soft"))
+            card.box.addWidget(label(folder))
+        return card
 
     def _updates(self):
         """Return the card for updating the app."""

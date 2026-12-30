@@ -2,6 +2,23 @@
 
 All notable changes to Oxpecker are recorded in this file. Every version is available for Linux and Windows from 1.3.0 onwards.
 
+## 1.5.0
+
+### Added
+
+- Guided review: a synthesis step, *Bring it together*, with all results side by side, grouped by direction and strength, and separate sections for agreement, differences, limits and the answer. These are included in the report.
+- Guided review: the plan records the databases to be searched and the method of synthesis. The data form includes treatment or comparison, outcome and direction of the result.
+- Guided review: *Save and continue later*, a link on the home page to the review in progress, and partial saving of the appraisal form.
+- Import of reference lists (RIS, BibTeX, CSV) into the library, including linked PDFs from Zotero.
+- Search strings from Scopus, Web of Science and PubMed can be pasted or opened from a file, saved, and copied in the format of another database. Elements that cannot be applied are reported.
+- *Where your files are* in *Settings*, with the location of PDFs, library, settings and language model. PDFs can be shown in their folder from the library.
+
+### Fixed
+
+- Guided review: the page jumped and papers changed order after each decision. Papers now keep their place, and the next paper appears directly below.
+- Guided review: the *Home* button was highlighted briefly after each decision.
+- Coloured table cells were difficult to read in the dark theme.
+
 ## 1.4.3
 
 ### Added

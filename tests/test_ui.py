@@ -24,7 +24,13 @@ if sys.platform != "win32" and os.geteuid() == 0:
 from PyQt6.QtCore import QEventLoop, QPoint, QPointF, Qt, QTimer
 from PyQt6.QtGui import QImage, QPainter
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QFileDialog, QLabel, QMessageBox
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+)
 
 from oxpecker.model import (
     assistant,
@@ -41,10 +47,12 @@ from oxpecker.model.words import say
 from oxpecker.view import printing, theme
 from oxpecker.view.main_window import MainWindow
 from oxpecker.view.pages.source_form import SourceForm
+from oxpecker.view.pages.string_form import StringForm
 from oxpecker.view.paper_card import PaperCard, PaperStrip
 from oxpecker.view.widgets import Card
 from oxpecker.viewmodel import paper_vm
 from oxpecker.viewmodel.app_vm import AppViewModel
+from oxpecker.viewmodel.guided_vm import GuidedViewModel
 from oxpecker.viewmodel.summary_vm import SummaryViewModel
 
 SHOTS = os.environ.get("OXPECKER_SHOTS", "")
@@ -656,6 +664,7 @@ class Windows(unittest.TestCase):
             vm.settle(r["key"], guided.KEEP)
         review.go("read")
         self.shot("30-read")
+        self._decide_in_place(review)
         for i, r in enumerate(guided.kept(vm.records)):
             how = (
                 guided.INCLUDE
@@ -673,9 +682,124 @@ class Windows(unittest.TestCase):
             vm.judge(
                 r["key"], {"overall": "strong"}, {"result": "more browsing"}
             )
+        for r, way in zip(guided.included(vm.records), ("more", "less")):
+            vm.judge(
+                r["key"],
+                {"overall": "strong", "direction": way},
+                {"result": "more browsing", "place": "Tuli"},
+            )
+        # Closed halfway, and opened again from Home.
+        review.go("together")
+        self.shot("31b-together")
+        self.assertTrue(vm.disagree())
+        self.assertIn("1 paper found less", vm.together_html())
+        review.view.fields["agree"].setPlainText("Both used thicket.")
+        self.assertFalse(vm.reachable("report"))
+        review.later.click()
+        self.w.go("home")
+        self.shot("31c-home")
+        again = GuidedViewModel(self.app)
+        number, name, step = again.busy_with()
+        self.assertEqual((name, step), ("Black rhino browsing", "together"))
+        self.w.open_review(number)
+        fields = review.view.fields
+        self.assertEqual(fields["agree"].toPlainText(), "Both used thicket.")
+        fields["answer"].setPlainText("Rhinos prefer thicket.")
+        self.assertTrue(vm.reachable("report"))
         review.go("report")
         self.shot("32-report")
         self.assertIn("Black rhino browsing", vm.report_html())
+
+    def _decide_in_place(self, review):
+        """The page stays where it is, and Home does not light up."""
+        self.w.resize(900, 520)
+        self.settle(200)
+        step, bar = review.view, review.page.verticalScrollBar()
+        lit = []
+        QApplication.instance().focusChanged.connect(
+            lambda _, new: lit.append(new) if new in home else None
+        )
+        home = list(self.w.buttons.values())
+        first, second = step.order[:2]
+        words = say("guided.read.in")
+
+        def press(key):
+            """Click on "It stays" on the card of a paper."""
+            card = step.cards[key][1]
+            review.page.ensureWidgetVisible(card, 0, 0)
+            one = next(
+                b for b in card.findChildren(QPushButton) if b.text() == words
+            )
+            review.page.ensureWidgetVisible(one)
+            QTest.mouseClick(one, Qt.MouseButton.LeftButton)
+            self.settle(150)
+
+        for key, after in ((first, second), (second, step.order[2])):
+            others = {k: c for k, (_, c) in step.cards.items() if k != key}
+            press(key)
+            # Only this card was made again, and it kept its place.
+            for k, card in others.items():
+                self.assertIs(step.cards[k][1], card)
+            place = step.cards[after][1].mapTo(
+                review.page.viewport(), QPoint(0, 0)
+            )
+            self.assertTrue(0 <= place.y() < 260, place)
+        self.assertGreater(bar.value(), 0)
+        self.assertEqual(lit, [])
+        self.shot("30c-decided")
+        for key in (first, second):
+            step._finish(key, "")
+        self.w.resize(1180, 800)
+        self.settle()
+
+    def test_reference_list(self):
+        """A list from Zotero goes into the library, with its PDFs."""
+        folder = Path(self.dir.name) / "zotero"
+        (folder / "files").mkdir(parents=True)
+        (folder / "files" / "Smit.pdf").write_bytes(Handler.pdf)
+        (folder / "mine.bib").write_text(
+            "@article{a,\n title = {Tree thinning},\n"
+            " author = {Smit, G. N.},\n year = {2005},\n"
+            " file = {Full Text:files/Smit.pdf:application/pdf},\n}\n"
+            "@article{b,\n title = {Mopane},\n year = {1994},\n}\n"
+        )
+        vm = self.w.library
+        text, well = vm.bring_in(folder / "mine.bib")
+        self.assertTrue(well, text)
+        self.assertEqual(vm.total(), 2)
+        paper = next(e for e in vm.entries() if e.pdf)
+        self.assertEqual(paper.paper["title"], "Tree thinning")
+        vm.bring_in(folder / "mine.bib")  # twice makes no doubles
+        self.assertEqual(vm.total(), 2)
+        self.assertFalse(vm.bring_in(folder / "files" / "Smit.pdf")[1])
+        self.w.go("library")
+        self.shot("72-imported")
+        self.w.go("settings")
+        self.shot("73-places")
+
+    def test_search_string(self):
+        """A search string from Scopus fills in the search."""
+        self.w.go("find")
+        find = self.w.pages["find"]
+        form = StringForm(find, "lion", "diet")
+        self.assertIn('"lion"', form.box.toPlainText())
+        form.box.setPlainText("(lion OR")
+        form._use()
+        self.assertFalse(form.news.isHidden())
+        form.box.setPlainText(
+            'TITLE-ABS-KEY(("black rhino*" OR "Diceros bicornis") AND diet) '
+            "AND PUBYEAR > 1999"
+        )
+        form.show()
+        form._copy("wos")
+        self.settle()
+        form.grab().save(f"{SHOTS}/74-string.png") if SHOTS else None
+        self.assertTrue(QApplication.clipboard().text().startswith("TS=("))
+        form._use()
+        self.assertEqual(
+            form.words, ("black rhino, Diceros bicornis; diet", "")
+        )
+        self.assertEqual(form.vm.year, 2000)
 
     def in_library(self):
         """Put the first paper with its PDF in the library.

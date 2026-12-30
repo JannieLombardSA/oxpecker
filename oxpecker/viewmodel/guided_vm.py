@@ -24,6 +24,7 @@ from ..model.words import say
 STEPS, PHASES = guided.STEPS, guided.PHASES
 KEEP, OUT, UNSURE = guided.KEEP, guided.OUT, guided.UNSURE
 INCLUDE, NO_COPY = guided.INCLUDE, guided.NO_COPY
+DIRECTIONS = guided.DIRECTIONS
 
 
 class GuidedViewModel(QObject):
@@ -47,6 +48,17 @@ class GuidedViewModel(QObject):
         self.undo_keys = []
 
     # ---- opening and saving ----
+    def busy_with(self):
+        """Return the review that was open last and is not finished.
+
+        Returns:
+        (number, name, step it is at), or None.
+        """
+        for number, _, name, step in self.reviews()[:1]:
+            if step != STEPS[-1]:
+                return number, name, step
+        return None
+
     def reviews(self):
         """Return all reviews.
 
@@ -241,6 +253,8 @@ class GuidedViewModel(QObject):
     # ---- search ----
     def words(self):
         """Return the search words to start with, as (must, side)."""
+        if self.data.get("draft"):
+            return tuple(self.data["draft"])  # typed, but not tried yet
         if self.data["tries"]:
             last = self.data["tries"][-1]
             return last["must"], last["side"]
@@ -566,6 +580,15 @@ class GuidedViewModel(QObject):
         notes -- what the paper says
         """
         self._decide(key, judge=answers, notes=notes)
+
+    # ---- bringing it together ----
+    def together_html(self):
+        """Return the papers side by side, as an HTML table."""
+        return guided_report.together_html(self.records)
+
+    def disagree(self):
+        """Return True if papers point in different ways."""
+        return guided.disagree(self.records)
 
     # ---- report ----
     def flow_html(self):

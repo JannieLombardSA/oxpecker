@@ -25,6 +25,7 @@ from ..widgets import (
     more_button,
     row,
 )
+from .string_form import StringForm
 
 
 class FindPage(Page):
@@ -88,6 +89,7 @@ class FindPage(Page):
             label(say("find.side"), "strong"),
             self.side,
             label(say("find.side_help"), "soft"),
+            row(button(say("string.button"), self._string, "", "file"), None),
             row(label(say("find.year")), self.year, None),
             row(label(say("find.many")), self.depth, None),
         )
@@ -149,6 +151,23 @@ class FindPage(Page):
         self.by.setText(by)
         self.must.setText(must)
         self.side.setText(side)
+
+    def _string(self):
+        """Bring in a search string, or take this search elsewhere."""
+        form = StringForm(self, self.must.text(), self.side.text())
+        if form.exec() != form.DialogCode.Accepted:
+            return
+        self.must.setText(form.words[0])
+        self.side.setText(form.words[1])
+        self.own_words = True
+        if form.vm.year:
+            self.year.setValue(form.vm.year)
+        if not self.topic.text().strip():
+            self.topic.setText(form.words[0].partition(",")[0])
+        if form.vm.notes:
+            QMessageBox.information(
+                self, say("string.title"), "\n\n".join(form.vm.notes)
+            )
 
     def search(self):
         """Start the search."""

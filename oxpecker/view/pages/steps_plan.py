@@ -14,6 +14,7 @@ from ...model.words import raw, say
 from ...viewmodel import paper_vm
 from ..widgets import Card, Flow, Note, button, clear, label, row
 from .steps_common import Step, ask_why
+from .string_form import StringForm
 
 # The questions of step 1: name in the review, name in the language file
 _QUESTIONS = (
@@ -81,11 +82,20 @@ class RulesStep(Step):
         self.box.addLayout(
             row(label(say("guided.rules.year"), "strong"), self.year, None)
         )
+        self.databases = QLineEdit(d["databases"])
+        self.databases.setPlaceholderText(say("guided.rules.databases_hint"))
+        self.combine = Note(d["combine"], say("guided.rules.combine_hint"), 2)
+        self.box.addWidget(label(say("guided.rules.databases"), "strong"))
+        self.box.addWidget(self.databases)
+        self.box.addWidget(label(say("guided.rules.combine"), "strong"))
+        self.box.addWidget(self.combine)
         self.foot = QVBoxLayout()
         self.box.addLayout(self.foot)
         self.include.textChanged.connect(self._typed)
         self.reasons.textChanged.connect(self._typed)
         self.year.valueChanged.connect(self._typed)
+        self.databases.textChanged.connect(self._typed)
+        self.combine.textChanged.connect(self._typed)
         self.follow(self._draw)
 
     def _typed(self, *_):
@@ -94,13 +104,21 @@ class RulesStep(Step):
             include=self.include.toPlainText(),
             reasons=self.reasons.toPlainText(),
             year=self.year.value(),
+            databases=self.databases.text().strip(),
+            combine=self.combine.toPlainText().strip(),
         )
 
     def _draw(self):
         """Show whether the plan is fixed."""
         clear(self.foot)
         fixed, plan = self.vm.fixed, self.vm.data["plan"]
-        for field in (self.include, self.reasons, self.year):
+        for field in (
+            self.include,
+            self.reasons,
+            self.year,
+            self.databases,
+            self.combine,
+        ):
             field.setEnabled(not fixed)
         if fixed:
             text = say("guided.rules.locked", **plan)
@@ -216,10 +234,12 @@ class SearchStep(Step):
             self.box.addWidget(box)
             self.box.addWidget(label(say(f"find.{name}_help"), "soft"))
             box.returnPressed.connect(self._try)
+            box.textChanged.connect(self._typed)
         self.go = button(
             say("guided.search.button"), self._try, "main", "find"
         )
-        self.box.addLayout(row(self.go, None))
+        string = button(say("string.button"), self._string, "", "file")
+        self.box.addLayout(Flow(self.go, string))
         self.result = QVBoxLayout()
         self.box.addLayout(self.result)
         self.box.addWidget(label(say("guided.search.import_help"), "soft"))
@@ -239,6 +259,21 @@ class SearchStep(Step):
         """
         if lane == "search":
             self.go.setEnabled(not on)
+
+    def _typed(self, *_):
+        """Keep the words, also if they are never tried."""
+        self.vm.save(draft=[self.must.text(), self.side.text()])
+
+    def _string(self):
+        """Bring in a search string, or take this search elsewhere."""
+        form = StringForm(self, self.must.text(), self.side.text())
+        if form.exec() == form.DialogCode.Accepted:
+            self.must.setText(form.words[0])
+            self.side.setText(form.words[1])
+            if form.vm.notes:
+                QMessageBox.information(
+                    self, say("string.title"), "\n\n".join(form.vm.notes)
+                )
 
     def _try(self):
         """Try the words."""

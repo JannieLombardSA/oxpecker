@@ -47,6 +47,25 @@ class SettingsViewModel(QObject):
         """Return the folder for PDFs that is used now."""
         return self.app.folder
 
+    def places(self):
+        """Return where everything is kept on this computer.
+
+        Returns:
+        A list of (title, what is in it, folder).
+        """
+        store = self.app.store
+        out = [
+            ("pdfs", self.app.folder),
+            ("library", store.data),
+            ("settings", store.settings_file.parent),
+        ]
+        if self.app.models.is_dir():
+            out.append(("model", self.app.models))
+        return [
+            (say(f"places.{name}"), say(f"places.{name}_text"), str(folder))
+            for name, folder in out
+        ]
+
     def save(self, **values):
         """Save the settings of the page.
 

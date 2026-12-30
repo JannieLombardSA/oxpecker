@@ -21,6 +21,7 @@ STEPS = (
     "double",
     "read",
     "judge",
+    "together",
     "report",
 )
 # Which steps belong together in the list at the side
@@ -28,12 +29,14 @@ PHASES = {
     "plan": ("question", "rules"),
     "find": ("known", "search"),
     "choose": ("sort", "double", "read"),
-    "use": ("judge", "report"),
+    "use": ("judge", "together", "report"),
 }
 
 # Decisions a person can take
 KEEP, OUT, UNSURE = "keep", "out", "unsure"
 INCLUDE, NO_COPY = "in", "no_copy"
+# Which way the result of a paper goes
+DIRECTIONS = ("more", "less", "none", "mixed", "other")
 
 # CEE's advice for a second look: 50 papers or 10%, and at most 200.
 SAMPLE_LEAST, SAMPLE_SHARE, SAMPLE_MOST = 50, 0.10, 200
@@ -53,6 +56,8 @@ def new_review(name):
         "include": "",
         "reasons": say("guided.rules.reasons_start"),
         "year": 1950,
+        "databases": "",  # where the person plans to look
+        "combine": say("guided.rules.combine_start"),
         "plan": {},  # when it was fixed, and its fingerprint
         "known": [],
         "known_skip": "",
@@ -62,6 +67,9 @@ def new_review(name):
         "sample": [],
         "sample_by": "",
         "double_skip": "",
+        "agree": "",
+        "differ": "",
+        "limits": "",
         "answer": "",
         "where": "question",  # the step that was open last
     }
@@ -105,6 +113,7 @@ def fingerprint(data):
     The first 12 characters of a SHA-256 sum over the plan.
     """
     parts = {k: data[k] for k in ("question", "include", "reasons", "year")}
+    parts |= {k: data[k] for k in ("databases", "combine") if data.get(k)}
     text = json.dumps(parts, sort_keys=True)
     return hashlib.sha256(text.encode()).hexdigest()[:12]
 
@@ -138,6 +147,39 @@ def judged(record):
     )
 
 
+def by_direction(records):
+    """Put the papers together that point the same way.
+
+    Arguments:
+    records -- the review's records
+
+    Returns:
+    A list of (direction, records), the strongest papers first. The direction
+    is empty for papers where the person did not say it.
+    """
+    strength = {"strong": 0, "some": 1, "weak": 2}
+    papers = sorted(
+        included(records),
+        key=lambda r: strength.get(r["judge"].get("overall"), 3),
+    )
+    out = []
+    for way in (*DIRECTIONS, ""):
+        same = [r for r in papers if r["judge"].get("direction", "") == way]
+        if same:
+            out.append((way, same))
+    return out
+
+
+def disagree(records):
+    """Return True if papers point in different ways.
+
+    Arguments:
+    records -- the review's records
+    """
+    ways = {way for way, _ in by_direction(records)} - {"other", ""}
+    return len(ways) > 1 or "mixed" in ways
+
+
 def missing(data, records, step):
     """Say what still has to be done in a step.
 
@@ -168,6 +210,7 @@ def missing(data, records, step):
         or (bool(data["sample"]) and not left["double"]),
         "read": bool(records) and not left["read"],
         "judge": not left["judge"],
+        "together": bool(data["answer"].strip()),
         "report": True,
     }
     if ready[step]:

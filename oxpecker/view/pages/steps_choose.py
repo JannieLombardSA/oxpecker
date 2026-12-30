@@ -16,6 +16,7 @@ from ..widgets import (
     clear,
     label,
     more_button,
+    replace,
     row,
 )
 from .steps_common import Step, ask_why, paper_head, warn_about
@@ -59,7 +60,7 @@ class SortStep(Step):
         self.top = QVBoxLayout()
         self.box.addLayout(self.top)
         self.box.addWidget(label(say("guided.sort.keys"), "soft"))
-        self.now = None
+        self.now = self.shown = None
         for name, key, _ in CHOICES:
             QShortcut(
                 QKeySequence(key),
@@ -68,6 +69,10 @@ class SortStep(Step):
             )
         QShortcut(QKeySequence("Z"), self, activated=self.vm.undo)
         self.follow(self._draw)
+
+    def anchor(self):
+        """Return the bar above the paper: every paper starts at its top."""
+        return self.shown, False
 
     def _choose(self, choice):
         """Save the decision about the paper that is shown.
@@ -87,9 +92,8 @@ class SortStep(Step):
         undo = button(say("guided.sort.undo"), self.vm.undo, "link", "back")
         undo.setEnabled(bool(self.vm.undo_keys))
         text = say("guided.sort.progress", n=done, of=len(records))
-        self.top.addLayout(
-            row(Meter(done, len(records), 240), label(text), None, undo)
-        )
+        self.shown = Meter(done, len(records), 240)
+        self.top.addLayout(row(self.shown, label(text), None, undo))
         if self.now:
             self.top.addWidget(SortCard(self.now, self._choose))
             return
@@ -108,14 +112,19 @@ class DoubleStep(Step):
 
     def build(self):
         """Put the parts of the step on the page."""
+        self.shown = None
         self.top = QVBoxLayout()
         self.box.addLayout(self.top)
         self.follow(self._draw)
 
+    def anchor(self):
+        """Return the bar above the paper: every paper starts at its top."""
+        return self.shown, False
+
     def _draw(self):
         """Show the start, the next paper, or the result."""
         clear(self.top)
-        d = self.vm.data
+        self.shown, d = None, self.vm.data
         if d["double_skip"]:
             text = say("guided.double.skipped", why=d["double_skip"])
             self.top.addWidget(Card(label(text), role="warn"))
@@ -127,7 +136,8 @@ class DoubleStep(Step):
             checked = self.vm.checked()
             of = len(d["sample"])
             text = say("guided.sort.progress", n=checked, of=of)
-            self.top.addLayout(row(Meter(checked, of, 240), label(text), None))
+            self.shown = Meter(checked, of, 240)
+            self.top.addLayout(row(self.shown, label(text), None))
             key = record["key"]
             self.top.addWidget(
                 SortCard(record, lambda c: self.vm.second_look(key, c))
@@ -193,29 +203,77 @@ class ReadStep(Step):
         self.list = QVBoxLayout()
         self.list.setSpacing(12)
         self.shown = SHOW
+        # The order stays the same while the person works, so that the next
+        # paper comes up right below the one that was decided.
+        self.order = [r["key"] for r in self.vm.kept()]
+        self.cards = {}  # key -> (what it shows, the card)
+        self.last = ""  # the paper that was just decided
+        self.meter, self.count = Meter(0, 1, 240), label("")
+        self.more = row()
+        self.box.addLayout(row(self.meter, self.count, None))
         self.box.addLayout(self.list)
-        self.app.paper_changed.connect(lambda _key: self._draw())
+        self.box.addLayout(self.more)
+        self.app.paper_changed.connect(self._news)
         self.follow(self._draw)
 
+    def anchor(self):
+        """Return the paper that was just decided, or None.
+
+        It goes to the top, so the next one always stands right below it.
+        """
+        card, self.last = self.cards.get(self.last), ""
+        return (card[1], True) if card else None
+
+    def _news(self, key):
+        """Draw a paper again, for example after a download.
+
+        Arguments:
+        key -- the paper's key
+        """
+        if key in self.cards:
+            self._draw()
+
     def _draw(self):
-        """Show the papers, the undecided ones first."""
-        clear(self.list)
-        kept = self.vm.kept()
-        done = sum(bool(r["final"]) for r in kept)
-        text = say("guided.sort.progress", n=done, of=len(kept))
-        self.list.addLayout(
-            row(Meter(done, len(kept), 240), label(text), None)
-        )
-        for r in kept[: self.shown]:
-            self.list.addWidget(self._card(r))
-        left = len(kept) - self.shown
+        """Show the papers. Only a card that changed is made again."""
+        kept = {r["key"]: r for r in self.vm.kept()}
+        done = sum(bool(r["final"]) for r in kept.values())
+        self.meter.setRange(0, max(1, len(kept)))
+        self.meter.setValue(done)
+        self.count.setText(say("guided.sort.progress", n=done, of=len(kept)))
+        for key in self.order[: self.shown]:
+            r = kept[key]
+            state = self.app.state(r["paper"])
+            shows = (r["final"], r["final_reason"], repr(state))
+            old, card = self.cards.get(key, (None, None))
+            if shows == old:
+                continue
+            new = self._card(r)
+            if card:
+                replace(self.list, card, new)
+            else:
+                self.list.addWidget(new)
+            self.cards[key] = (shows, new)
+        clear(self.more)
+        left = len(self.order) - self.shown
         if left > 0:
-            self.list.addLayout(row(more_button(left, self._more), None))
+            self.more.addWidget(more_button(left, self._more))
+            self.more.addStretch(1)
 
     def _more(self):
         """Show more papers."""
         self.shown += SHOW
         self._draw()
+
+    def _finish(self, key, choice, why=""):
+        """Decide about a paper.
+
+        Arguments:
+        key -- the paper's key
+        choice -- INCLUDE, OUT, NO_COPY, or "" to decide again
+        why -- the reason for leaving it out
+        """
+        self.last = key
+        self.vm.finish(key, choice, why)
 
     def _card(self, record):
         """Return the card of one paper.
@@ -233,7 +291,7 @@ class ReadStep(Step):
             )
             change = button(
                 say("guided.read.change"),
-                lambda: self.vm.finish(key, ""),
+                lambda: self._finish(key, ""),
                 "link",
             )
             card.box.addLayout(row(label(text, "strong"), None, change))
@@ -251,7 +309,7 @@ class ReadStep(Step):
             Flow(
                 button(
                     say("guided.read.in"),
-                    lambda: self.vm.finish(key, INCLUDE),
+                    lambda: self._finish(key, INCLUDE),
                     "",
                     "done",
                 ),
@@ -263,7 +321,7 @@ class ReadStep(Step):
                 ),
                 button(
                     say("guided.read.no_copy"),
-                    lambda: self.vm.finish(key, NO_COPY),
+                    lambda: self._finish(key, NO_COPY),
                     "link",
                 ),
             )
@@ -286,4 +344,4 @@ class ReadStep(Step):
             False,
         )
         if ok:
-            self.vm.finish(key, OUT, why)
+            self._finish(key, OUT, why)

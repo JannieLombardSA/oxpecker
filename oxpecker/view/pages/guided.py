@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ...model.words import say
-from ...viewmodel.guided_vm import PHASES, STEPS, GuidedViewModel
+from ...viewmodel.guided_vm import PHASES, STEPS
 from .. import theme
 from ..widgets import (
     Card,
@@ -26,7 +26,7 @@ from ..widgets import (
 )
 from .steps_choose import DoubleStep, ReadStep, SortStep
 from .steps_plan import KnownStep, QuestionStep, RulesStep, SearchStep
-from .steps_use import JudgeStep, ReportStep
+from .steps_use import JudgeStep, ReportStep, TogetherStep
 
 STEP_VIEWS = {
     "question": QuestionStep,
@@ -37,6 +37,7 @@ STEP_VIEWS = {
     "double": DoubleStep,
     "read": ReadStep,
     "judge": JudgeStep,
+    "together": TogetherStep,
     "report": ReportStep,
 }
 
@@ -52,7 +53,7 @@ class GuidedPage(QStackedWidget):
         nav -- the main window
         """
         super().__init__()
-        self.vm = GuidedViewModel(app)
+        self.vm = nav.guided
         self.start = StartPage(self.vm, nav, self.open)
         self.review = ReviewPage(self.vm, app, nav, self.show_list)
         self.addWidget(self.start)
@@ -187,10 +188,14 @@ class ReviewPage(QWidget):
         self.next = button(
             say("guided.next"), lambda: self._move(1), "main", "next"
         )
+        self.later = button(
+            say("guided.later"), lambda: self._later(leave), "", "save"
+        )
+        self.later.setToolTip(say("guided.keeps"))
         foot = QFrame()
         foot.setProperty("role", "bar")
-        foot.setLayout(row(self.back, self.todo, self.next))
-        foot.layout().setStretch(1, 1)
+        foot.setLayout(row(self.back, self.later, self.todo, self.next))
+        foot.layout().setStretch(2, 1)
         foot.layout().setContentsMargins(24, 10, 24, 10)
         right = column(self.page, foot)
         right.setSpacing(0)
@@ -275,6 +280,15 @@ class ReviewPage(QWidget):
         self.body.addWidget(self.view)
         self.page.top()
         self.update_steps()
+
+    def _later(self, leave):
+        """Stop for now. All of it was saved already while working.
+
+        Arguments:
+        leave -- goes back to the list of reviews
+        """
+        leave()
+        self.nav.tell(say("guided.saved"))
 
     def _move(self, by):
         """Go to the step before or after this one.

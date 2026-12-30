@@ -163,6 +163,24 @@ class Store:
         text = json.dumps(paper)
         self._change(paper_key(paper), paper=text, saved=1, added=now())
 
+    def keep_all(self, papers, pdfs):
+        """Put many papers in the library at once.
+
+        Arguments:
+        papers -- paper dictionaries that are not known yet
+        pdfs -- key -> path of a PDF, for those that have one
+        """
+        when = now()
+        self.db.executemany(
+            "INSERT OR IGNORE INTO papers(key, report, paper, saved, added, "
+            "pdf) VALUES(?, '', ?, 1, ?, ?)",
+            [
+                (k, json.dumps(p), when, pdfs.get(k, ""))
+                for k, p in ((paper_key(p), p) for p in papers)
+            ],
+        )
+        self.db.commit()
+
     def put_back(self, key):
         """Put a paper back where it was in the library.
 

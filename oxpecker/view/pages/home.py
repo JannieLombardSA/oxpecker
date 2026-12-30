@@ -35,6 +35,8 @@ class HomePage(Page):
         self.box.addWidget(label(say("home.hello"), "title"))
         self.reading = Card(role="good")
         self.box.addWidget(self.reading)
+        self.review = Card(role="good")
+        self.box.addWidget(self.review)
         self.entry = QLineEdit(placeholderText=say("home.check_hint"))
         self.entry.returnPressed.connect(self._check)
         self.learn_button = button("", lambda: nav.go("learn"), "main")
@@ -126,6 +128,28 @@ class HomePage(Page):
             self.reading.box.addWidget(text)
             self.reading.box.addWidget(label(paper_vm.authors(p)))
             self.reading.box.addLayout(row(go, None))
+
+        self._show_review()
+
+    def _show_review(self):
+        """Offer to go on with the guided review that was open last."""
+        clear(self.review.box)
+        found = self.nav.guided.busy_with()
+        self.review.setVisible(bool(found))
+        if not found:
+            return
+        number, name, step = found
+        go = button(
+            say("home.review_go"),
+            lambda: self.nav.open_review(number),
+            "main",
+            "guided",
+        )
+        at = say(f"guided.{step}.name")
+        self.review.box.addWidget(label(say("home.review"), "soft"))
+        self.review.box.addWidget(label(name, "strong"))
+        self.review.box.addWidget(label(at))
+        self.review.box.addLayout(row(go, None))
 
     # ---- checking a paper ----
     def _check(self):

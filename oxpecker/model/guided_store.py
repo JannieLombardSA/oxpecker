@@ -69,7 +69,9 @@ class GuidedStore:
         review -- its number
         """
         q = "SELECT data FROM guided WHERE id = ?"
-        return json.loads(self.db.execute(q, (review,)).fetchone()[0])
+        data = json.loads(self.db.execute(q, (review,)).fetchone()[0])
+        # A review of an older version did not plan how to combine results.
+        return {**guided.new_review(""), "combine": "", **data}
 
     def save(self, review, data):
         """Save the content of a review.

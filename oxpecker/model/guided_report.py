@@ -7,7 +7,10 @@ from .. import __version__
 from . import guided, review
 from .checker import short_authors
 from .evidence import PAGE, rich
-from .words import raw, say
+from .words import count, raw, say
+
+# The coloured cells are light, so their text is dark in every look.
+INK = "style='color:#2b2520'"
 
 
 def flow_html(numbers):
@@ -44,9 +47,13 @@ def flow_html(numbers):
             b += "\n" + why
         arrow = "\u2192" if right else ""
         out.append(
-            f"<tr><td width='46%' bgcolor='#e3eee6'>{rich(a)}</td>"
+            f"<tr><td width='46%' bgcolor='#e3eee6' {INK}>{rich(a)}</td>"
             f"<td width='6%' align='center'>{arrow}</td>"
-            + (f"<td bgcolor='#f3ece0'>{rich(b)}</td>" if right else "<td/>")
+            + (
+                f"<td bgcolor='#f3ece0' {INK}>{rich(b)}</td>"
+                if right
+                else "<td/>"
+            )
             + "</tr>"
         )
         if left != "included":
@@ -55,6 +62,50 @@ def flow_html(numbers):
         "<table width='100%' cellpadding='8' cellspacing='0'>"
         + "".join(out)
         + "</table>"
+    )
+
+
+def together_html(records):
+    """Put the papers side by side in a table, grouped by their result.
+
+    Arguments:
+    records -- the review's records
+
+    Returns:
+    HTML.
+    """
+    heading = "".join(
+        f"<td bgcolor='#e3eee6' {INK}><b>{x}</b></td>"
+        for x in raw("together.columns")
+    )
+    rows = [f"<tr>{heading}</tr>"]
+    for way, papers in guided.by_direction(records):
+        title = count(f"together.group.{way or 'unknown'}", len(papers))
+        rows.append(
+            f"<tr><td colspan='5' bgcolor='#f3ece0' {INK}>"
+            f"<b>{title}</b></td></tr>"
+        )
+        for r in papers:
+            p, n = r["paper"], r["notes"]
+            place = "\n".join(
+                x for x in (n.get("place"), n.get("sample")) if x
+            )
+            overall = r["judge"].get("overall")
+            cells = (
+                f"{short_authors(p['authors'], 2)} ({p['year']})",
+                place,
+                n.get("treatment", ""),
+                n.get("result", ""),
+                say(f"together.strength.{overall}") if overall else "",
+            )
+            rows.append(
+                "<tr>"
+                + "".join(f"<td>{rich(c)}</td>" for c in cells)
+                + "</tr>"
+            )
+    return (
+        "<table width='100%' cellpadding='6' cellspacing='0' border='1' "
+        "style='border-collapse:collapse'>" + "".join(rows) + "</table>"
     )
 
 
@@ -78,6 +129,8 @@ def methods(data, records):
             code=data["plan"].get("code", "\u2013"),
         )
     )
+    if data["databases"]:
+        out.append(say("methods.databases", names=data["databases"]))
     if search:
         out.append(
             say(
@@ -112,6 +165,9 @@ def methods(data, records):
         out.append(say("methods.no_double", why=data["double_skip"]))
     out.append(say("methods.read", n=n["read"], no_copy=n["no_copy"]))
     out.append(say("methods.judge"))
+    if data["combine"]:
+        out.append(say("methods.combine", how=data["combine"]))
+    out.append(say("methods.no_sum"))
     return out
 
 
@@ -180,6 +236,10 @@ def report(data, records, log):
         ("changes", rich("\n".join(changes)) or say("word.none")),
         ("flow", flow_html(guided.flow(data, records))),
         ("papers", _included(records)),
+        ("together", together_html(records)),
+        ("agree", rich(data["agree"]) or say("word.none")),
+        ("differ", rich(data["differ"]) or say("word.none")),
+        ("limits", rich(data["limits"]) or say("word.none")),
         ("answer", rich(data["answer"]) or say("word.none")),
         ("left_out", rich("\n".join(left_out)) or say("word.none")),
         ("standards", rich(say("report.standards_text"))),
@@ -264,12 +324,13 @@ def write_tables(folder, data, records, log):
     items = [i["key"] for i in raw("judge.items")]
     write_table(
         folder / names["papers"],
-        ["title", "doi", *fields, *items, "overall"],
+        ["title", "doi", *fields, "direction", *items, "overall"],
         [
             (
                 r["paper"]["title"],
                 r["paper"]["doi"],
                 *(r["notes"].get(k, "") for k in fields),
+                r["judge"].get("direction", ""),
                 *(r["judge"].get(k, "") for k in items),
                 r["judge"].get("overall", ""),
             )

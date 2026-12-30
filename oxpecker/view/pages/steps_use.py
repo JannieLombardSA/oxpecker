@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -12,6 +13,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ...model.words import raw, say
+from ...viewmodel.guided_vm import DIRECTIONS
 from ..printing import write_pdf
 from ..widgets import (
     Card,
@@ -113,6 +115,13 @@ class JudgeForm(QDialog):
             self.fields[f["key"]] = box
             page.box.addWidget(label(f["title"], "strong"))
             page.box.addWidget(box)
+        self.direction = Chips(
+            [(n, say(f"together.way.{n}")) for n in DIRECTIONS],
+            record["judge"].get("direction", ""),
+        )
+        page.box.addWidget(label(say("guided.form.direction"), "strong"))
+        page.box.addWidget(label(say("guided.form.direction_help"), "soft"))
+        page.box.addWidget(self.direction)
         page.box.addWidget(label(say("guided.form.strength"), "heading"))
         for item in raw("judge.items"):
             page.box.addWidget(self._item(item, record["judge"]))
@@ -122,9 +131,10 @@ class JudgeForm(QDialog):
         )
         page.box.addWidget(label(say("guided.form.overall"), "heading"))
         page.box.addWidget(self.overall)
-        save = button(say("guided.form.save"), self._save, "main", "save")
+        save = button(say("guided.form.save"), self._save, "main", "done")
+        part = button(say("guided.form.part"), self.accept, "", "save")
         leave = button(say("guided.form.cancel"), self.reject)
-        page.box.addLayout(row(save, leave, None))
+        page.box.addLayout(row(save, part, leave, None))
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
         box.addWidget(page)
@@ -152,6 +162,7 @@ class JudgeForm(QDialog):
         for k, w in self.whys.items():
             out[k + "_why"] = w.text().strip()
         out["overall"] = self.overall.value
+        out["direction"] = self.direction.value
         return out
 
     def notes(self):
@@ -171,13 +182,42 @@ class JudgeForm(QDialog):
             )
 
 
-class ReportStep(Step):
-    """The answer in the person's own words, and the finished report."""
+class TogetherStep(Step):
+    """The papers side by side, and what they say together."""
 
     def build(self):
         """Put the parts of the step on the page."""
-        self.answer = Note(self.vm.data["answer"], "", 6)
-        self.answer.textChanged.connect(self._typed)
+        table = QLabel(self.vm.together_html())
+        table.setWordWrap(True)
+        table.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse
+        )
+        self.box.addWidget(label(say("together.table"), "heading"))
+        self.box.addWidget(table)
+        key = "differ_yes" if self.vm.disagree() else "differ_no"
+        self.box.addWidget(Card(label(say(f"together.{key}")), role="warn"))
+        self.fields = {}
+        for name in ("agree", "differ", "limits", "answer"):
+            box = Note(self.vm.data[name], say(f"together.{name}_hint"), 4)
+            box.textChanged.connect(self._typed)
+            self.fields[name] = box
+            title = label(say(f"together.{name}"), "strong")
+            self.box.addWidget(title)
+            self.box.addWidget(label(say(f"together.{name}_help"), "soft"))
+            self.box.addWidget(box)
+
+    def _typed(self):
+        """Save what was typed."""
+        values = {k: f.toPlainText() for k, f in self.fields.items()}
+        self.vm.save(**values)
+        self.vm.changed.emit()  # the next step may be open now
+
+
+class ReportStep(Step):
+    """The finished report, and how the papers were chosen."""
+
+    def build(self):
+        """Put the parts of the step on the page."""
         save = button(
             say("guided.report.save"), self._save, "main", "download"
         )
@@ -185,16 +225,11 @@ class ReportStep(Step):
         flow = QLabel(self.vm.flow_html())
         flow.setWordWrap(True)
         self.box.addWidget(label(say("guided.report.answer"), "strong"))
-        self.box.addWidget(label(say("guided.report.answer_help"), "soft"))
-        self.box.addWidget(self.answer)
+        self.box.addWidget(label(self.vm.data["answer"]))
         self.box.addLayout(row(save, None))
         self.box.addWidget(self.message)
         self.box.addWidget(label(say("guided.report.flow"), "heading"))
         self.box.addWidget(flow)
-
-    def _typed(self):
-        """Save what was typed."""
-        self.vm.save(answer=self.answer.toPlainText())
 
     def _save(self):
         """Write the report and the tables behind it."""

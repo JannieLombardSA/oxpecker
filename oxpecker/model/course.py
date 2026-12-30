@@ -30,7 +30,12 @@ def for_step(step):
     The number of the lesson, from 0.
     """
     # Steps without a lesson of their own use the one closest to them.
-    near = {"known": "search", "double": "sort", "read": "sort"}
+    near = {
+        "known": "search",
+        "double": "sort",
+        "read": "sort",
+        "together": "report",
+    }
     step = near.get(step, step)
     steps = [x["step"] for x in lessons()]
     return steps.index(step) if step in steps else 0

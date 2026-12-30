@@ -23,6 +23,7 @@ from oxpecker.model import (
     projects,
     references,
     review,
+    search_string,
     stats,
     summary,
     textscan,
@@ -1091,6 +1092,49 @@ class Writer:
         """Remember the task and answer."""
         self.read.append(task)
         return self.text
+
+
+class SearchString(unittest.TestCase):
+    """Search strings of other databases."""
+
+    def test_reading(self):
+        """What it means is kept, and what can't be done is said."""
+        for text, want, n_notes in (
+            (
+                "TS=((bush NEAR/3 encroach*) AND (savanna* OR rangeland) "
+                "NOT Australia)",
+                [["bush"], ["encroach"], ["savanna", "rangeland"]],
+                2,
+            ),
+            ("rhino[tiab] AND diet[tiab]", [["rhino"], ["diet"]], 0),
+            ("(a AND b) OR c", [["a", "c"], ["b", "c"]], 0),
+            ("a AND b OR c", [["a", "c"], ["b", "c"]], 1),
+            (
+                "\u201cbush clearing\u201d OR thin*",
+                [["bush clearing", "thin"]],
+                0,
+            ),
+            ("behavio?r", [["behavior"]], 1),
+        ):
+            got = search_string.read(text)
+            self.assertEqual((got.subjects, len(got.notes)), (want, n_notes))
+        for text in ("", "(a OR b", "a AND", "a)", "NOT a"):
+            with self.assertRaises(ValueError):
+                search_string.read(text)
+
+    def test_there_and_back(self):
+        """A string that was written reads as the same search."""
+        must, side = "black rhino, Diceros bicornis; savanna", "diet, browse"
+        for database in ("scopus", "wos", ""):
+            text = search_string.write(must, side, database)
+            self.assertEqual(
+                search_string.read(text).subjects,
+                [
+                    ["black rhino", "Diceros bicornis"],
+                    ["savanna"],
+                    ["diet", "browse"],
+                ],
+            )
 
 
 class Summary(unittest.TestCase):

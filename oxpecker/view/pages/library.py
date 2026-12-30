@@ -30,6 +30,7 @@ from ..widgets import (
     empty,
     label,
     more_button,
+    open_folder,
     row,
 )
 
@@ -55,8 +56,15 @@ class LibraryPage(QWidget):
         names = ("all", "pdf", "no_pdf", "warned")
         self.filters = Chips([(n, say(f"library.{n}")) for n in names], "all")
         self.tools = Flow(
+            button(say("library.import"), self._import, "", "add"),
             button(say("library.export"), self._export, "", "file"),
             button(say("library.recheck"), app.recheck_library, "", "done"),
+            button(
+                say("places.open_pdfs"),
+                lambda: open_folder(app.folder),
+                "",
+                "library",
+            ),
         )
         self.ways = QComboBox()
         for way in WAYS:
@@ -355,6 +363,19 @@ class LibraryPage(QWidget):
         """
         self.vm.settle_old(keep)
         self.refresh()
+
+    def _import(self):
+        """Bring in a reference list from another program or database."""
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            say("library.import_title"),
+            "",
+            say("guided.search.import_file"),
+        )
+        if path:
+            text, well = self.vm.bring_in(path)
+            show = QMessageBox.information if well else QMessageBox.warning
+            show(self, say("library.import_title"), text)
 
     def _export(self):
         """Write the ticked papers to a file, or all if none is ticked."""
