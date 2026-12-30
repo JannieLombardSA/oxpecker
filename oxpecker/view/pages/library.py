@@ -2,8 +2,10 @@
 
 from PyQt6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QFileDialog,
     QFrame,
+    QInputDialog,
     QLineEdit,
     QMenu,
     QMessageBox,
@@ -12,14 +14,13 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from ...model import categories
 from ...model.checker import short_authors
-from ...model.findings import Level
 from ...model.words import count, say
-from ..paper_card import PaperCard
+from ..paper_card import PaperStrip
 from ..widgets import (
     SHOW,
     Card,
-    Cards,
     Chips,
     Flow,
     Page,
@@ -32,9 +33,11 @@ from ..widgets import (
     row,
 )
 
+BAR_WIDTH = 900  # pixels; in a narrower window the bar only has buttons
+
 
 class LibraryPage(QWidget):
-    """The library as cards, and a bar to do something with many at once."""
+    """The library in groups, and a bar to do something with many at once."""
 
     def __init__(self, app, nav):
         """Make the page.
@@ -45,8 +48,8 @@ class LibraryPage(QWidget):
         """
         super().__init__()
         self.setObjectName("page")
-        self.app, self.nav, self.shown = app, nav, SHOW
-        self.ticked, self.stale = set(), True
+        self.app, self.nav, self.vm = app, nav, nav.library
+        self.stale = True
         self.search = QLineEdit(placeholderText=say("library.hint"))
         self.search.setClearButtonEnabled(True)
         names = ("all", "pdf", "no_pdf", "warned")
@@ -55,6 +58,11 @@ class LibraryPage(QWidget):
             button(say("library.export"), self._export, "", "file"),
             button(say("library.recheck"), app.recheck_library, "", "done"),
         )
+        self.ways = QComboBox()
+        for way in categories.WAYS:
+            self.ways.addItem(say(f"library.by.{way}"), way)
+        self.ways.setCurrentIndex(self.ways.findData(self.vm.way))
+        self.ways.setAccessibleName(say("library.group_by"))
         self.old = Card(role="warn")
         self.number = label("", "soft")
         self.list = QVBoxLayout()
@@ -66,7 +74,17 @@ class LibraryPage(QWidget):
         box.addWidget(self.search)
         box.addWidget(self.filters)
         box.addLayout(self.tools)
-        box.addWidget(self.number)
+        self.sorting = QWidget()
+        self.sorting.setLayout(
+            Flow(
+                self.number,
+                label(say("library.group_by"), "soft"),
+                self.ways,
+                button(say("library.open_all"), self._open_all, "link"),
+                button(say("library.close_all"), self._close_all, "link"),
+            )
+        )
+        box.addWidget(self.sorting)
         box.addLayout(self.list)
         box.addStretch(1)
         whole = column(self.page, self._make_bar())
@@ -76,6 +94,10 @@ class LibraryPage(QWidget):
         self.setLayout(whole)
         self.search.textChanged.connect(self._again)
         self.filters.changed.connect(self._again)
+        self.ways.activated.connect(
+            lambda i: self.vm.set_way(self.ways.itemData(i))
+        )
+        self.vm.changed.connect(self.refresh)
         app.library_changed.connect(self._news)
 
     def _make_bar(self):
@@ -88,53 +110,110 @@ class LibraryPage(QWidget):
         )
         self.bar = QFrame()
         self.bar.setProperty("role", "bar")
+        self.move = QPushButton(say("library.move"))
+        self.move.setMenu(QMenu(self))
+        self.move.menu().aboutToShow.connect(
+            lambda: self._fill_moves(self.move.menu())
+        )
         self.project = QPushButton(say("project.add"))
         self.project.setMenu(QMenu(self))
         self.project.menu().aboutToShow.connect(self._fill_menu)
         self.bar.setLayout(
-            row(self.all, self.chosen, self.project, self.remove)
+            row(self.all, self.chosen, self.move, self.project, self.remove)
         )
         self.bar.layout().setStretch(1, 1)
         self.bar.layout().setContentsMargins(28, 10, 28, 10)
         return self.bar
 
+    def resizeEvent(self, event):
+        """Leave the help out of the bar in a narrow window (called by Qt).
+
+        Arguments:
+        event -- the new size
+        """
+        super().resizeEvent(event)
+        wide = event.size().width() >= BAR_WIDTH
+        self.chosen.setVisible(wide)
+        self.all.setText(say("library.choose_all") if wide else "")
+        self.bar.layout().setStretch(1, int(wide))
+
     # ---- choosing many ----
     def _tick(self, key, on):
-        """Note that a card was ticked.
+        """Note that a strip was ticked.
 
         Arguments:
         key -- the paper's key
         on -- True if it is ticked now
         """
-        if on:
-            self.ticked.add(key)
-        else:
-            self.ticked.discard(key)
+        self.vm.tick([key], on)
+        self._show_ticked()
+
+    def _tick_many(self, keys, on):
+        """Tick papers, also those in a group that is closed.
+
+        Arguments:
+        keys -- the papers
+        on -- True to tick them
+        """
+        self.vm.tick(keys, on)
+        for strip in self.page.findChildren(PaperStrip):
+            if strip.key in keys and strip.ticked != on:
+                strip.ticked = on
+                strip.show_paper()
         self._show_ticked()
 
     def _tick_all(self, on):
         """Tick every paper that fits the search and the filter, or none.
 
         Arguments:
-        on -- True for all of them, also those further down
+        on -- True for all of them
         """
-        keys = {e.key for e in self._chosen()}
-        self.ticked = keys if on else set()
-        for card in self.page.findChildren(PaperCard):
-            card.ticked = card.key in self.ticked
-            card.show_paper()
-        self._show_ticked()
+        self._tick_many({e.key for e in self.vm.entries()}, on)
 
     def _show_ticked(self):
         """Say in the bar how many are ticked."""
-        n = len(self.ticked)
-        keys = {e.key for e in self._chosen()}
-        self.all.setChecked(bool(keys) and keys <= self.ticked)
+        n = len(self.vm.ticked)
+        keys = {e.key for e in self.vm.entries()}
+        self.all.setChecked(bool(keys) and keys <= self.vm.ticked)
         self.chosen.setText(
             say("library.chosen", n=n) if n else say("library.choose_help")
         )
-        self.remove.setEnabled(bool(n))
-        self.project.setEnabled(bool(n))
+        for part in (self.remove, self.project, self.move):
+            part.setEnabled(bool(n))
+
+    def _fill_moves(self, menu, keys=None):
+        """Offer the categories to put papers in.
+
+        Arguments:
+        menu -- the menu to fill
+        keys -- the papers, or None for those that are ticked
+        """
+        menu.clear()
+        for name in self.vm.category_names():
+            # "&" would underline the next letter.
+            menu.addAction(
+                name.replace("&", "&&"),
+                lambda n=name: self.vm.move(n, keys),
+            )
+        menu.addSeparator()
+        menu.addAction(
+            say("library.new_category"), lambda: self._new_category(keys)
+        )
+        menu.addAction(
+            say("library.no_category"), lambda: self.vm.move("", keys)
+        )
+
+    def _new_category(self, keys):
+        """Ask for the name of a new category.
+
+        Arguments:
+        keys -- the papers to put in it, or None for those that are ticked
+        """
+        name, ok = QInputDialog.getText(
+            self, say("library.new_category"), say("library.category_name")
+        )
+        if ok and name.strip():
+            self.vm.move(name, keys)
 
     def _fill_menu(self):
         """Offer the projects to put the ticked papers in."""
@@ -148,16 +227,14 @@ class LibraryPage(QWidget):
         Arguments:
         number -- the project
         """
-        papers = [e.paper for e in self._chosen() if e.key in self.ticked]
+        papers = self.vm.chosen()
         self.nav.projects.add_papers(number, papers)
         self.app.told.emit(count("project.papers_added", len(papers)))
 
     def _take_out(self):
         """Take every ticked paper out."""
-        papers = [
-            e.paper for e in self.app.store.library() if e.key in self.ticked
-        ]
-        self.ticked = set()
+        papers = self.vm.chosen()
+        self.vm.ticked = set()
         self.app.take_out(papers)
         self.refresh()
 
@@ -166,14 +243,19 @@ class LibraryPage(QWidget):
         """Count again. The cards draw themselves and keep their place."""
         self.stale = True
         if self.isVisible():
-            self.number.setText(count("library.count", len(self._chosen())))
+            n = len(self.vm.entries())
+            self.number.setText(count("library.count", n))
 
     def restored(self):
-        """Show papers that were put back, if their cards are gone."""
-        cards = self.page.findChildren(PaperCard)
-        shown = {c.key for c in cards if c.isVisible()}
-        first = [e.key for e in self._chosen()[: self.shown]]
-        if self.isVisible() and not shown.issuperset(first):
+        """Show papers that were put back, if their strips are gone."""
+        inside = {
+            e.key
+            for group in self.page.findChildren(LibraryGroup)
+            if group.isVisible()  # an old one can still be on its way out
+            for e in group.entries
+        }
+        keys = {e.key for e in self.vm.entries()}
+        if self.isVisible() and not keys <= inside:
             self.refresh()
 
     def showEvent(self, event):
@@ -188,38 +270,21 @@ class LibraryPage(QWidget):
 
     def _again(self, *_):
         """Show the papers for another search or filter."""
-        self.shown = SHOW
+        self.vm.words = self.search.text().strip()
+        self.vm.filter = self.filters.value
         self.refresh()
-
-    def _chosen(self):
-        """Return the entries that fit the search and the filter."""
-        want, name = self.search.text().lower(), self.filters.value
-        out = []
-        for e in self.app.store.library():
-            p = e.paper
-            text = f"{p['title']} {' '.join(p['authors'])} {p['journal']}"
-            warned = e.report and e.report.level >= Level.CAUTION
-            fits = {
-                "all": True,
-                "pdf": bool(e.pdf),
-                "no_pdf": not e.pdf,
-                "warned": bool(warned),
-            }
-            if want in text.lower() and fits[name]:
-                out.append(e)
-        return out
 
     def refresh(self):
         """Draw the page."""
         self.stale = False
         self._ask_about_old()
         clear(self.list)
-        entries = self._chosen()
-        self.ticked &= {e.key for e in entries}
+        entries = self.vm.entries()
+        self.vm.ticked &= {e.key for e in entries}
         self.bar.setVisible(bool(entries))
         self._show_ticked()
-        there = bool(self.app.store.library())
-        for part in (self.search, self.filters, self.number):
+        there = bool(self.vm.total())
+        for part in (self.search, self.filters, self.sorting):
             part.setVisible(there)
         for i in range(self.tools.count()):
             self.tools.itemAt(i).widget().setVisible(there)
@@ -236,27 +301,33 @@ class LibraryPage(QWidget):
         self.number.setText(count("library.count", len(entries)))
         if not entries:
             self.list.addWidget(label(say("library.nothing"), "soft"))
-        self.list.addWidget(Cards(map(self._card, entries[: self.shown])))
-        left = len(entries) - self.shown
-        if left > 0:
-            self.list.addLayout(row(more_button(left, self._more), None))
+        for name, inside in self.vm.groups():
+            self.list.addWidget(LibraryGroup(self, name, inside))
 
-    def _card(self, entry):
-        """Return the card of one paper.
+    def strip(self, entry):
+        """Return the strip of one paper.
 
         Arguments:
         entry -- the Entry from the library
         """
-        card = PaperCard(entry.paper, self.app, self.nav, on_tick=self._tick)
-        if entry.key in self.ticked:
-            card.ticked = True
-            card.show_paper()
-        return card
+        return PaperStrip(
+            entry.paper,
+            self.app,
+            self.nav,
+            self._tick,
+            self._fill_moves,
+            entry.key in self.vm.ticked,
+        )
 
-    def _more(self):
-        """Show more cards."""
-        self.shown += SHOW
-        self.refresh()
+    def _open_all(self):
+        """Open every group."""
+        for group in self.page.findChildren(LibraryGroup):
+            group.set_open(True)
+
+    def _close_all(self):
+        """Close every group, to see only their names."""
+        for group in self.page.findChildren(LibraryGroup):
+            group.set_open(False)
 
     def _ask_about_old(self):
         """Ask about papers that an older version added by itself."""
@@ -293,12 +364,90 @@ class LibraryPage(QWidget):
             path = path.removesuffix(".ris") + ".csv"
         papers = [
             e.paper
-            for e in self._chosen()
-            if not self.ticked or e.key in self.ticked
+            for e in self.vm.entries()
+            if not self.vm.ticked or e.key in self.vm.ticked
         ]
         problem = self.app.export(path, papers)
         if problem:
             QMessageBox.warning(self, say("app.name"), problem)
+
+
+class LibraryGroup(QWidget):
+    """A group of papers that can be opened and closed."""
+
+    def __init__(self, page, name, entries):
+        """Make the group. Its strips are only made when it is opened.
+
+        Arguments:
+        page -- the LibraryPage
+        name -- the name of the group, or an empty text for the rest
+        entries -- its Entry objects
+        """
+        super().__init__()
+        self.page, self.name, self.entries = page, name, entries
+        self.shown = 0
+        way = page.vm.way
+        if way == "read":
+            self.title = say(f"library.{name}")
+        else:
+            self.title = name or say(f"library.rest.{way}")
+        self.head = button("", self._turn, "group")
+        tick = button(
+            say("library.tick_group"),
+            lambda: page._tick_many({e.key for e in entries}, True),
+            "link",
+        )
+        self.list = QVBoxLayout()
+        self.list.setSpacing(6)
+        head = row(self.head, tick)
+        head.setStretch(0, 1)
+        box = column(head)
+        box.addLayout(self.list)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(6)
+        self.setLayout(box)
+        self.is_open = False
+        self._show(page.vm.is_open(name))
+
+    def _show(self, on):
+        """Open or close it.
+
+        Arguments:
+        on -- True to open it
+        """
+        self.is_open = on
+        clear(self.list)
+        self.shown = 0
+        if on:
+            self._more()
+        arrow = "\u25be" if on else "\u25b8"
+        self.head.setText(f"{arrow}  {self.title}  ({len(self.entries)})")
+
+    def set_open(self, on):
+        """Open or close it, and remember that.
+
+        Arguments:
+        on -- True to open it
+        """
+        if on != self.is_open:
+            self._show(on)
+            self.page.vm.set_open(self.name, on)
+
+    def _turn(self):
+        """Open it if it is closed, and the other way round."""
+        self.set_open(not self.is_open)
+
+    def _more(self):
+        """Show the next papers of the group."""
+        if self.shown:
+            last = self.list.takeAt(self.list.count() - 1)
+            clear(last.layout())
+        for e in self.entries[self.shown : self.shown + SHOW]:
+            self.list.addWidget(self.page.strip(e))
+        self.shown += SHOW
+        left = len(self.entries) - self.shown
+        if left > 0:
+            self.list.addLayout(row(more_button(left, self._more), None))
 
 
 class ListPage(Page):

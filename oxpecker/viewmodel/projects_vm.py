@@ -35,6 +35,12 @@ class ProjectsViewModel(QObject):
         """Return (id, name) of every project, newest first."""
         return [(i, data["name"]) for i, _, data in self.store.all()]
 
+    def members(self):
+        """Return (id, name, keys of its papers) of every project."""
+        return [
+            (i, name, list(self.store.papers(i))) for i, name in self.names()
+        ]
+
     def create(self, name):
         """Start a project and open it.
 

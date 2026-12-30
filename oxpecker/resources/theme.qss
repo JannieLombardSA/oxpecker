@@ -26,6 +26,11 @@ QFrame[role="card"][chosen="true"] {{ border: 2px solid {accent}; }}
 QFrame[role="good"] {{ background: {tint}; border: 1px solid {accent}; border-radius: {radius}; }}
 QFrame[role="warn"] {{ background: {warn_tint}; border: 1px solid {warn}; border-radius: {radius}; }}
 QFrame[role="danger"] {{ background: {danger_tint}; border: 1px solid {danger}; border-radius: {radius}; }}
+QFrame[role="strip"] {{ background: {card}; border: 1px solid {line}; border-radius: {radius}; }}
+QPushButton[role="group"] {{ background: transparent; border: none; border-bottom: 1px solid {line}; text-align: left; padding: 8px 4px; font-size: {heading}; font-weight: 600; }}
+QPushButton[role="group"]:hover {{ color: {accent}; }}
+QPushButton[role="more"] {{ font-weight: 600; padding: 8px 12px; }}
+QPushButton[role="more"]::menu-indicator {{ image: none; width: 0; }}
 QFrame[role="mine"] {{ background: {tint}; border: none; border-radius: {radius}; }}
 QLineEdit[role="ask"] {{ padding: 11px; }}
 QFrame[role="bar"] {{ background: {card}; border-top: 1px solid {line}; }}

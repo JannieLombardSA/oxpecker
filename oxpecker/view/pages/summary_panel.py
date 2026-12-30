@@ -242,6 +242,8 @@ class SummaryPanel(Page):
         clear(self.parts)
         for part in summary.PARTS:
             self._add_part(part, self.plain.get(part))
+        if any(not p.sources for v in self.plain.values() for p in v):
+            self.parts.addWidget(label(say("summary.no_page"), "soft"))
         if self.dropped:
             text = count("summary.dropped", self.dropped)
             self.parts.addWidget(label(text, "soft"))

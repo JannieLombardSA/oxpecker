@@ -22,6 +22,8 @@ DEFAULTS = {
     "reader_theme": "light",
     "reader_view": "pages",  # as printed, or "book" for easy reading
     "look_for_updates": True,
+    "group_by": "subject",  # how the library is divided
+    "groups": {},  # which groups of the library are open
     "looked_for_update": "",  # the last day it was done
     "lessons": [],  # numbers of the course lessons that are finished
     "last_read": "",
@@ -77,6 +79,10 @@ class Store:
 
     def _prepare(self):
         """Make the tables, or bring an older library up to date."""
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS categories "
+            "(key TEXT PRIMARY KEY, name TEXT)"
+        )
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS talks "
             "(key TEXT PRIMARY KEY, data TEXT)"
@@ -238,6 +244,25 @@ class Store:
         q = f"{self._SELECT} WHERE key = ?"
         row = self.db.execute(q, (key,)).fetchone()
         return self._entry(row) if row else None
+
+    def categories(self):
+        """Return the categories that the person gave: key -> name."""
+        return dict(self.db.execute("SELECT key, name FROM categories"))
+
+    def set_category(self, keys, name):
+        """Put papers in a category of the person's own.
+
+        Arguments:
+        keys -- the keys of the papers
+        name -- the category, or an empty text for none
+        """
+        for key in keys:
+            self.db.execute("DELETE FROM categories WHERE key = ?", (key,))
+            if name:
+                self.db.execute(
+                    "INSERT INTO categories VALUES(?, ?)", (key, name)
+                )
+        self.db.commit()
 
     def library(self):
         """Return the papers in the library, newest first."""

@@ -25,6 +25,7 @@ import urllib.request
 from pathlib import Path
 
 from .net import NetError
+from .ollama import after_thinking
 from .system import QUIET, WINDOWS, program
 from .words import say
 
@@ -43,7 +44,7 @@ CHECKSUM = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
 SPARE = 1_000_000_000  # bytes to leave free on the disk
 CHUNK = 1 << 20  # bytes read at a time
 # Room for the question and the answer, in tokens (about 3/4 of a word)
-CONTEXT = 5120
+CONTEXT = 6144
 LONGEST_ANSWER = 1200  # tokens; stops a model that repeats itself
 START_WAIT = 180  # seconds; an old disk needs a while for 3 GB
 ANSWER_WAIT = 900  # seconds; without a graphics card it can take minutes
@@ -215,14 +216,12 @@ class Helper:
         self.stop()
         raise NetError(say("helper.no_start", log=str(self.log)))
 
-    def ask(self, rules, task, shape=None):
+    def ask(self, rules, task):
         """Give the model a task.
 
         Arguments:
         rules -- how it must behave
         task -- what to do, with the sentences to work from
-        shape -- the JSON schema its answer must follow, or None for
-            ordinary text
 
         Returns:
         The answer as text.
@@ -236,14 +235,10 @@ class Helper:
             "temperature": 0,  # the same paper gives the same summary
             "max_tokens": LONGEST_ANSWER,
         }
-        if shape:
-            body["response_format"] = {
-                "type": "json_schema",
-                "json_schema": {"name": "answer", "schema": shape},
-            }
         try:
             got = self._open("/v1/chat/completions", body, ANSWER_WAIT)
-            return got["choices"][0]["message"]["content"] or ""
+            said = got["choices"][0]["message"]["content"] or ""
+            return after_thinking(said)
         except (OSError, ValueError, http.client.HTTPException) as e:
             raise NetError(say("helper.broken", why=str(e))) from None
 

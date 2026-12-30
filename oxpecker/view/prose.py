@@ -22,13 +22,16 @@ def _runs(points):
     points -- a list of Point
 
     Returns:
-    A list of (text, sentence, opens). Five sentences from page 3 need one
+    A list of (text, sentence, opens). The sentence is None if the place in
+    the paper is not known. Five sentences from page 3 need one
     link to page 3, and not five.
     """
     out = []
     for p in points:
-        source = p.sources[0]
-        if out and not p.opens and out[-1][1].page == source.page:
+        source = p.sources[0] if p.sources else None
+        last = out[-1][1] if out else None
+        same = last and source and last.page == source.page
+        if out and not p.opens and (same or not (source or last)):
             text, first, opens = out[-1]
             out[-1] = (f"{text} {p.text}", first, opens)
         else:
@@ -48,12 +51,14 @@ def prose(points, go_to):
     """
     runs, paragraphs = _runs(points), []
     for i, (text, source, opens) in enumerate(runs):
-        words = escape(say("summary.page", n=source.page))
-        words = words.replace(" ", "&nbsp;")
-        link = (
-            f"{escape(text)} <small><a href='{i}' style='color:"
-            f"{theme.colour('accent')}'>{words}</a></small>"
-        )
+        link = escape(text)
+        if source:
+            words = escape(say("summary.page", n=source.page))
+            words = words.replace(" ", "&nbsp;")
+            link += (
+                f" <small><a href='{i}' style='color:"
+                f"{theme.colour('accent')}'>{words}</a></small>"
+            )
         if opens or not paragraphs:
             paragraphs.append(link)
         else:
@@ -83,6 +88,6 @@ def as_text(points):
     """
     out = ""
     for text, source, opens in _runs(points):
-        page = say("summary.page", n=source.page)
-        out += ("\n\n" if opens else " ") + f"{text} ({page})"
+        page = f" ({say('summary.page', n=source.page)})" if source else ""
+        out += ("\n\n" if opens else " ") + text + page
     return out.strip()

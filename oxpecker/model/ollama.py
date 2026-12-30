@@ -17,7 +17,7 @@ from .system import QUIET, program
 from .words import say
 
 HOME = "http://127.0.0.1:11434"  # where Ollama always listens
-CONTEXT = 5120  # room for the question and the answer, in tokens
+CONTEXT = 6144  # room for the question and the answer, in tokens
 ANSWER_WAIT = 900  # seconds; without a graphics card it can take minutes
 # Families that write well enough, best first. The number after the colon is
 # the size: "qwen3.5:4b" has 4 billion parameters.
@@ -80,6 +80,16 @@ def wake():
     return False
 
 
+def after_thinking(text):
+    """Return what a model wrote after it had thought.
+
+    Arguments:
+    text -- all that it wrote. Some models put their thoughts before the
+        answer and close them with "</think>".
+    """
+    return text.rsplit("</think>", 1)[-1].strip()
+
+
 def choose(names):
     """Choose the best model.
 
@@ -114,14 +124,12 @@ class Helper:
         """
         self.name = name
 
-    def ask(self, rules, task, shape=None):
+    def ask(self, rules, task):
         """Give the model a task.
 
         Arguments:
         rules -- how it must behave
         task -- what to do, with the sentences to work from
-        shape -- the JSON schema its answer must follow, or None for
-            ordinary text
 
         Returns:
         The answer as text.
@@ -133,11 +141,9 @@ class Helper:
                 {"role": "user", "content": task},
             ],
             "stream": False,
-            "think": False,  # thinking aloud would take minutes
+            "think": True,  # apart from the answer, which is poor without
             "options": {"temperature": 0, "num_ctx": CONTEXT},
         }
-        if shape:
-            body["format"] = shape
         try:
             return self._send(body)
         except urllib.error.HTTPError as e:
@@ -158,7 +164,8 @@ class Helper:
         Arguments:
         body -- the task
         """
-        return _open("/api/chat", body, ANSWER_WAIT)["message"]["content"]
+        got = _open("/api/chat", body, ANSWER_WAIT)["message"]["content"]
+        return after_thinking(got)
 
     def stop(self):
         """Leave Ollama running: it belongs to the person, not to the app."""

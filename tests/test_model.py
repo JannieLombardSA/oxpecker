@@ -29,6 +29,7 @@ from oxpecker.model import (
     textscan,
     update,
     websites,
+    writing,
     words,
     zenodo,
 )
@@ -1076,30 +1077,21 @@ Smith found that grass cover increased on all of the cleared plots in 1999.
 """
 
 
-class Liar:
-    """A model that says some true things and makes some up."""
+class Writer:
+    """A stand-in for the model that writes what it is told to."""
 
-    points = [
-        {
-            "text": "Cleared plots had 41.5 % grass cover, against 28 % on uncleared plots.",
-            "from": [3],
-        },
-        {"text": "Grass cover was 65 % on cleared plots.", "from": [3]},
-        {
-            "text": "Elephants destroyed most marula trees near water.",
-            "from": [3],
-        },
-        {
-            "text": "Grass cover was higher on cleared plots.",
-            "from": [99],
-        },
-    ]
+    def __init__(self, text):
+        """Choose its answer.
 
-    def ask(self, rules, task, shape):
-        """Answer the way the engine does."""
-        if "explanation" in shape["properties"]:
-            return json.dumps({"explanation": "It  compares two groups."})
-        return json.dumps({"paragraphs": [self.points]})
+        Arguments:
+        text -- what it answers to everything
+        """
+        self.text, self.read = text, []
+
+    def ask(self, rules, task):
+        """Remember the task and answer."""
+        self.read.append(task)
+        return self.text
 
 
 class Summary(unittest.TestCase):
@@ -1122,28 +1114,43 @@ class Summary(unittest.TestCase):
         self.assertEqual(summary.quick(summary.sentences(text))["found"], [])
 
     def test_lies_are_caught(self):
-        """A wrong number, another topic and a missing source are dropped."""
+        """A wrong number, another topic and the opposite are dropped."""
         found = summary.sentences(PAPER)
-        n = next(s.number for s in found if "41.5" in s.text)
-        points = [
-            {**p, "from": [n if x == 3 else x for x in p["from"]]}
-            for p in Liar.points
-        ]
-        liar = Liar()
-        liar.points = points
-        good, dropped = summary.plain(liar, found, "found")
-        self.assertEqual(
-            ([p.text for p in good], dropped), ([points[0]["text"]], 3)
+        true = "Cleared plots had 41.5 % grass cover, against 28 % on uncleared plots."
+        liar = Writer(
+            f"{true} Grass cover was 65 % on cleared plots. "
+            "Elephants destroyed most marula trees near water.\n\n"
+            "Clearing had a significant effect on the number of grass species."
         )
+        good, dropped = writing.summarise(liar, found, "found")
+        self.assertEqual(([p.text for p in good], dropped), ([true], 3))
+        self.assertEqual(good[0].sources[0].page, 2)
+        nothing = writing.answer(Writer("NOT IN THE PAPER"), found, "Rain?")
+        self.assertEqual(nothing[:2], ([], 0))
+
+    def test_long_paper(self):
+        """Of a long paper the model reads the parts that matter."""
+        filler = "The plots were visited every month by the same two people."
+        many = [
+            summary.Sentence(i, 1, "did", f"{filler} Visit {i} was in spring.")
+            for i in range(1, 400)
+        ]
+        key = "Transect length is thirty times the mean crown diameter."
+        many[300] = summary.Sentence(301, 7, "did", key)
+        model = Writer(key)
+        points, _, _ = writing.answer(model, many, "How long is a transect?")
+        self.assertIn(key, model.read[0])
+        self.assertLess(len(model.read[0]), writing.ROOM + 1500)
+        self.assertEqual(points[0].sources[0].page, 7)
 
     def test_questions(self):
         """Without a model the closest sentences are given."""
         found = summary.sentences(PAPER)
-        _, _, points = summary.answer(
+        _, _, points = writing.answer(
             None, found, "How many plots were measured?"
         )
         self.assertIn("24 plots", " ".join(p.text for p in points))
-        self.assertEqual(summary.answer(None, found, "zzz")[2], [])
+        self.assertEqual(writing.answer(None, found, "zzz")[2], [])
 
     def test_answers_read_well(self):
         """Attribution and a needless "Yes" go, and numbers are understood."""
@@ -1163,17 +1170,12 @@ class Summary(unittest.TestCase):
             summary.Sentence(1, 1, "did", "Cover below 0,1 % was left out."),
             summary.Sentence(2, 1, "did", "Five stands had 1 350 trees."),
         ]
-        for text in (
-            "Cover below 0.1 % was left out.",
-            "5 stands had 1350 trees.",
+        for text, n in (
+            ("Cover below 0.1 % was left out.", 1),
+            ("The 5 stands had 1350 trees.", 2),
         ):
-            # The model names the wrong sentence, and the right one is found.
-            point = summary.check_point(text, [1], found)
-            self.assertIsNotNone(point, text)
-        self.assertEqual(point.sources[0].number, 2)
-        self.assertIsNone(
-            summary.check_point("6 stands had trees.", [2], found)
-        )
+            self.assertEqual(writing.trace(text, found)[0].number, n)
+        self.assertIsNone(writing.trace("6 stands had trees.", found))
 
     def test_practical_question(self):
         """A question in everyday words reaches the model with the paper."""
@@ -1189,37 +1191,18 @@ class Summary(unittest.TestCase):
                 zip(("about", "found", "found", "said"), lines), 1
             )
         ]
-        read = []
-
-        class Honest:
-            """Answers from the paper, in other words than the paper's."""
-
-            def ask(self, rules, task, shape):
-                """Return four points. The last one is not in the paper."""
-                read.append(task)
-                said = [
-                    (
-                        "Yes, the VBT is arguably more realistic in open savanna",
-                        4,
-                    ),
-                    (
-                        "The FBT gave higher estimates of density than the VBT",
-                        2,
-                    ),
-                    ("Both gave the same plant volume", 3),
-                    (
-                        "The FBT gave lower estimates of density than the VBT",
-                        2,
-                    ),
-                ]
-                points = [{"text": t, "from": [n]} for t, n in said]
-                return json.dumps({"paragraphs": [points[:2], points[2:]]})
-
-        points, dropped, near = summary.answer(
-            Honest(), found, "So what did they find. Can I use the vbt or not?"
+        model = Writer(
+            "Yes, the VBT is arguably more realistic in open savanna. "
+            "The FBT gave higher estimates of density than the VBT.\n\n"
+            "Both gave the same plant volume. "
+            "The FBT gave lower estimates of density than the VBT."
+        )
+        points, dropped, near = writing.answer(
+            model, found, "So what did they find. Can I use the vbt or not?"
         )
         for line in lines:
-            self.assertIn(line, read[0])
+            self.assertIn(line, model.read[0])
+        self.assertEqual([p.opens for p in points], [True, False, True])
         self.assertEqual((len(points), dropped), (3, 1))
         self.assertIn(lines[3], [p.text for p in near])
 
@@ -1241,7 +1224,10 @@ class Summary(unittest.TestCase):
         self.assertEqual(titles("se vir hom, the grass is green"), [])
         self.assertEqual(titles("the t\u2013test"), ["t-test"])
         self.assertEqual(
-            explain.ask(Liar(), "t-test", "", "T"), "It compares two groups."
+            explain.ask(
+                Writer("It **compares**\n two groups."), "t-test", "", "T"
+            ),
+            "It compares two groups.",
         )
 
 

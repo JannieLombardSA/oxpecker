@@ -19,6 +19,7 @@ from ..model.review import paper_key
 from ..model import update
 from ..model.system import WINDOWS
 from ..model.words import count, say
+from ..viewmodel.library_vm import LibraryViewModel
 from ..viewmodel.projects_vm import ProjectsViewModel
 from . import theme
 from .pages.browser import BrowserPage
@@ -69,6 +70,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(480, 420)
         self.pages, self.buttons = {}, {}
         self.projects = ProjectsViewModel(app)
+        self.library = LibraryViewModel(app, self.projects)
         self.here, self.before = "", []
         self.stack = QStackedWidget()
         self.back = button(say("nav.back"), self.go_back, "link", "back")

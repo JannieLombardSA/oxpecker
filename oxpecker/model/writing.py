@@ -1,54 +1,39 @@
-"""MODEL: lets the language model answer from a paper, in small steps.
+"""MODEL: lets the language model answer from a paper.
 
-A model that fits on an ordinary computer does one small job well, and three
-jobs at once badly. So each step asks only one thing:
+A model that fits on an ordinary computer writes well if it may think first
+and has only one thing to do. So the app does the rest:
 
-1. Read. A long paper is read piece by piece, and of each piece the model
-   only says which sentences help. A short paper is used whole.
-2. Write. The model gets those sentences and writes ordinary prose.
-3. Check. The app looks up which sentence of the paper backs each sentence
-   of the answer. If the words differ too much to tell, the model is asked
-   about that one sentence. What is not backed is left out.
+1. The app chooses what the model reads. A short paper is used whole.
+2. The model thinks, and writes ordinary prose.
+3. The app looks up which sentence of the paper is behind each sentence of
+   the answer, to show its page. A sentence with a number that is not in the
+   paper, or that says the opposite of it, is left out.
 """
 
-import json
 import re
 
 from .summary import (
     PARTS,
     Point,
-    backs,
     best_of,
     closest,
     direct,
     likely,
     numbers_in,
+    shared,
     turned_round,
 )
 from .words import say
 
-ROOM = 9000  # letters of the paper the model can keep in mind while it writes
-PIECE = 5000  # letters that it reads at a time in a long paper
-MOST = 5  # sentences that it may point out in one piece
+ROOM = 8000  # letters of the paper that the model reads for one answer
 SURE = 0.5  # with this part of its words in the paper, a sentence is backed
+GROUND = 0.4  # with less of its words anywhere in the paper it was made up
 NONE = "NOT IN THE PAPER"  # what the model says if there is no answer
-_PICK = {
-    "type": "object",
-    "properties": {
-        "numbers": {
-            "type": "array",
-            "items": {"type": "integer"},
-            "maxItems": MOST,
-        }
-    },
-    "required": ["numbers"],
-}
 # The end of a sentence: a full stop, a space and then a capital or number
 _END = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\u201c\"'(])")
 # What the model may put before a line although it was told not to:
-# "- ", "2. ", "**Results:** " or "### "
+# "- ", "2. " or "### "
 _MARKS = re.compile(r"^(?:[-*\u2022#]+\s+|\d{1,2}[.)]\s+)")
-
 # "How do you calculate transect length" wants steps, "how many" does not.
 _HOW = re.compile(r"\W*how (?:do|did|can|to|is|are)\b", re.I)
 
@@ -62,69 +47,30 @@ def _size(sentences):
     return sum(len(s.text) + 1 for s in sentences)
 
 
-def _pieces(found):
-    """Divide a paper in pieces of a few paragraphs.
+def _fit(paper, ranked):
+    """Choose as much of a paper as the model can read at once.
 
     Arguments:
-    found -- the Sentence objects of the paper
+    paper -- its Sentence objects
+    ranked -- the same ones, the most useful first
 
     Returns:
-    A list of lists.
+    Sentence objects in reading order. Each useful sentence brings the ones
+    around it, which often say what "it" or "this" is.
     """
-    out = [[]]
-    for s in found:
-        if out[-1] and _size(out[-1]) + len(s.text) > PIECE:
-            out.append([])
-        out[-1].append(s)
-    return out
-
-
-def _numbers(answer):
-    """Return the numbers the model gave, or none if it gave nonsense.
-
-    Arguments:
-    answer -- its JSON
-    """
-    try:
-        return [int(n) for n in json.loads(answer)["numbers"]][:MOST]
-    except (ValueError, KeyError, TypeError):
-        return []
-
-
-def read(helper, found, question):
-    """Step 1: find what the paper has on a question.
-
-    Arguments:
-    helper -- the local model
-    found -- the Sentence objects of the paper
-    question -- what the person wants to know
-
-    Returns:
-    Sentence objects in reading order, never more than ROOM letters.
-    """
-    paper = [s for s in found if s.part]
     if _size(paper) <= ROOM:
         return paper
-    picked = []
-    for piece in _pieces(paper):
-        lines = "\n".join(f"[{s.number}] {s.text}" for s in piece)
-        task = say("prompt.pick", question=question, lines=lines)
-        got = _numbers(helper.ask(say("prompt.pick_rules"), task, _PICK))
-        picked += [s for s in piece if s.number in got]
-    # The app's own search is a second opinion.
-    ranked = [s for points, s in likely(question, paper) if points > 0]
-    kept, room = {}, ROOM
     place = {s.number: i for i, s in enumerate(paper)}
-    wanted = picked + ranked[:8]
-    # The sentence before and after often says what "it" or "this" is.
-    for step in (0, 1, -1):
-        for s in wanted:
-            i = place[s.number] + step
-            if 0 <= i < len(paper) and paper[i].number not in kept:
-                room -= len(paper[i].text) + 1
-                if room < 0:
-                    return [s for s in paper if s.number in kept]
-                kept[paper[i].number] = True
+    kept, room = set(), ROOM
+    for s in ranked:
+        i = place[s.number]
+        for near in paper[max(0, i - 1) : i + 2]:
+            if near.number in kept:
+                continue
+            room -= len(near.text) + 1
+            if room < 0:
+                return [s for s in paper if s.number in kept]
+            kept.add(near.number)
     return [s for s in paper if s.number in kept]
 
 
@@ -146,38 +92,42 @@ def split(text):
     return out
 
 
-def trace(helper, text, evidence):
-    """Step 3: find the sentence of the paper behind a sentence.
+def trace(text, evidence):
+    """Find the sentence of the paper behind a sentence of the answer.
 
     Arguments:
-    helper -- the local model
     text -- a sentence the model wrote
     evidence -- the Sentence objects that it wrote from
 
     Returns:
-    A list of Sentence objects, empty if the paper does not say this.
+    A list of Sentence objects, the closest first. It is empty if the words
+    differ too much to tell. None means that the sentence must go: it has a
+    number that is not in the paper, is about something else, or says the
+    opposite.
     """
+    if not numbers_in(text) <= numbers_in(evidence, True):
+        return None
+    if shared(text, evidence) < GROUND:
+        return None
     near = closest(text, evidence, 6)
-    ranked = [s for p, s in likely(text, evidence) if s in near]
-    for sources in [[s] for s in ranked] + [ranked[:2], ranked[:3]]:
-        if backs(text, sources, SURE):
-            return sources
-    # A number that is nowhere in the evidence was made up, and no model
-    # needs to be asked about that.
-    if not near or not numbers_in(text) <= numbers_in(near, True):
-        return []
-    lines = "\n".join(f"[{s.number}] {s.text}" for s in near)
-    task = say("prompt.trace", text=text, lines=lines)
-    got = _numbers(helper.ask(say("prompt.trace_rules"), task, _PICK))
-    sources = [s for s in near if s.number in got]
-    backing = " ".join(s.text for s in sources)
-    if not sources or turned_round(text, backing):
-        return []
-    return sources
+    here = numbers_in(text)
+    near.sort(
+        key=lambda s: (
+            not here <= numbers_in([s], True),  # its numbers come first
+            -shared(text, [s]),
+        )
+    )
+    # The sentence that is most like it decides whether it says the opposite.
+    if near and shared(text, near[:1]) >= SURE:
+        return None if turned_round(text, near[0].text) else near[:1]
+    for sources in (near[:2], near[:3]):
+        if shared(text, sources) >= SURE:
+            return None if turned_round(text, near[0].text) else sources
+    return []
 
 
 def write(helper, task, evidence, question=""):
-    """Steps 2 and 3: let the model write, and check it.
+    """Let the model write, and check it.
 
     Arguments:
     helper -- the local model
@@ -186,8 +136,8 @@ def write(helper, task, evidence, question=""):
     question -- what the person asked, or an empty text for a summary
 
     Returns:
-    (points, dropped): a Point for each sentence that the paper backs, and
-    how many it does not back.
+    (points, dropped): a Point for each sentence, and how many were left
+    out because the paper does not back them at all.
     """
     paper = " ".join(s.text for s in evidence)
     text = helper.ask(
@@ -202,12 +152,12 @@ def write(helper, task, evidence, question=""):
         if sentence in seen:
             continue
         seen.add(sentence)
-        sources = trace(helper, sentence, evidence)
-        if sources:
-            points.append(Point(sentence, sources, opens))
-            opens = False
-        else:
+        sources = trace(sentence, evidence)
+        if sources is None:
             dropped += 1
+            continue
+        points.append(Point(sentence, sources, opens))
+        opens = False
     return points, dropped
 
 
@@ -223,15 +173,8 @@ def summarise(helper, found, part):
     (points, dropped), as from write().
     """
     assert part in PARTS
-    evidence = [s for s in found if s.part]
-    if _size(evidence) > ROOM:
-        chosen, room = [], ROOM
-        for s in best_of(found, part):
-            room -= len(s.text) + 1
-            if room < 0:
-                break
-            chosen.append(s)
-        evidence = sorted(chosen, key=lambda s: s.number)
+    paper = [s for s in found if s.part]
+    evidence = _fit(paper, best_of(found, part))
     if not evidence:
         return [], 0
     return write(helper, say(f"prompt.{part}"), evidence)
@@ -264,6 +207,7 @@ def answer(helper, found, question, before=()):
     )
     kind = "how" if _HOW.match(question) else "ask"
     task = earlier + say(f"prompt.{kind}", question=question)
-    evidence = read(helper, found, words)
+    paper = [s for s in found if s.part]
+    evidence = _fit(paper, [s for _, s in likely(words, paper)])
     points, dropped = write(helper, task, evidence, question)
     return points, dropped, near

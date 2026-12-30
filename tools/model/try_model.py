@@ -92,19 +92,20 @@ def show(title, points, dropped, start):
     print(f"\n### {title}  ({time.time() - start:.0f} s, {dropped} dropped)")
     for p in points:
         gap = "\n" if p.opens else ""
-        print(f"{gap}{p.text} [p{p.sources[0].page}]")
+        page = f"p{p.sources[0].page}" if p.sources else "no page"
+        print(f"{gap}{p.text} [{page}]")
 
 
 class Loud(ollama.Helper):
     """The helper, but it also prints what the model really wrote."""
 
-    def ask(self, rules, task, shape=None):
+    def ask(self, rules, task):
         """Ask, and print the answer as it came.
 
         Arguments:
-        rules, task, shape -- as in Helper.ask()
+        rules, task -- as in Helper.ask()
         """
-        said = super().ask(rules, task, shape)
+        said = super().ask(rules, task)
         print("  raw:", said.replace("\n", "\n       "))
         return said
 

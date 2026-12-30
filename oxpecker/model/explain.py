@@ -7,7 +7,6 @@ model says here is general knowledge that can't be checked against the
 paper, and the app says so.
 """
 
-import json
 import re
 
 from .words import LANGUAGE, load, say
@@ -55,14 +54,6 @@ def lookup(text):
     return [entry for _, entry in found[:MOST]]
 
 
-# The answer the model must give
-_SHAPE = {
-    "type": "object",
-    "properties": {"explanation": {"type": "string"}},
-    "required": ["explanation"],
-}
-
-
 def ask(helper, text, around, title):
     """Let the model explain a text in plain words.
 
@@ -83,8 +74,5 @@ def ask(helper, text, around, title):
         title=title,
         known=known or say("word.none"),
     )
-    answer = helper.ask(say("prompt.explain_rules"), task, _SHAPE)
-    try:
-        return " ".join(json.loads(answer)["explanation"].split())
-    except (ValueError, KeyError, TypeError):
-        return ""  # not in the asked form; the panel says it did not work
+    said = helper.ask(say("prompt.explain_rules"), task)
+    return " ".join(said.replace("**", "").split())

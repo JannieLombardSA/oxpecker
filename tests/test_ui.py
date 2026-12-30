@@ -38,7 +38,7 @@ from oxpecker.model.store import Store
 from oxpecker.model.words import say
 from oxpecker.view import printing, theme
 from oxpecker.view.main_window import MainWindow
-from oxpecker.view.paper_card import PaperCard
+from oxpecker.view.paper_card import PaperCard, PaperStrip
 from oxpecker.view.widgets import Card, Cards
 from oxpecker.viewmodel.app_vm import AppViewModel
 
@@ -147,10 +147,8 @@ class Handler(BaseHTTPRequestHandler):
             self._give(b"{}", 400)
             return
         Handler.asked.append(body["messages"][-1]["content"])
-        line = body["messages"][-1]["content"].splitlines()[-1]
-        n, text = line[1:].split("] ", 1)
-        point = {"text": text, "from": [int(n)]}
-        content = json.dumps({"paragraphs": [[point]]})
+        text = body["messages"][-1]["content"].split("\n\n")[1]
+        content = text.split(". ")[-1]
         self._give(json.dumps({"message": {"content": content}}).encode())
 
 
@@ -172,14 +170,13 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         assert self.headers["Authorization"] == "Bearer " + os.environ["LLAMA_API_KEY"]
-        shape = body["response_format"]["json_schema"]["schema"]
-        if "explanation" in shape["properties"]:
-            a = {{"explanation": "It compares how much of a plant is eaten with how much of it there is."}}
+        task = body["messages"][-1]["content"]
+        if "highlighted" in task:
+            a = "It compares how much of a plant is eaten with how much of it there is."
         else:
-            line = body["messages"][-1]["content"].splitlines()[-1]
-            n, text = line[1:].split("] ", 1)
-            a = {{"paragraphs": [[{{"text": text, "from": [int(n)]}}, {{"text": "Lions killed 87 rhinos.", "from": [int(n)]}}]]}}
-        self.give({{"choices": [{{"message": {{"content": json.dumps(a)}}}}]}})
+            text = task.split("\\n\\n")[1]
+            a = "<think>Hm.</think>" + text.split(". ")[-1] + " Lions killed 87 rhinos."
+        self.give({{"choices": [{{"message": {{"content": a}}}}]}})
 HTTPServer(("127.0.0.1", port), H).serve_forever()
 """
 
@@ -463,10 +460,9 @@ class Windows(unittest.TestCase):
 
         def cards():
             """Return the cards that are shown, with where they are."""
-            found = page.findChildren(PaperCard)
+            found = page.findChildren(PaperStrip)
             return {c.key: c for c in found if c.isVisible()}
 
-        self.assertEqual(page.page.findChild(Cards).columns, 3)
         before = {k: (c.pos(), c.size()) for k, c in cards().items()}
         self.app.take_out([papers[0]])
         self.settle()
@@ -478,7 +474,7 @@ class Windows(unittest.TestCase):
         self.assertEqual(len(self.app.store.library()), 6)
         for c in list(cards().values())[:2]:
             c.tick.click()
-        self.assertEqual(len(page.ticked), 2)
+        self.assertEqual(len(page.vm.ticked), 2)
         self.shot("18-library-ticked")
         page.remove.click()
         self.settle()
@@ -489,10 +485,9 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.app.store.library(), [])
         self.w._undo()
         self.settle()
-        self.assertEqual((len(cards()), len(page.ticked)), (4, 0))
+        self.assertEqual((len(cards()), len(page.vm.ticked)), (4, 0))
         self.w.resize(600, 800)
         self.shot("19b-library-narrow")
-        self.assertEqual(page.page.findChild(Cards).columns, 1)
         self.w.resize(1911, 1000)
         for name in ("home", "find", "learn", "settings"):
             self.w.go(name)
@@ -500,6 +495,31 @@ class Windows(unittest.TestCase):
         self.w.open_paper(papers[1])
         self.settle(400)
         self.shot("19d-wide-paper")
+
+    def test_library_groups(self):
+        """The library is in groups, and the person's own ones win."""
+        cards = self.search()
+        for c in cards:
+            self.app.keep(c.paper)
+        self.w.resize(1300, 900)
+        self.w.go("library")
+        page = self.w.pages["library"]
+        self.shot("60-library-groups")
+        names = [name for name, _ in page.vm.groups()]
+        self.assertIn("Black rhino", names)
+        keys = [c.key for c in cards[:2]]
+        page.vm.tick(keys, True)
+        page.vm.move("My chapter 2")
+        groups = dict(page.vm.groups())
+        self.assertEqual({e.key for e in groups["My chapter 2"]}, set(keys))
+        page._close_all()
+        self.shot("61-library-closed")
+        self.assertEqual(page.findChildren(PaperStrip), [])
+        page.vm.set_way("year")
+        self.assertTrue(all(n.isdigit() for n, _ in page.vm.groups()))
+        page.vm.move("", keys)
+        page.vm.set_way("subject")
+        self.assertNotIn("My chapter 2", dict(page.vm.groups()))
 
     def test_download_in_the_browser(self):
         """A paper saved by the browser is found, and others are not."""

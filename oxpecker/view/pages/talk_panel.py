@@ -320,6 +320,8 @@ class TalkPanel(QWidget):
         entry["points"] = _pack(points or near)
         if dropped:
             small.append(count("summary.dropped", dropped))
+        if any(not p.sources for p in points):
+            small.append(say("summary.no_page"))
         if points:
             small.append(say("talk.by", name=helper.name))
         elif not helper:

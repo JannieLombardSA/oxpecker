@@ -83,9 +83,6 @@ _AFTER = re.compile(
 # "p < 0.001", "AIC = 1 889": the results have started
 _STATISTIC = re.compile(r"\b[pP]\s*[<=>]\s*0?\.\d|\bAIC\w*\s*=|\bF\(\d")
 START = 30  # how much of a paper counts as its start, in per cent
-# Plain wording shares fewer words with the paper than a copy does. Below
-# this share the point is most likely about something else.
-SHARED = 0.25
 _SPELT = (
     "zero one two three four five six seven eight nine ten eleven twelve"
 ).split()
@@ -338,12 +335,12 @@ def _swapped(text, backing):
     True if what comes first in one comes last in the other. Then "higher"
     and "lower" mean the same.
     """
-    mine, _, other = text.partition(" than ")
+    _, _, other = text.partition(" than ")
     first, _, second = backing.partition(" than ")
     if not other or not second:
         return False
-    mine, first, second = _content(mine), _content(first), _content(second)
-    return len(mine & (second - first)) > len(mine & (first - second))
+    other = _content(other)
+    return len(other & _content(first)) > len(other & _content(second))
 
 
 def turned_round(text, backing):
@@ -370,28 +367,19 @@ def turned_round(text, backing):
     return not _NOT.search(text) and not _SAME.search(text)
 
 
-def backs(text, sources, shared=SHARED):
-    """Return True if sentences of the paper back what the model wrote.
+def shared(text, sources):
+    """Return how much of what the model wrote is also in the paper.
 
     Arguments:
-    text -- what the model wrote
+    text -- a sentence that the model wrote
     sources -- Sentence objects
-    shared -- the part of its words that must be in them
 
-    False for a number that is not in them, too few shared words, no telling
-    words at all, or the opposite of what they say.
+    Returns:
+    The part of its telling words that are in them, from 0 to 1.
     """
-    if not sources:
-        return False
-    backing = " ".join(s.text for s in sources)
-    if not _numbers(text) <= numbers_in(backing, True):
-        return False
     words = _content(text)
-    if not words:
-        return False  # it says nothing
-    if len(words & _content(backing)) < shared * len(words):
-        return False
-    return not turned_round(text, backing)
+    there = _content(" ".join(s.text for s in sources))
+    return len(words & there) / len(words) if words else 0
 
 
 # "The authors say that ..." is no way to talk. What follows can stand alone.
@@ -399,7 +387,15 @@ _SAID = re.compile(
     r"^(?:the|these) (?:authors?|researchers?|writers?|paper|study|results?)"
     r"(?: also| then)? (?:say|state|report|find|found|show|note|explain"
     r"|mention|conclude|describe)(?:s|d|ed)? that\s+"
-    r"|^according to the (?:authors?|researchers?|paper|study),?\s+",
+    r"|^according to the (?:authors?|researchers?|paper|study|text),?\s+",
+    re.I,
+)
+# "..., as stated in the paper" and "The text confirms that ..."
+_TEXT = re.compile(
+    r",? as (?:it is )?(?:stated|described|noted|mentioned|specified|outlined)"
+    r" in the (?:paper|text|study)"
+    r"|^the (?:text|paper|study) (?:also )?(?:confirms|states|says|specifies"
+    r"|notes|explains|mentions|describes) that\s+",
     re.I,
 )
 # "Yes, transect length is 30D" does not answer "How do you calculate it?"
@@ -418,7 +414,7 @@ def direct(text, question=""):
     The sentence. "The authors suggest" stays, because without it a
     suggestion would look like a fact.
     """
-    short = _SAID.sub("", text)
+    short = _TEXT.sub("", _SAID.sub("", text))
     if _OPEN.search(question):
         short = _YES.sub("", short)
     return short[:1].upper() + short[1:]
