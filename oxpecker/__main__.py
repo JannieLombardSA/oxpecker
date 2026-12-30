@@ -28,7 +28,7 @@ def main():
     logic = AppViewModel()
     theme.apply(app, logic.store.settings["look"])
     window = MainWindow(logic)
-    window.show()
+    window.showMaximized()
     sys.exit(app.exec())
 
 

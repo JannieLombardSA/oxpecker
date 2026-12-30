@@ -2,6 +2,19 @@
 
 All notable changes to Oxpecker are recorded in this file. Every version is available for Linux and Windows from 1.3.0 onwards.
 
+## 1.5.2
+
+### Changed
+
+- The application opens with its window maximised.
+- Reader: the paper gets the larger part of the window when the summary panel is opened.
+
+### Fixed
+
+- Reader: enlarged pages now adapt to the available width when the summary panel is opened or the window becomes narrower. Previously the text continued behind the panel.
+- Reader: pages that are enlarged beyond the width of the view are centred on the text.
+- Reader: the scroll bars beside and below the printed pages are visible in the dark appearance.
+
 ## 1.5.1
 
 ### Changed

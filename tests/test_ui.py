@@ -970,6 +970,33 @@ class Windows(unittest.TestCase):
             reader = window.pages["reader"]
             self.wait(lambda r=reader: r.vm.blocks)
 
+    def test_pages_fit_beside_the_summary(self):
+        """No line is cut off when the summary opens beside the pages."""
+        self.w.resize(1500, 800)
+        self.w.read(self.in_library())
+        reader = self.w.pages["reader"]
+        reader.mode.choose("pages")
+        self.wait(lambda: reader.vm.blocks)
+        self.settle(300)
+        view = reader.view
+        across = view.horizontalScrollBar()
+        reader._resize(1)
+        self.settle(100)
+        wide = view.places[0].width()
+        reader._toggle_summary()
+        self.settle(400)
+        self.assertLess(view.places[0].width(), wide)
+        self.assertGreater(reader.stack.width(), reader.panel.width())
+        self.assertEqual(across.maximum(), 0)
+        # Larger than the view is possible, if the person asks for it.
+        reader._resize(1)
+        reader._resize(1)
+        self.assertGreater(across.maximum(), 0)
+        self.assertAlmostEqual(across.value(), across.maximum() / 2, delta=1)
+        reader._toggle_summary()
+        self.settle(400)
+        self.assertEqual(across.maximum(), 0)
+
     def _highlight(self, view):
         """Highlight from the first page to the second with the mouse."""
         self.wait(lambda: view.marking.pages)

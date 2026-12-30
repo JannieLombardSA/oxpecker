@@ -44,6 +44,7 @@ LOOKS = {
     "sepia": ("#f4ecd8", "#43341f"),
     "dark": ("#1e1f22", "#d6d6d6"),
 }
+SHARES = [62, 38]  # percent of the room for the paper and the summary
 NARROW = 760  # pixels; below this the summary goes under the text
 
 
@@ -64,6 +65,7 @@ class ReaderPage(QWidget):
         talk = TalkViewModel(app, summary, nav.projects)
         self.pictures = {}  # for easy reading
         self.room = 0  # the width that the pictures were made for
+        self.shared = False  # True once the summary got its part of the room
         self.wide = -1  # the width for which the place in the book is right
         self.title = label("", "strong", wide=True)
         self.refit = QTimer(self, singleShot=True, interval=250)
@@ -529,6 +531,12 @@ class ReaderPage(QWidget):
         """Show or hide the summary."""
         show = self.panel.isHidden()
         self.panel.setVisible(show)
+        if show and not self.shared:
+            # Only the first time: after that the person may have moved it.
+            self.shared = True
+            flat = self.split.orientation() == Qt.Orientation.Horizontal
+            room = self.split.width() if flat else self.split.height()
+            self.split.setSizes([room * part // 100 for part in SHARES])
         key = "reader.hide" if show else "reader.summarise"
         self.sum_button.setText(say(key))
         if show:

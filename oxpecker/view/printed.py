@@ -17,10 +17,11 @@ from . import theme
 
 GAP = 12  # pixels between pages
 KEPT = 8  # pages that stay drawn, so that scrolling back is quick
-WIDEST = 1100  # pixels; wider pages are tiring to read
+WIDEST = 1100  # pixels; wider pages are tiring to read, unless asked
+BESIDE = 24  # pixels that stay free beside a page
 STILL = 4  # pixels; a smaller movement is only a click
 EDGE = 12  # pixels from the edge where the pages start to scroll along
-SMALLEST, LARGEST = 0.4, 4.0  # how far the pages can be made smaller, larger
+SMALLEST, LARGEST = 440, 4400  # how wide the person can make a page
 
 
 class PrintedPages(QAbstractScrollArea):
@@ -41,7 +42,9 @@ class PrintedPages(QAbstractScrollArea):
         self.search = QPdfSearchModel(self)
         self.search.setDocument(self.doc)
         self.search.countChanged.connect(self._counted)
-        self.zoom, self.now, self.hit = 1.0, 0, -1
+        self.now, self.hit = 0, -1
+        self.wanted = WIDEST  # how wide the person wants a page
+        self.beyond = False  # True if a page may be wider than the view
         # What is at the top of the view: 14.5 is halfway page 15. It stays
         # the same when the pages get another size.
         self.at, self.steady = 0.0, True
@@ -86,10 +89,15 @@ class PrintedPages(QAbstractScrollArea):
         self._lay_out()
         return self.doc.pageCount()
 
+    def _wide(self):
+        """Return how wide a page is now, in pixels."""
+        fits = max(1, self.viewport().width() - BESIDE)
+        return self.wanted if self.beyond else min(self.wanted, fits)
+
     def _lay_out(self):
         """Work out where every page is."""
         room = self.viewport().width()
-        width = round(min(room - 24, WIDEST) * self.zoom)
+        width = self._wide()
         self.places, y = [], GAP
         for size in self.sizes:
             high = round(width * size.height() / max(1, size.width()))
@@ -101,7 +109,7 @@ class PrintedPages(QAbstractScrollArea):
         bar.setRange(0, max(0, y - self.viewport().height()))
         bar.setPageStep(self.viewport().height())
         bar.setSingleStep(60)
-        across.setRange(0, max(0, width + 24 - room))
+        across.setRange(0, max(0, width + BESIDE - room))
         across.setPageStep(room)
         self.steady = True
         self.go_to_place(self.at)
@@ -140,10 +148,15 @@ class PrintedPages(QAbstractScrollArea):
     def resizeEvent(self, event):
         """Fit the pages to the window (called by Qt).
 
+        When something opens beside the pages, such as the summary, they
+        become narrower with the view, so that no line is cut off.
+
         Arguments:
         event -- the new size
         """
         super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.beyond = False
         self._lay_out()
 
     def resize_pages(self, step):
@@ -153,8 +166,13 @@ class PrintedPages(QAbstractScrollArea):
         step -- 1 or -1
         """
         factor = 1.15 if step > 0 else 1 / 1.15
-        self.zoom = max(SMALLEST, min(LARGEST, self.zoom * factor))
+        wide = round(self._wide() * factor)
+        self.wanted = max(SMALLEST, min(LARGEST, wide))
+        self.beyond = self.wanted > self.viewport().width() - BESIDE
         self._lay_out()
+        # The text is in the middle of a page, not in its margin.
+        across = self.horizontalScrollBar()
+        across.setValue(across.maximum() // 2)
 
     # ---- drawing ----
     def _shift(self):
