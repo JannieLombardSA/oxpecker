@@ -203,7 +203,7 @@ class TalkPanel(QWidget):
         entry -- the question with its answer
         """
         menu.clear()
-        self.nav.project_menu(menu, lambda n: self.vm.add_to(n, entry))
+        self.nav.project_menu(menu, lambda n, s: self.vm.add_to(n, entry, s))
 
     def _clear(self):
         """Start again with an empty conversation, if the person is sure."""

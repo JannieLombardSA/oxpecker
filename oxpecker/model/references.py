@@ -291,3 +291,18 @@ def style_text(name):
 def installed():
     """Return True if the style files are on this computer."""
     return (STYLES / f"{START}.csl").exists()
+
+
+def tidy(html):
+    """Make one reference fit on one line of HTML.
+
+    Arguments:
+    html -- from Citations.write(), with blocks for the number and the text
+
+    Returns:
+    Only bold, italics and raised letters are left.
+    """
+    html = html.replace("</div><div", "</div> <div")
+    # <div class="csl-entry"> and </div>
+    html = re.sub(r"</?div[^>]*>", "", html)
+    return " ".join(html.split())

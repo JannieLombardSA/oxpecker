@@ -3,10 +3,11 @@
 #   2. Describe it in CHANGELOG.md
 #   3. Commit and push to main
 # This workflow then checks the coding standard, runs the tests, builds the
-# package and publishes a release. Installed copies see it and offer it. The
-# installer for Windows is added a few minutes later, if it passes its tests.
-# A version is only finished when it has both: every update is for Linux and
-# for Windows.
+# package and publishes a release. Installed copies see it and offer it.
+#
+# The installer for Windows takes longer. It is only made on request, once the
+# version for Linux is approved: Actions, Release, Run workflow. It is then
+# added to the release of the same version.
 name: Release
 
 on:
@@ -86,7 +87,8 @@ jobs:
           done
 
   windows:
-    needs: release  # it takes longer, so it is added when it is ready
+    needs: release
+    if: github.event_name == 'workflow_dispatch'  # only on request
     runs-on: windows-2022
     timeout-minutes: 30
     env:

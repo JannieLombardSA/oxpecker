@@ -293,14 +293,17 @@ class SummaryViewModel(QObject):
                 lines.append(as_text(parts[part]))
         return "\n".join(lines)
 
-    def add_to(self, number):
+    def add_to(self, number, section=""):
         """Put the summary in a project.
 
         Arguments:
         number -- the project
+        section -- one of its sections, or an empty text
         """
         kind = projects.AI if self._is_plain else projects.PAPER
-        self.projects.add_note(kind, self.as_text(), self.paper, 0, number)
+        self.projects.add_note(
+            kind, self.as_text(), self.paper, 0, number, section
+        )
         self.app.told.emit(say("project.summary_saved"))
 
     def add_to_notes(self):

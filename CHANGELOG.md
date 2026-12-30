@@ -2,6 +2,24 @@
 
 All notable changes to Oxpecker are recorded in this file. Every version is available for Linux and Windows from 1.3.0 onwards.
 
+## Unreleased
+
+### Added
+
+- Projects: a project can be divided into sections. Notes, papers and statements can be placed in a section and moved between sections, individually or, for notes, several at once. Sections are optional. When a quotation, summary or paper is saved to a project, a section can be chosen.
+- Projects: every note about a paper shows its citation and full reference in the selected style, and can be copied with its citation. This also applies to existing notes.
+- Projects: notes can be saved as a Word (.docx) or LibreOffice (.odt) document, for the whole project or for one section, with a list of the works cited.
+- Projects: notes that report the findings of another study name that study, so that the original source can be cited.
+
+### Changed
+
+- Projects: the outline can be saved as a Word document, and follows the sections.
+- Projects: the source of a note is kept when the paper is removed from the project.
+
+### Fixed
+
+- Projects: citations gave the position of a page in the PDF file instead of the printed page number. The printed number is now used. If it cannot be determined, the citation has no page number and the note says so; the number can be entered by hand.
+
 ## 1.6.0
 
 ### Added

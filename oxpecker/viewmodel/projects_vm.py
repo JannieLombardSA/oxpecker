@@ -1,14 +1,14 @@
 """VIEW-MODEL: what the projects page can do."""
 
-import re
-
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..model import projects, references, summary
+from ..model import projects, references, sections, summary
 from ..model.net import NetError
 from ..model.review import paper_key
 from ..model.words import count, say
 from .citations import Citations
+from .cites_vm import CitesViewModel
+from .sections_vm import SectionsViewModel
 
 MINE, AI, PAPER = projects.MINE, projects.AI, projects.PAPER
 FOR, AGAINST = projects.FOR, projects.AGAINST
@@ -32,11 +32,28 @@ class ProjectsViewModel(QObject):
         self.citations = Citations()
         self.id, self.data, self.papers = None, None, {}
         self.offers = {}  # statement -> sentences that may fit
+        self.sections = SectionsViewModel(self)
+        self.cites = CitesViewModel(self)
 
     # ---- the list ----
     def names(self):
         """Return (id, name) of every project, newest first."""
         return [(i, data["name"]) for i, _, data in self.store.all()]
+
+    def choices(self):
+        """Return the projects to save something in, newest first.
+
+        Returns:
+        A list of (id, name, its sections). The sections are (id, name)
+        pairs that end with "not sorted", or an empty list.
+        """
+        out = []
+        for i, _, data in self.store.all():
+            pairs = [(s["id"], s["name"]) for s in data["sections"]]
+            if pairs:
+                pairs.append((sections.NONE, say("section.none")))
+            out.append((i, data["name"], pairs))
+        return out
 
     def members(self):
         """Return (id, name, keys of its papers) of every project."""
@@ -86,6 +103,8 @@ class ProjectsViewModel(QObject):
         number -- its number
         """
         self.id, self.offers = number, {}
+        self.sections.start()
+        self.cites.start()
         self.reload()
 
     def reload(self):
@@ -112,7 +131,11 @@ class ProjectsViewModel(QObject):
         page -- the page, or 0
         """
         name = projects.cite_short(self.papers[key][1])
-        return f"{name}, {say('summary.page', n=page)}" if page else name
+        if not page:
+            return name
+        printed = self.cites.printed(key, page)
+        words = "summary.page" if printed else "cite.file_page"
+        return f"{name}, {say(words, n=printed or page)}"
 
     def has_pdf(self, key):
         """Return True if a paper can be read.
@@ -132,16 +155,24 @@ class ProjectsViewModel(QObject):
         """
         return not key.startswith("own:")
 
-    def add_papers(self, number, papers):
+    def add_papers(self, number, papers, section=""):
         """Put papers in a project, and look up their exact details.
 
         Arguments:
         number -- the project
         papers -- paper dictionaries
+        section -- the section they go in, or an empty text
         """
         for p in papers:
             facts = references.from_paper(p)
             self.store.add(number, paper_key(p), p, facts)
+        if section:
+            data = self.store.load(number)
+            for p in papers:
+                have = data["paper_sections"].setdefault(paper_key(p), [])
+                if section not in have:
+                    have.append(section)
+            self.store.save(number, data)
         if number == self.id:
             self.reload()
         sources = self.app.sources
@@ -231,11 +262,18 @@ class ProjectsViewModel(QObject):
         Arguments:
         key -- the paper's key
         """
+        used = [n for n in self.data["notes"] if n.get("key") == key]
+        if used:
+            # A quote must be able to say where it comes from.
+            kept = {**self.data["kept"], key: self.papers[key][1]}
+            self.save(kept=kept)
         self.store.remove(self.id, key)
         self.reload()
 
     # ---- notes ----
-    def add_note(self, kind, text, paper=None, page=0, number=None):
+    def add_note(
+        self, kind, text, paper=None, page=0, number=None, section=""
+    ):
         """Add a note.
 
         Arguments:
@@ -244,6 +282,7 @@ class ProjectsViewModel(QObject):
         paper -- the paper it is about, or None
         page -- the page of a quote, or 0
         number -- the project, or None for the open one
+        section -- the section it goes in, or an empty text
         """
         number = number or self.id
         data = self.store.load(number)
@@ -253,6 +292,7 @@ class ProjectsViewModel(QObject):
             "text": text.strip(),
             "key": paper_key(paper) if paper else "",
             "page": page,
+            "section": section,
         }
         data["notes"] = [note] + data["notes"]
         self.store.save(number, data)
@@ -285,7 +325,12 @@ class ProjectsViewModel(QObject):
         Arguments:
         text -- what the person wants to say
         """
-        one = {"id": projects.new_id(), "text": text.strip(), "evidence": []}
+        one = {
+            "id": projects.new_id(),
+            "text": text.strip(),
+            "evidence": [],
+            "section": self.sections.for_new,
+        }
         self.save(statements=self.data["statements"] + [one])
         self.changed.emit()
 
@@ -501,7 +546,7 @@ class ProjectsViewModel(QObject):
         return [
             (
                 key,
-                tidy(html),
+                references.tidy(html),
                 cited[key],
                 references.problems(self.papers[key][1]),
             )
@@ -525,45 +570,10 @@ class ProjectsViewModel(QObject):
     def references_html(self):
         """Return the reference list as one HTML text."""
         written, _ = self.references()
-        return "".join(f"<p>{tidy(html)}</p>" for _, html in written)
-
-    def outline_html(self):
-        """Return the outline of a chapter as HTML."""
-        wanted = [
-            (e["key"], e.get("page"))
-            for s in self.data["statements"]
-            for e in s["evidence"]
-            if e["key"] in self.papers
-        ]
-        wanted += [
-            (n["key"], n.get("page"))
-            for n in self.data["notes"]
-            if n.get("key") in self.papers
-        ]
-        _, cited = self.references(wanted)
-        made = dict(zip(wanted, cited))
-        return projects.outline(
-            self.data,
-            self.papers,
-            lambda key, page: made.get((key, page), ""),
-            self.references_html(),
+        return "".join(
+            f"<p>{references.tidy(html)}</p>" for _, html in written
         )
 
     def ready(self):
         """Return an empty text, or why references can't be written."""
         return "" if references.installed() else say("refs.not_installed")
-
-
-def tidy(html):
-    """Make one reference fit on one line of HTML.
-
-    Arguments:
-    html -- from Citations.write(), with blocks for the number and the text
-
-    Returns:
-    Only bold, italics and raised letters are left.
-    """
-    html = html.replace("</div><div", "</div> <div")
-    # <div class="csl-entry"> and </div>
-    html = re.sub(r"</?div[^>]*>", "", html)
-    return " ".join(html.split())

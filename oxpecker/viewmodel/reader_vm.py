@@ -126,15 +126,18 @@ class ReaderViewModel(QObject):
                 return b.page
         return 0
 
-    def quote(self, number, text, page):
+    def quote(self, number, text, page, section=""):
         """Save highlighted text in a project.
 
         Arguments:
         number -- the project
         text -- the text, word for word
         page -- the page it stands on, or 0
+        section -- one of its sections, or an empty text
         """
-        self.projects.add_note(projects.PAPER, text, self.paper, page, number)
+        self.projects.add_note(
+            projects.PAPER, text, self.paper, page, number, section
+        )
         self.app.told.emit(say("project.quote_saved"))
 
     # ---- how it looks ----

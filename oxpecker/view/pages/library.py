@@ -233,14 +233,15 @@ class LibraryPage(QWidget):
         menu.clear()
         self.nav.project_menu(menu, self._add_to)
 
-    def _add_to(self, number):
+    def _add_to(self, number, section=""):
         """Put the ticked papers in a project.
 
         Arguments:
         number -- the project
+        section -- one of its sections, or an empty text
         """
         papers = self.vm.chosen()
-        self.nav.projects.add_papers(number, papers)
+        self.nav.projects.add_papers(number, papers, section)
         self.nav.tell(count("project.papers_added", len(papers)))
 
     def _take_out(self):

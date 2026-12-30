@@ -7,23 +7,37 @@ it, and the app watches whether they still hold: a paper can be retracted
 later, and a statement can rest on one paper only.
 """
 
+import calendar
 import json
+import re
 import uuid
 from html import escape
 
-from . import references
+from . import references, sections
 from .findings import Level
 from .store import now
 from .words import count, say
 
 MINE, AI, PAPER = "mine", "ai", "paper"  # who wrote a note
 FOR, AGAINST = "for", "against"
+# "Clark et al. (2005)", "Smit and Nel (1999)", "(Clark, 2005", "Nel (2001)"
+_NAME = (
+    r"(?:(?:[Vv]an|[Vv]on|[Dd]er?|[Dd]en|[Dd]u|[Ll]a|[Ll]e) )*"
+    r"[A-Z][\w'\u2019-]+"
+)
+_STUDY = re.compile(
+    rf"(?:({_NAME}(?: et al\.?| (?:and|&) {_NAME})),? \(?"
+    rf"|({_NAME}) \(|\(({_NAME}),? )((?:18|19|20)\d\d)\b"
+)
 _EMPTY = {
     "name": "",
     "question": "",
     "style": references.START,
     "notes": [],
     "statements": [],
+    "sections": [],  # the person's own, see sections.py
+    "paper_sections": {},  # paper -> its sections
+    "kept": {},  # facts of papers that were taken out but are still quoted
 }
 
 
@@ -229,45 +243,119 @@ def unused(data, papers):
     return [key for key in papers if key not in used]
 
 
-def outline(data, papers, cite, listed):
-    """Write the outline of a chapter.
+def second_hand(text, facts):
+    """Find the studies of others that a passage reports.
+
+    "Clark et al. (2005) showed" in a paper by De Swardt is what Clark
+    found. Citing only De Swardt for it would give the credit to the wrong
+    person.
+
+    Arguments:
+    text -- the passage
+    facts -- the CSL-JSON of the paper it stands in
+
+    Returns:
+    A list of names with years, such as "Clark et al. 2005".
+    """
+    own = {
+        f"{a.get('non-dropping-particle', '')} {a['family']}".strip().lower()
+        for a in facts.get("author", [])
+    }
+    out = []
+    for pair, before, inside, year in _STUDY.findall(" ".join(text.split())):
+        name = pair or before or inside
+        # "Clark et al.", "Smit and Nel" -> "clark", "smit"
+        first = re.split(r" et al| and | & ", name)[0].lower()
+        itself = first in own and year == references.year_of(facts)
+        if not itself and first.capitalize() not in calendar.month_name:
+            out.append(f"{name} {year}")
+    return list(dict.fromkeys(out))
+
+
+def note_html(note, cited):
+    """Write one note with its citation.
+
+    Arguments:
+    note -- the note
+    cited -- its citation as HTML, or an empty text
+
+    Returns:
+    HTML. The words of a paper stand in quotation marks, and a summary by
+    the model is marked, so it stays clear who said what.
+    """
+    text = escape(note["text"]).replace("\n", "<br>")
+    if note["kind"] == PAPER:
+        text = f"\u201c{text}\u201d"
+    elif note["kind"] == AI:
+        text = f"<b>{escape(say('project.kind.ai'))}:</b> {text}"
+    return f"<p>{text}{' ' if cited else ''}{cited}</p>"
+
+
+def _statement_html(s, sources, cite, level):
+    """Write one statement with the sentences that belong to it.
+
+    Arguments:
+    s -- the statement
+    sources -- key -> facts
+    cite -- gives the citation for a quote
+    level -- the level of its heading
+
+    Returns:
+    HTML.
+    """
+    out = [f"<h{level}>{escape(s['text'])}</h{level}>"]
+    for side in (FOR, AGAINST):
+        mine = [e for e in s["evidence"] if e["side"] == side]
+        mine = [e for e in mine if e["key"] in sources]
+        if mine:
+            words = escape(say(f"project.{side}"))
+            out.append(f"<p><b>{words}</b></p>")
+        for e in mine:
+            out.append(f"<p>\u201c{escape(e['quote'])}\u201d {cite(e)}</p>")
+    return "".join(out)
+
+
+def written(data, sources, cite, listed, parts, chosen=sections.ALL):
+    """Write a project, or a section of it, as a document.
 
     Arguments:
     data -- the content of the project
-    papers -- from ProjectStore.papers()
-    cite -- gives the citation for (key, page) in the chosen style
+    sources -- key -> facts of everything that can be cited
+    cite -- gives the citation for a note or a quote in the chosen style
     listed -- the reference list as HTML
+    parts -- what goes in: "statements" and "notes", or one of them
+    chosen -- a section, or sections.ALL
 
     Returns:
-    HTML. Who said what stays clear: quotes stand in quotation marks with
-    their page, and summaries by the model are marked.
+    HTML.
     """
+
+    def places(item):
+        """Return the section of a note or statement, as a list.
+
+        Arguments:
+        item -- the note or statement
+        """
+        return [sections.of_note(data, item)]
+
     out = [f"<h1>{escape(data['name'])}</h1>"]
     if data["question"]:
         out.append(f"<p><i>{escape(data['question'])}</i></p>")
-    for s in data["statements"]:
-        out.append(f"<h2>{escape(s['text'])}</h2>")
-        for side in (FOR, AGAINST):
-            mine = [
-                e
-                for e in s["evidence"]
-                if e["side"] == side and e["key"] in papers
-            ]
-            if mine:
-                out.append(f"<h3>{escape(say(f'project.{side}'))}</h3>")
-            for e in mine:
-                where = cite(e["key"], e.get("page"))
-                quote = escape(e["quote"])
-                out.append(f"<p>\u201c{quote}\u201d {where}</p>")
-    if data["notes"]:
-        out.append(f"<h2>{escape(say('project.notes'))}</h2>")
-    for n in data["notes"]:
-        where = ""
-        if n.get("key") in papers:
-            where = " " + cite(n["key"], n.get("page"))
-        kind = escape(say(f"project.kind.{n['kind']}"))
-        text = escape(n["text"]).replace("\n", "<br>")
-        out.append(f"<p><b>{kind}:</b> {text}{where}</p>")
+    names = {s["id"]: s["name"] for s in data["sections"]}
+    level = 3 if names else 2  # a section has its own heading above
+    every = [(i, n) for n in parts for i in data[n]]
+    found = sections.grouped(data, every, lambda x: places(x[0]), chosen)
+    for one, items in found:
+        if names:
+            name = names.get(one, say("section.none"))
+            out.append(f"<h2>{escape(name)}</h2>")
+        said = [i for i, n in items if n == "statements"]
+        notes = [i for i, n in items if n == "notes"]
+        out += [_statement_html(s, sources, cite, level) for s in said]
+        if notes and "statements" in parts:
+            words = escape(say("project.notes"))
+            out.append(f"<h{level}>{words}</h{level}>")
+        out += [note_html(n, cite(n)) for n in notes]
     if listed:
         out.append(f"<h2>{escape(say('refs.title'))}</h2>{listed}")
     return "".join(out)

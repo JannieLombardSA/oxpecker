@@ -291,11 +291,12 @@ class PaperViewModel(QObject):
         self.app.store.save_judgement(paper_key(self.paper), own)
         self.app.told.emit(say("paper.opinion_saved"))
 
-    def add_to(self, number):
+    def add_to(self, number, section=""):
         """Put the paper in a project.
 
         Arguments:
         number -- the project
+        section -- one of its sections, or an empty text
         """
-        self.projects.add_papers(number, [self.paper])
+        self.projects.add_papers(number, [self.paper], section)
         self.app.told.emit(count("project.papers_added", 1))

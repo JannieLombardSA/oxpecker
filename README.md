@@ -6,7 +6,7 @@ Find research papers, see whether they can be trusted, read them, and do a prope
 
 **Kubuntu and Ubuntu 26.04 or newer:** download the `.deb` file from the [newest release](https://github.com/JannieLombardSA/oxpecker/releases/latest), double-click it and choose Install. After that, *Settings* has a button that updates the app.
 
-**Windows 10 and 11 (64-bit):** download the `Windows-Setup.exe` file from the [newest release](https://github.com/JannieLombardSA/oxpecker/releases/latest) and open it. Windows may say that it does not know the publisher, because the app is not signed. Choose *More info* and *Run anyway*. No administrator password is needed.
+**Windows 10 and 11 (64-bit):** download the `Windows-Setup.exe` file from the newest [release](https://github.com/JannieLombardSA/oxpecker/releases) that has one, and open it. The version for Windows can follow a little later than the one for Linux. Windows may say that it does not know the publisher, because the app is not signed. Choose *More info* and *Run anyway*. No administrator password is needed.
 
 **Other Linux:** install PyQt6 (with its PDF module) and poppler with your package manager, unzip the source, and run `sh install.sh`.
 
@@ -18,7 +18,7 @@ Find research papers, see whether they can be trusted, read them, and do a prope
 - **Read.** *As printed* shows the pages as the journal made them. *Easy reading* shows the same paper as one column with larger text, with its headings, figures and tables.
 - **Summarise.** What it is about, what they did, what they found and what they say it means, with page numbers.
 - **Explain.** Highlight something you don't understand, right-click it and choose *Explain this*.
-- **Projects.** Keep the papers, notes, quotes and summaries for one piece of work together. Every note shows who wrote it: you, the paper, or the model.
+- **Projects.** Keep the papers, notes, quotes and summaries for one piece of work together, and divide them into sections if you like. Every note shows who wrote it (you, the paper, or the model) and has its citation. Save the notes of a project or section for Word or LibreOffice.
 - **Statements.** Write down what you want to say, and hang the sentences that support or contradict it under it, with page numbers. The app warns you when a statement rests on one paper, when papers contradict it, or when a paper behind it was retracted. It never says that a statement is true.
 - **References.** Choose a style, such as Harvard, APA, Vancouver, Chicago or that of a South African university or journal. There are more than 2,000. Copy one reference, the citation for in the text, or the whole list, or save an outline of your chapter for Word or LibreOffice.
 - **Guided review.** Ten steps from question to report, with a written record of every decision. Stop at any point and continue later. There are two kinds:
@@ -83,4 +83,4 @@ References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) 
 - Coding standard: `python3 tools/check_standard.py`
 - Build the package: `sh tools/build_deb.sh`, and for Windows `tools/windows/build.ps1`
 
-To publish a new version, change `__version__` in `oxpecker/__init__.py`, describe it in `CHANGELOG.md`, and push to `main`. GitHub then runs the tests, builds the package and publishes it. Installed copies offer it as an update.
+To publish a new version, change `__version__` in `oxpecker/__init__.py`, describe it in `CHANGELOG.md`, and push to `main`. GitHub then runs the tests, builds the package for Linux and publishes it. Installed copies offer it as an update. To add the installer for Windows, run the *Release* workflow by hand.

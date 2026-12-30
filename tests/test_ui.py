@@ -34,6 +34,7 @@ from PyQt6.QtWidgets import (
 
 from oxpecker.model import (
     assistant,
+    documents,
     guided,
     layout,
     ollama,
@@ -41,13 +42,16 @@ from oxpecker.model import (
     update,
 )
 from oxpecker.model.net import NetError
+from oxpecker.model.review import paper_key
 from oxpecker.model.sources import Sources
 from oxpecker.model.store import Store
 from oxpecker.model.words import say
 from oxpecker.view import printing, theme
 from oxpecker.view.main_window import MainWindow
 from oxpecker.view.pages.lesson import Question
+from oxpecker.view.pages.project_notes import NotesView
 from oxpecker.view.pages.record_form import PlaceForm, RecordForm
+from oxpecker.view.pages.section_form import SectionForm
 from oxpecker.view.pages.source_form import SourceForm
 from oxpecker.view.pages.steps_chart import ChartForm
 from oxpecker.view.pages.string_form import StringForm
@@ -1104,14 +1108,98 @@ class Windows(unittest.TestCase):
         self.shot("46-project-references")
         if references.installed():
             self.assertIn("Example", vm.references_html())
-            out = Path(self.dir.name) / "outline.odt"
-            old = QFileDialog.getSaveFileName
-            QFileDialog.getSaveFileName = lambda *_: (str(out), "")
-            page._export()
-            QFileDialog.getSaveFileName = old
-            self.assertGreater(out.stat().st_size, 1000)
+            for name, kind in (("a.odt", "odt"), ("a.docx", "docx")):
+                out = self._saved(page._export, name, kind)
+                self.assertGreater(out.stat().st_size, 1000)
         vm.add_source({"type": "book", "title": "A book"})
         self.assertEqual(len(vm.papers), 2)
+
+    def _saved(self, action, name, kind):
+        """Save a document the way a person does.
+
+        Returns its Path.
+        """
+        out = Path(self.dir.name) / name
+        old = QFileDialog.getSaveFileName
+        QFileDialog.getSaveFileName = lambda *_: (
+            str(out),
+            say(f"project.{kind}"),
+        )
+        action()
+        QFileDialog.getSaveFileName = old
+        return out
+
+    def test_notes_in_sections(self):
+        """Notes of an older version are cited, divided, moved and saved."""
+        paper = self.in_library()
+        vm, page = self.w.projects, self.w.pages["projects"]
+        n = vm.create("Insects")
+        # As the versions before 1.7 saved them: no section, no citation.
+        text = "Clark et al. (2005) showed that small mammals deposit N."
+        old = {"kind": "paper", "text": text, "key": paper_key(paper)}
+        data = vm.store.load(n)
+        data["notes"] = [
+            {**old, "id": "a", "page": 1},
+            {"id": "b", "kind": "mine", "text": "Mine", "key": "", "page": 0},
+        ]
+        for name in ("sections", "paper_sections", "kept"):
+            data.pop(name)
+        vm.store.save(n, data)
+        self.w.go("projects")
+        page.open(n)
+        vm.add_papers(n, [paper])
+        self.wait(lambda: not self.app.jobs.running)
+        page.tabs.choose("notes")
+        self.shot("90-notes")
+        name = vm.name_of(paper_key(paper)).split()[0]
+        cited, reference = vm.cites.for_notes(vm.data["notes"])["a"]
+        self.assertIn(name, cited)
+        self.assertIn(paper["title"][:20], reference)
+        self.assertEqual(
+            vm.cites.second_hand(vm.data["notes"][0]), ["Clark et al. 2005"]
+        )
+        vm.cites.set_page("a", "xiv")
+        self.assertIn("xiv", vm.cites.for_notes(vm.data["notes"])["a"][0])
+        form = SectionForm(page, [])
+        form._typed(0, "Effects on graze and browse")
+        form._add()
+        form._typed(1, "Taxonomy")
+        form._add()
+        form._typed(2, "Distribution")
+        form.show()
+        self._picture(form, "91-sections")
+        form._move(1)
+        vm.sections.arrange(form.wanted())
+        names = [name for _, name in vm.sections.list]
+        self.assertEqual(names[0], "Taxonomy")
+        effects = vm.sections.list[1][0]
+        vm.sections.tick_all()
+        self.shot("92-notes-ticked")
+        vm.sections.move(["a"], effects)
+        vm.sections.switch_paper(paper_key(paper), effects)
+        self.shot("93-notes-in-sections")
+        vm.sections.choose(effects)
+        self.shot("94-one-section")
+        view = page.findChildren(NotesView)[-1]
+        view.new.setPlainText("A thought")
+        view._add()
+        self.assertEqual(vm.sections.how_many("notes", effects), 2)
+        for name, kind in (("n.odt", "odt"), ("n.docx", "docx")):
+            view = page.findChildren(NotesView)[-1]
+            out = self._saved(lambda v=view: v._export(effects), name, kind)
+            written = documents.read_text(out)
+            self.assertIn("A thought", written)
+            self.assertIn("xiv", written)
+            self.assertIn(paper["title"][:20], written)
+            self.assertNotIn("Mine", written)
+        page.tabs.choose("papers")
+        self.shot("95-papers-in-sections")
+        # The source of a quote is not lost with the paper.
+        vm.remove_paper(paper_key(paper))
+        self.assertIn("a", vm.cites.for_notes(vm.data["notes"]))
+        vm.sections.arrange([])
+        self.assertEqual(len(vm.sections.shown("notes")), 1)
+        self.assertEqual(vm.choices()[0][2], [])
 
     def test_settings_and_opinion_are_kept(self):
         """What is typed on a page comes back when it is opened again."""

@@ -265,10 +265,16 @@ class MainWindow(QMainWindow):
 
         Arguments:
         menu -- the QMenu
-        action -- called with the number of the project that is chosen
+        action -- called with the number of the project that is chosen, and
+            a section of it or an empty text
         """
-        for number, name in self.projects.names():
-            menu.addAction(name, lambda n=number: action(n))
+        for number, name, sections in self.projects.choices():
+            if not sections:
+                menu.addAction(name, lambda n=number: action(n, ""))
+                continue
+            more = menu.addMenu(name)
+            for one, words in sections:
+                more.addAction(words, lambda n=number, s=one: action(n, s))
         if not menu.isEmpty():
             menu.addSeparator()
         menu.addAction(say("project.new"), lambda: self._new_project(action))
@@ -283,7 +289,7 @@ class MainWindow(QMainWindow):
             self, say("project.new"), say("project.name")
         )
         if ok and name.strip():
-            action(self.projects.create(name.strip()))
+            action(self.projects.create(name.strip()), "")
 
     def open_project(self, number):
         """Show a project.

@@ -7,6 +7,7 @@ import unittest
 import zipfile
 from datetime import date
 from pathlib import Path
+from xml.etree import ElementTree
 
 from oxpecker.model import (
     author,
@@ -21,17 +22,20 @@ from oxpecker.model import (
     guided_report,
     imports,
     ollama,
+    page_numbers,
     passages,
     practice,
     projects,
     references,
     review,
     search_string,
+    sections,
     stats,
     summary,
     textscan,
     update,
     websites,
+    word_file,
     words,
     writing,
     zenodo,
@@ -429,11 +433,113 @@ class Docs(unittest.TestCase):
             data["notes"] = [
                 {"id": "1", "kind": "ai", "text": "<b>", "key": "a", "page": 0}
             ]
-            html = projects.outline(data, papers, lambda *_: "(A)", "")
+            facts = {key: f for key, (_, f) in papers.items()}
+            html = projects.written(
+                data, facts, lambda _: "(A)", "", ("statements", "notes")
+            )
             self.assertIn("&lt;b&gt; (A)", html)
             self.assertIn(say("project.kind.ai"), html)
             store.remove(n, "a")
             self.assertNotIn("a", store.papers(n))
+
+    def test_sections(self):
+        """Nothing is lost when sections change, or were never made."""
+        old = {
+            "name": "Insects",
+            "question": "",
+            "notes": [
+                {"id": "1", "kind": "mine", "text": "One", "key": ""},
+                {"id": "2", "kind": "mine", "text": "Two", "key": ""},
+            ],
+            "statements": [],
+            "sections": [],
+            "paper_sections": {"p": ["gone"]},
+        }
+
+        def places(item):
+            """Return the section of a note, as a list."""
+            return [sections.of_note(old, item)]
+
+        whole = sections.grouped(old, old["notes"], places)
+        self.assertEqual([len(i) for _, i in whole], [2])
+        old["sections"] = sections.arrange(old, [("", "Taxonomy"), ("", " ")])
+        (one,) = old["sections"]
+        old["notes"][1]["section"] = one["id"]
+        found = sections.grouped(old, old["notes"], places)
+        self.assertEqual(
+            [(s, i[0]["text"]) for s, i in found],
+            [(one["id"], "Two"), (sections.NONE, "One")],
+        )
+        self.assertEqual(sections.of_paper(old, "p"), [sections.NONE])
+
+        def write(chosen):
+            """Write the notes of a section."""
+            return projects.written(
+                old, {}, lambda _: "", "", ("notes",), chosen
+            )
+
+        self.assertIn("<h2>Taxonomy</h2><p>Two</p>", write(sections.ALL))
+        self.assertNotIn("One", write(one["id"]))
+        old["sections"] = sections.arrange(old, [(one["id"], "Names")])
+        self.assertEqual(old["notes"][1]["section"], one["id"])
+        old["sections"] = sections.arrange(old, [])
+        self.assertEqual(old["notes"][1]["section"], sections.NONE)
+        self.assertEqual(len(old["notes"]), 2)
+
+    def test_printed_page(self):
+        """The citation needs the number in print, not the place in a file."""
+
+        def text(first, n, more=""):
+            """Make the text of a PDF."""
+            return "\f".join(
+                f"Smit 2016 {more}\nIn 3 plots\n{first + i}\n"
+                for i in range(n)
+            )
+
+        self.assertEqual(page_numbers.printed(text(1064, 12), 3), "1066")
+        # Ten pages without a number come before page 1.
+        thesis = "Contents\f" * 10 + text(1, 40)
+        self.assertEqual(page_numbers.printed(thesis, 26), "16")
+        self.assertEqual(page_numbers.printed("No\fnumber\fhere", 2), "")
+        plain = "a\fb\fc\f"
+        self.assertEqual(page_numbers.printed(plain, 2, "135-137"), "136")
+        self.assertEqual(page_numbers.printed(plain, 2, "135-150"), "")
+
+    def test_second_hand(self):
+        """A passage about someone else's study is recognised."""
+        own = {
+            "author": [{"family": "de Swardt"}],
+            "issued": {"date-parts": [[2016]]},
+        }
+        for text, names in (
+            ("Clark et al. (2005) showed", ["Clark et al. 2005"]),
+            (
+                "so (Smit, 2001; Nel & Botha 1999)",
+                ["Smit 2001", "Nel & Botha 1999"],
+            ),
+            ("as van Wyk (2003) says", ["van Wyk 2003"]),
+            ("de Swardt (2016) counted", []),
+            ("in June (2005) and Table 3", []),
+        ):
+            self.assertEqual(projects.second_hand(text, own), names, text)
+
+    def test_word_file(self):
+        """The document has real headings, italics and safe letters."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "a.docx"
+            word_file.write(
+                path,
+                "<h1>A &amp; B</h1><p>x &lt; y<br><i>Koedoe</i>, 3</p>"
+                '<p><span style="font-style:italic">z</span></p>',
+            )
+            with zipfile.ZipFile(path) as z:
+                self.assertIsNone(z.testzip())
+                xml = z.read("word/document.xml").decode("utf-8")
+            self.assertIn("A & B", documents.read_text(path))
+        ElementTree.fromstring(xml)
+        self.assertIn('w:val="Heading1"', xml)
+        self.assertEqual(xml.count("<w:i/>"), 2)
+        self.assertIn("x &lt; y", xml)
 
     def test_update(self):
         """Only a newer package from the app's own page is offered."""

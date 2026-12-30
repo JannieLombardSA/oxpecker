@@ -510,7 +510,7 @@ class ReaderPage(QWidget):
         )
         self.nav.project_menu(
             menu.addMenu(say("project.quote")),
-            lambda number: self.vm.quote(number, text, page),
+            lambda number, section: self.vm.quote(number, text, page, section),
         )
         menu.exec(spot)
 

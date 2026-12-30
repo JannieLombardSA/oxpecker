@@ -231,14 +231,15 @@ class TalkViewModel(QObject):
         parts.append(entry.get("said", ""))
         return "\n\n".join(p for p in parts if p)
 
-    def add_to(self, number, entry):
+    def add_to(self, number, entry, section=""):
         """Put an answer in a project.
 
         Arguments:
         number -- the project
+        section -- one of its sections, or an empty text
         entry -- the question with its answer
         """
         kind = projects.PAPER if entry.get("near") else projects.AI
         text, paper = self.as_text(entry), self.summary.paper
-        self.projects.add_note(kind, text, paper, 0, number)
+        self.projects.add_note(kind, text, paper, 0, number, section)
         self.app.told.emit(say("talk.added"))

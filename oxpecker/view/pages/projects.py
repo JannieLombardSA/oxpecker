@@ -1,9 +1,14 @@
-"""VIEW: research projects: papers, notes, statements and references."""
+"""VIEW: research projects: papers, statements, references and sections."""
 
 from html import escape
 
 from PyQt6.QtCore import QMimeData, Qt
-from PyQt6.QtGui import QGuiApplication, QTextDocument, QTextDocumentWriter
+from PyQt6.QtGui import (
+    QFont,
+    QGuiApplication,
+    QTextDocument,
+    QTextDocumentWriter,
+)
 from PyQt6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -16,13 +21,13 @@ from PyQt6.QtWidgets import (
 )
 
 from ...model.words import count, say
-from ...viewmodel.projects_vm import AGAINST, AI, FOR, MINE, PAPER
+from ...viewmodel.projects_vm import AGAINST, FOR
+from ...viewmodel.sections_vm import ALL
 from ..widgets import (
     Card,
     Cards,
     Chips,
     Flow,
-    Note,
     Page,
     badge,
     button,
@@ -32,14 +37,11 @@ from ..widgets import (
     rich_label,
     row,
 )
+from .project_notes import NotesView
+from .section_form import SectionForm, section_menu
 from .source_form import SourceForm
 
 PAPERS, NOTES, STATEMENTS, REFERENCES = "papers", "notes", "statements", "refs"
-_TONES = {MINE: "", AI: "warn", PAPER: "soft"}
-SELECT = (
-    Qt.TextInteractionFlag.TextSelectableByMouse
-    | Qt.TextInteractionFlag.TextSelectableByKeyboard
-)
 
 
 class ProjectsPage(Page):
@@ -57,6 +59,7 @@ class ProjectsPage(Page):
         self.head, self.body = QVBoxLayout(), QVBoxLayout()
         self.head.setSpacing(10)
         self.body.setSpacing(12)
+        self.parts = QVBoxLayout()  # the sections, if there are any
         names = (PAPERS, NOTES, STATEMENTS, REFERENCES)
         self.tabs = Chips(
             [(n, say(f"project.tab.{n}")) for n in names], PAPERS
@@ -64,6 +67,7 @@ class ProjectsPage(Page):
         self.tabs.changed.connect(self._draw)
         self.box.addLayout(self.head)
         self.box.addWidget(self.tabs)
+        self.box.addLayout(self.parts)
         self.box.addLayout(self.body)
         self.box.addStretch(1)
         self.vm.changed.connect(self._draw)
@@ -73,6 +77,7 @@ class ProjectsPage(Page):
         self.vm.close()
         self.tabs.hide()
         clear(self.head)
+        clear(self.parts)
         clear(self.body)
         self.head.addWidget(label(say("project.title"), "title"))
         self.head.addWidget(label(say("project.text"), "soft"))
@@ -117,15 +122,18 @@ class ProjectsPage(Page):
 
     # ---- one project ----
     def _draw(self, *_):
-        """Draw the open project again.
+        """Draw the open project again, without the page jumping.
 
         Arguments:
         _ -- the chosen tab, which the row of tabs knows already
         """
-        if not self.vm.id:
-            return
-        spot = self.verticalScrollBar().value()
+        if self.vm.id:
+            self.keep_place(self._draw_now)
+
+    def _draw_now(self):
+        """Draw the open project."""
         clear(self.head)
+        clear(self.parts)
         clear(self.body)
         self.tabs.show()
         data, papers = self.vm.data, self.vm.papers
@@ -154,13 +162,60 @@ class ProjectsPage(Page):
                 button(say("project.rename"), self._rename),
             )
         )
+        if self.tabs.value != REFERENCES:
+            self._sections()
         {
             PAPERS: self._papers,
             NOTES: self._notes,
             STATEMENTS: self._statements,
             REFERENCES: self._references,
         }[self.tabs.value]()
-        self.verticalScrollBar().setValue(spot)
+
+    # ---- sections ----
+    def _sections(self):
+        """Show the sections, or only the way to make them."""
+        vm = self.vm.sections
+        if not vm.list:
+            make = button(say("section.make"), self._arrange, "link", "add")
+            self.parts.addLayout(row(make, None))
+            return
+        kind = self.tabs.value
+        chips = Chips(
+            [
+                (one, f"{vm.name(one)} ({vm.how_many(kind, one)})")
+                for one in (ALL, *(i for i, _ in vm.places))
+            ],
+            vm.chosen,
+        )
+        chips.changed.connect(vm.choose)
+        change = button(say("section.change"), self._arrange, "link")
+        line = row(chips, change)
+        line.setStretch(0, 1)
+        self.parts.addLayout(line)
+
+    def _arrange(self):
+        """Let the person make, rename, order and remove sections."""
+        form = SectionForm(self, self.vm.sections.list)
+        if form.exec():
+            self.vm.sections.arrange(form.wanted())
+
+    def _groups(self, kind):
+        """Give each section with its things, under its own heading.
+
+        Arguments:
+        kind -- "papers" or "statements"
+
+        Returns:
+        A generator of lists of things. The heading is put on the page
+        before each one.
+        """
+        vm = self.vm.sections
+        if vm.chosen != ALL and not vm.shown(kind):
+            self.body.addWidget(label(say("section.empty"), "soft"))
+        for section, items in vm.shown(kind):
+            if vm.list and vm.chosen == ALL:
+                self.body.addWidget(label(vm.name(section), "heading"))
+            yield items
 
     def _rename(self):
         """Give the project another name."""
@@ -187,40 +242,57 @@ class ProjectsPage(Page):
                 button(say("refs.add"), self._add_source, "", "add"),
             )
         )
-        cards = []
-        for key, (paper, facts) in self.vm.papers.items():
-            tools = Flow()
-            if self.vm.has_pdf(key):
-                tools.addWidget(
-                    button(
-                        say("nav.reader"),
-                        lambda p=paper: self.nav.read(p),
-                        "main",
-                        "read",
-                    )
-                )
-            if self.vm.has_page(key):
-                tools.addWidget(
-                    button(
-                        say("project.details"),
-                        lambda p=paper: self.nav.open_paper(p),
-                    )
-                )
+        for keys in self._groups(PAPERS):
+            self.body.addWidget(Cards([self._paper(key) for key in keys]))
+
+    def _paper(self, key):
+        """Return the card of one paper.
+
+        Arguments:
+        key -- its key
+        """
+        vm, (paper, facts) = self.vm.sections, self.vm.papers[key]
+        tools = Flow()
+        if self.vm.has_pdf(key):
             tools.addWidget(
                 button(
-                    say("project.take_out"),
-                    lambda k=key: self.vm.remove_paper(k),
+                    say("nav.reader"),
+                    lambda: self.nav.read(paper),
+                    "main",
+                    "read",
                 )
             )
-            cards.append(
-                Card(
-                    label(facts.get("title") or paper["title"], "strong"),
-                    label(self.vm.name_of(key), "soft"),
-                    tools,
+        if self.vm.has_page(key):
+            tools.addWidget(
+                button(
+                    say("project.details"),
+                    lambda: self.nav.open_paper(paper),
                 )
             )
-        if cards:
-            self.body.addWidget(Cards(cards))
+        tools.addWidget(
+            button(
+                say("project.take_out"),
+                lambda: self.vm.remove_paper(key),
+            )
+        )
+        if vm.list:
+            have = vm.of_paper(key)
+            names = ", ".join(vm.name(s) for s in have)
+            tools.addWidget(
+                section_menu(
+                    self,
+                    vm,
+                    say("section.now", name=names),
+                    lambda s: vm.switch_paper(key, s),
+                    have,
+                    several=True,
+                )
+            )
+        return Card(
+            label(facts.get("title") or paper["title"], "strong"),
+            label(self.vm.name_of(key), "soft"),
+            tools,
+        )
 
     def _add_source(self):
         """Add a source by hand."""
@@ -230,70 +302,10 @@ class ProjectsPage(Page):
 
     # ---- notes ----
     def _notes(self):
-        """Show the notes, with who wrote each one."""
-        self.body.addWidget(label(say("project.notes_help"), "soft"))
-        new = Note("", say("project.note_hint"))
-        self.body.addWidget(new)
-        self.body.addLayout(
-            row(
-                button(
-                    say("project.add_note"),
-                    lambda: self._new_note(new),
-                    "main",
-                    "add",
-                ),
-                None,
-            )
-        )
-        for n in self.vm.data["notes"]:
-            kind = say(f"project.kind.{n['kind']}")
-            tags = Flow(badge(kind, _TONES[n["kind"]]))
-            tools = Flow()
-            if n.get("key") in self.vm.papers:
-                paper, _ = self.vm.papers[n["key"]]
-                name = self.vm.name_of(n["key"], n.get("page"))
-                tags.addWidget(badge(name, "soft"))
-                tools.addWidget(self._show_button(paper, n["text"], n["page"]))
-            # What a paper says must stay as the paper says it.
-            if n["kind"] == MINE:
-                tools.addWidget(
-                    button(
-                        say("project.change"),
-                        lambda one=n: self._change_note(one),
-                    )
-                )
-            tools.addWidget(
-                button(
-                    say("project.remove"),
-                    lambda i=n["id"]: self.vm.change_note(i, ""),
-                )
-            )
-            text = label(n["text"])
-            text.setTextInteractionFlags(SELECT)
-            self.body.addWidget(Card(tags, text, tools))
+        """Show the notes, with where each one comes from."""
+        self.body.addWidget(NotesView(self))
 
-    def _new_note(self, field):
-        """Save what the person wrote.
-
-        Arguments:
-        field -- where it was written
-        """
-        if field.toPlainText().strip():
-            self.vm.add_note(MINE, field.toPlainText())
-
-    def _change_note(self, note):
-        """Let the person change a note.
-
-        Arguments:
-        note -- the note
-        """
-        text, ok = QInputDialog.getMultiLineText(
-            self, say("project.change"), say("project.note"), note["text"]
-        )
-        if ok and text.strip():
-            self.vm.change_note(note["id"], text)
-
-    def _show_button(self, paper, quote, page):
+    def show_button(self, paper, quote, page):
         """Return a button that shows a sentence in its paper.
 
         Arguments:
@@ -324,8 +336,9 @@ class ProjectsPage(Page):
         self.body.addLayout(
             row(new, button(say("project.add_statement"), add, "main"))
         )
-        for s in vm.data["statements"]:
-            self.body.addWidget(self._statement(s))
+        for items in self._groups(STATEMENTS):
+            for s in items:
+                self.body.addWidget(self._statement(s))
         names = vm.unused()
         if names:
             self.body.addWidget(
@@ -359,13 +372,28 @@ class ProjectsPage(Page):
                 card.box.addLayout(
                     Flow(
                         badge(vm.name_of(e["key"], e["page"]), "soft"),
-                        self._show_button(paper, e["quote"], e["page"]),
+                        self.show_button(paper, e["quote"], e["page"]),
                         drop,
                     )
                 )
         self._offer(card, s)
+        places = vm.sections
+        move = (
+            [
+                section_menu(
+                    self,
+                    places,
+                    say("section.now", name=places.name(places.of(s))),
+                    lambda to: places.move([s["id"]], to),
+                    [places.of(s)],
+                )
+            ]
+            if places.list
+            else []
+        )
         card.box.addLayout(
             Flow(
+                *move,
                 button(
                     say("project.look"),
                     lambda: vm.look(s),
@@ -414,7 +442,7 @@ class ProjectsPage(Page):
                             say("project.not_relevant"),
                             lambda o=one: self.vm.judge(s, o, ""),
                         ),
-                        self._show_button(paper, text, page),
+                        self.show_button(paper, text, page),
                     ),
                 )
             )
@@ -576,17 +604,52 @@ class ProjectsPage(Page):
     # ---- export ----
     def _export(self):
         """Save the outline of a chapter for Word or LibreOffice."""
-        start = f"{self.vm.data['name']}.odt".replace("/", "-")
-        path, _ = QFileDialog.getSaveFileName(
-            self, say("project.export"), start, say("project.odt")
+        section = self.vm.sections.chosen
+        html = self.vm.cites.document(("statements", "notes"), section)
+        self.save_document(html, self.document_name(section))
+
+    def document_name(self, section, more=""):
+        """Return a name for the file of a document.
+
+        Arguments:
+        section -- a section, or ALL
+        more -- what else goes in the name, or an empty text
+        """
+        parts = [self.vm.data["name"], more]
+        if section != ALL:
+            parts.insert(1, self.vm.sections.name(section))
+        name = " - ".join(p for p in parts if p)
+        # These can't be in the name of a file on Windows or Linux.
+        return "".join("-" if c in '\\/:*?"<>|' else c for c in name)
+
+    def save_document(self, html, name):
+        """Save a text for Word or LibreOffice.
+
+        Arguments:
+        html -- the text
+        name -- the name of the file to begin with, without its kind
+        """
+        word, office = say("project.docx"), say("project.odt")
+        path, kind = QFileDialog.getSaveFileName(
+            self, say("project.save_as"), name + ".docx", f"{word};;{office}"
         )
         if not path:
             return
-        if not path.endswith(".odt"):
-            path += ".odt"
-        document = QTextDocument()
-        document.setHtml(self.vm.outline_html())
-        kept = QTextDocumentWriter(path, b"ODF").write(document)
+        ending = ".odt" if kind == office else ".docx"
+        if path.lower().endswith((".docx", ".odt")):
+            stem, _, typed = path.rpartition(".")
+            # The kind that was chosen in the window goes before the name.
+            path = stem + (ending if kind else f".{typed.lower()}")
+        else:
+            path += ending
+        if path.endswith(".docx"):
+            kept = self.vm.cites.save_word(path, html)
+        else:
+            document = QTextDocument()
+            document.setDefaultFont(QFont("Arial", 11))
+            document.setDefaultStyleSheet(self.vm.cites.heading_sizes())
+            document.setHtml(html)
+            kept = QTextDocumentWriter(path, b"ODF").write(document)
         self.nav.tell(
             say("project.exported" if kept else "project.not_exported")
         )
