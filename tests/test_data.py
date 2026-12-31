@@ -147,7 +147,9 @@ class Data(unittest.TestCase):
         self.assertFalse((self.store.data / "versions").exists())
         stem = f"{TODAY}_Test-2_v01"
         folder = self.root / "05_Writing" / "Test-2"
-        here = sorted(str(f.relative_to(folder)) for f in folder.rglob("*.*"))
+        here = sorted(
+            f.relative_to(folder).as_posix() for f in folder.rglob("*.*")
+        )
         self.assertEqual(
             here,
             sorted(

@@ -12,6 +12,7 @@ tried before it is published. Without one, the real newest release is used.
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -108,12 +109,16 @@ def main():
     text = (ROOT / "copris" / "__init__.py").read_text("utf-8")
     version = text.split('__version__ = "')[1].split('"')[0]
 
+    for name in ("copris", "oxpecker"):  # left by an earlier trial
+        must(not (HOME / name).exists(), f"there is no folder {name} yet")
     subprocess.run([old / FIRST, "/VERYSILENT"], check=True, timeout=WAIT)
     program = HOME / "Programs/Oxpecker/Oxpecker.exe"
     must(program.exists(), "version 1.6.0 is installed")
     wait_until(lambda: runs("Oxpecker.exe"))
     subprocess.run(["taskkill", "/F", "/IM", "Oxpecker.exe"], check=False)
 
+    for name in ("Copris", "Oxpecker"):
+        shutil.rmtree(documents() / name, ignore_errors=True)
     pdf = documents() / "Oxpecker/Ecology/Smit 2014.pdf"
     pdf.parent.mkdir(parents=True, exist_ok=True)
     pdf.write_bytes(b"%PDF-1.4 a test")

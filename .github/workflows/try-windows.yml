@@ -52,8 +52,10 @@ jobs:
       - name: Update the last version for Windows with it
         shell: pwsh
         run: |
+          # As on a computer that only ever had the old version
           & "$env:LOCALAPPDATA/Programs/Copris/unins000.exe" /VERYSILENT | Out-Null
-          Start-Sleep 5
+          Start-Sleep 10
+          Remove-Item -Recurse -Force "$env:LOCALAPPDATA/copris" -ErrorAction SilentlyContinue
           git fetch --quiet --depth 1 origin tag v1.6.0
           git worktree add --quiet build/old v1.6.0
           gh release download v1.6.0 --pattern "*.exe" --dir build/old
@@ -63,5 +65,8 @@ jobs:
         if: always()
         shell: pwsh
         run: |
+          # The tests look for the reference styles where Linux has them.
+          New-Item -ItemType Directory -Force /usr/share | Out-Null
+          New-Item -ItemType Junction -Path /usr/share/citation-style-language -Target "$PWD/build/tools/csl" | Out-Null
           $env:PATH = "$PWD/build/tools/poppler;$env:PATH"
           python -m unittest -v

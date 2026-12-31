@@ -84,7 +84,9 @@ class ReaderPage(Place, QWidget):
         self.book.setVerticalScrollBarPolicy(
             Qt.ScrollBarPolicy.ScrollBarAlwaysOn
         )
-        self.book.verticalScrollBar().valueChanged.connect(self._scrolled)
+        bar = self.book.verticalScrollBar()
+        bar.valueChanged.connect(self._scrolled)
+        bar.actionTriggered.connect(self._scrolls)
         self.book.viewport().installEventFilter(self)
         # The place is saved while the person reads, so it is not lost if
         # the app or the computer stops.
@@ -303,6 +305,18 @@ class ReaderPage(Place, QWidget):
         else:
             bar.setValue(0)
         self.wide = self.book.viewport().width()
+
+    def _scrolls(self, _action):
+        """Fit the text first if someone scrolls before that was done.
+
+        Otherwise the page would jump back a moment later.
+
+        Arguments:
+        _action -- what the person does with the scroll bar
+        """
+        if self.refit.isActive():
+            self.refit.stop()
+            self._refit()
 
     def _scrolled(self, _value):
         """Remember where the person is in easy reading.
