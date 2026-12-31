@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
-from copris.model import checker, documents, review  # noqa: E402
+from copris.model import checker, documents, identify  # noqa: E402
 from copris.model.findings import Level  # noqa: E402
 from copris.model.net import NetError  # noqa: E402
 from copris.model.sources import Sources  # noqa: E402
@@ -145,24 +145,21 @@ def by_pdf(title, works, bad):
         except (ValueError, OSError):
             count["not readable"] += 1
             continue
-        doi, found = documents.article_doi(text), None
-        first = doi
-        if doi:
-            try:
-                found = sources.work(doi)
-            except NetError:
-                pass
-        shown = (found or {}).get("display_name") or ""
-        if not documents.matches_title(text, checker.clean(shown)):
-            doi, found = "", None
+        found = identify.identify(sources, path, text)
+        doi = found.doi
+        if not doi and found.choices:
+            near = [checker.doi_of(w) for w in found.choices]
+            count["asks, right one listed" if true in near else "asks, NOT listed"] += 1
+            print(f"   asks: {true} from {near}")
+            continue
         sources.retracted_among = lambda refs: []
         report = checker.check(sources, doi, None, text)
         if doi and doi.lower() != true:
             count["WRONG PAPER"] += 1
-            print(f"   wrong: is {true}, taken for {doi}")
+            print(f"   wrong: is {true} ({w['title'][:80]}), taken for {doi} ({report.title[:80]}) {report.level.name} {w['best_oa_location'].get('pdf_url')}")
         elif not doi:
             count["paper not recognised"] += 1
-            print(f"   not recognised: {true}, first DOI {first or 'none'}")
+            print(f"   not recognised: {true}, DOIs {identify.candidates(text)[:3]}, headings {identify._headings(path)[:2]}")
         elif (report.level == Level.STOP) == bad:
             count["as expected"] += 1
         else:
@@ -175,30 +172,7 @@ def main():
     """Do every group."""
     stop = lambda v: v == Level.STOP  # noqa: E731
     print("Levels:", [v.name for v in Level])
-    for name, doi in {**KNOWN, **SOUND}.items():
-        report = checker.check(sources, doi)
-        print(f"{report.level.name:8} {name}: {names(report)}")
-    print(flush=True)
     jobs = [
-        lambda: by_doi("Retracted, by DOI", updated("retraction", 80), stop),
-        lambda: by_doi(
-            "Expression of concern, by DOI",
-            updated("expression_of_concern", 25),
-            lambda v: v in (Level.SERIOUS, Level.STOP),
-        ),
-        lambda: by_doi(
-            "Correction, by DOI",
-            updated("correction", 25),
-            lambda v: v < Level.SERIOUS,
-        ),
-        lambda: by_doi(
-            "Ordinary papers, by DOI",
-            [
-                checker.doi_of(w)
-                for w in drawn("is_retracted:false,type:article", 80)
-            ],
-            lambda v: v < Level.SERIOUS,
-        ),
         lambda: by_pdf(
             "Retracted, by PDF (PLOS)",
             drawn("is_retracted:true,doi_starts_with:10.1371", 30),
@@ -212,6 +186,16 @@ def main():
         lambda: by_pdf(
             "Ordinary papers, by PDF",
             drawn("is_retracted:false,type:article,has_pdf_url:true", 60),
+            False,
+        ),
+        lambda: by_pdf(
+            "Second draw, retracted, by PDF",
+            drawn("is_retracted:true,has_pdf_url:true", 80, 5),
+            True,
+        ),
+        lambda: by_pdf(
+            "Second draw, ordinary, by PDF",
+            drawn("is_retracted:false,type:article,has_pdf_url:true", 80, 5),
             False,
         ),
     ]
