@@ -11,9 +11,10 @@ on:
 jobs:
   look:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - run: sudo apt-get install -y -q poppler-utils > /dev/null
       - name: Look up
         run: |
           set -o pipefail
