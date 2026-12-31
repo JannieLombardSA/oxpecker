@@ -90,6 +90,18 @@ class GuidedStore:
         q = "SELECT id, changed, data FROM guided ORDER BY changed DESC"
         return [(i, c, json.loads(d)) for i, c, d in self.db.execute(q)]
 
+    def delete(self, review):
+        """Delete a review with its whole record.
+
+        Arguments:
+        review -- its number
+        """
+        for table in ("guided_records", "guided_log", "guided_tried"):
+            q = f"DELETE FROM {table} WHERE review = ?"
+            self.db.execute(q, (review,))
+        self.db.execute("DELETE FROM guided WHERE id = ?", (review,))
+        self.db.commit()
+
     def load(self, review):
         """Return the content of a review.
 

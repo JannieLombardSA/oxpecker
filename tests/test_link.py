@@ -164,7 +164,7 @@ class Setup(unittest.TestCase):
                 for one in value.values():
                     look(one)
             elif isinstance(value, str) and word.search(value):
-                if len(value) < 40 and not value.endswith("."):
+                if len(value) < 40 and not value.endswith((".", "?")):
                     found.append(value)
 
         look(json.loads((ROOT / "copris/lang/en-GB.json").read_text("utf-8")))

@@ -13,6 +13,7 @@ from ..model import (
     checker,
     documents,
     download,
+    drafts,
     evidence,
     explain,
     faults,
@@ -36,8 +37,9 @@ from ..model.net import NetError, NotFound
 from ..model.sources import Sources
 from ..model.store import Store
 from ..model.system import WINDOWS, own_folder
-from ..model.words import raw, say
+from ..model.words import count, raw, say
 from .jobs import Jobs
+from .removal import Removal
 
 LOOK_EVERY = 2000  # milliseconds between looks in the Downloads folder
 WAIT_FOR = 20 * 60  # seconds to go on looking after a page was opened
@@ -83,6 +85,8 @@ class AppViewModel(QObject):
     paper_changed = pyqtSignal(str)  # the paper's key
     library_changed = pyqtSignal()
     taken_out = pyqtSignal(list)  # the papers
+    data_changed = pyqtSignal()  # by hand, in the database itself
+    document_moved = pyqtSignal(str, str)  # its old and its new path
     choices = pyqtSignal(list)  # papers that a title could mean
     opened = pyqtSignal(dict)  # a paper to show
     list_checked = pyqtSignal(list, bool)  # (paper, report) pairs, finished
@@ -206,6 +210,39 @@ class AppViewModel(QObject):
             self.store.take_out(review.paper_key(p))
             self._changed(p)
         self.taken_out.emit(papers)
+
+    def removal(self, papers):
+        """Return what goes if papers are deleted.
+
+        Arguments:
+        papers -- the paper dictionaries
+
+        Returns:
+        A Removal. A PDF outside the folder of the app is never deleted.
+        """
+        entries = [self.store.entry(review.paper_key(p)) for p in papers]
+        pdfs = [Path(e.pdf) for e in entries if e.pdf]
+        if len(papers) == 1:
+            name = papers[0]["title"]
+        else:
+            name = count("library.count", len(papers))
+        return Removal(
+            name,
+            lambda: self._forget(entries),
+            raw("remove.paper"),
+            [p for p in pdfs if self.folder in p.parents],
+        )
+
+    def _forget(self, entries):
+        """Delete what the app knows about papers.
+
+        Arguments:
+        entries -- their Entries
+        """
+        for e in entries:
+            self.store.delete(e.key, e.pdf)
+            self.paper_changed.emit(e.key)
+        self.library_changed.emit()
 
     def put_back(self, papers):
         """Undo take_out().
@@ -413,14 +450,17 @@ class AppViewModel(QObject):
 
     # ---- filing ----
     def out_of_place(self):
-        """Return the PDFs that are not where they belong, as Moves."""
+        """Return the files that are not where they belong, as Moves."""
         entries = [
             (e.key, e.paper, e.pdf) for e in self.store.library() if e.pdf
         ]
-        return filing.plan(self.folder, entries)
+        known = [path for path, _, _ in self.store.documents()]
+        return filing.plan(self.folder, entries) + drafts.plan(
+            self.folder, self.store.data, known
+        )
 
     def put_in_order(self, moves):
-        """Move PDFs to their proper place, and remember how to undo it.
+        """Move files to their proper place, and remember how to undo it.
 
         Arguments:
         moves -- from out_of_place()
@@ -431,7 +471,7 @@ class AppViewModel(QObject):
         return self._carry_out(moves, moves)
 
     def undo_order(self):
-        """Bring the PDFs back that were moved last.
+        """Bring the files back that were moved last.
 
         Returns:
         How many could not be moved.
@@ -450,20 +490,38 @@ class AppViewModel(QObject):
         How many failed.
         """
         filing.explain(self.folder)
-        failed = filing.carry_out(
-            self.folder,
-            moves,
-            lambda m: self.store.move_pdf(m.key, m.old, m.new),
-        )
+        failed = filing.carry_out(self.folder, moves, self._note_move)
+        old = [self.folder.parent / drafts.OLD_PLACE]
+        old += (self.store.data / drafts.OLD_VERSIONS).glob("*")
+        for folder in [*old, self.store.data / drafts.OLD_VERSIONS]:
+            try:
+                folder.rmdir()  # only works if there is nothing in it
+            except OSError:
+                pass  # it holds something of the person, or is gone already
         self.store.save_settings(
             filed=[
-                [m.key, m.old, m.new, m.copied]
+                [m.key, m.old, m.new, m.copied, m.kind]
                 for m in undo
                 if m not in failed
             ]
         )
         self.library_changed.emit()
         return len(failed)
+
+    def _note_move(self, move):
+        """Keep the library in step with a file that was moved.
+
+        Arguments:
+        move -- the Move
+        """
+        if move.kind == drafts.DOCUMENT:
+            title = Path(move.old).stem
+            self.store.move_document(move.old, move.new, title)
+            self.document_moved.emit(move.old, move.new)
+        elif move.kind == drafts.COPY:
+            pass  # these are found by their name
+        else:
+            self.store.move_pdf(move.key, move.old, move.new)
 
     def export_place(self, folder, parts, ending):
         """Return where something that the app writes is best saved.

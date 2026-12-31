@@ -2,12 +2,13 @@
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..model import projects, references, sections, summary
+from ..model import filing, projects, references, sections, summary
 from ..model.net import NetError
 from ..model.review import paper_key
-from ..model.words import count, say
+from ..model.words import count, raw, say
 from .citations import Citations
 from .cites_vm import CitesViewModel
+from .removal import Removal
 from .sections_vm import SectionsViewModel
 
 MINE, AI, PAPER = projects.MINE, projects.AI, projects.PAPER
@@ -34,6 +35,7 @@ class ProjectsViewModel(QObject):
         self.offers = {}  # statement -> sentences that may fit
         self.sections = SectionsViewModel(self)
         self.cites = CitesViewModel(self)
+        app.data_changed.connect(self._again)
 
     # ---- the list ----
     def names(self):
@@ -79,6 +81,29 @@ class ProjectsViewModel(QObject):
             out.append((number, data["name"], data["question"], what, when))
         return out
 
+    def removal(self, number):
+        """Return what goes if a project is deleted.
+
+        Arguments:
+        number -- its number
+
+        Returns:
+        A Removal. The papers stay in the library.
+        """
+        name = dict(self.names())[number]
+        others = [n for i, n in self.names() if i != number]
+        place = filing.own_place(
+            self.app.folder, filing.PROJECTS, name, others
+        )
+
+        def forget():
+            """Delete it. Documents that belonged to it stay."""
+            self.store.delete(number)
+            self.app.store.leave_project(number)
+            self.listed.emit()
+
+        return Removal(name, forget, raw("remove.project"), place)
+
     def close(self):
         """Leave the open project, to show the list."""
         self.id = None
@@ -106,6 +131,11 @@ class ProjectsViewModel(QObject):
         self.sections.start()
         self.cites.start()
         self.reload()
+
+    def _again(self):
+        """Read the open project again if there is one."""
+        if self.id is not None:
+            self.reload()
 
     def reload(self):
         """Read the open project again."""

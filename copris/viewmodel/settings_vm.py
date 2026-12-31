@@ -87,8 +87,8 @@ class SettingsViewModel(QObject):
 
     def ai_place(self):
         """Return where the record is saved unless the person says else."""
-        folder = self.app.export_place(["04_Exports"], [], "")
-        return str(Path(folder).parent / say("ai.file"))
+        parts = [say("ai.file")]
+        return self.app.export_place(["04_Exports"], parts, ".csv")
 
     def save_ai(self, path):
         """Save the record of the use of AI as a table.

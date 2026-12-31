@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 from ...model.words import count, say
 from ...viewmodel.projects_vm import AGAINST, FOR
 from ...viewmodel.sections_vm import ALL
+from ..removing import delete
 from ..style_picker import StylePicker
 from ..widgets import (
     Card,
@@ -99,6 +100,14 @@ class ProjectsPage(Page):
                 *([label(question)] if question else []),
                 label(about, "soft"),
                 label(when, "soft"),
+                row(
+                    button(
+                        say("project.delete"),
+                        lambda i=number: self._delete(i),
+                        "link",
+                    ),
+                    None,
+                ),
             )
             for number, name, question, about, when in self.vm.overview()
         ]
@@ -110,6 +119,15 @@ class ProjectsPage(Page):
                 empty(say("project.empty_title"), say("project.empty_text"))
             )
         self.top()
+
+    def _delete(self, number):
+        """Delete a project, if the person agrees.
+
+        Arguments:
+        number -- its number
+        """
+        if delete(self, self.vm.removal(number)):
+            self.refresh()
 
     def _create(self):
         """Start a project."""

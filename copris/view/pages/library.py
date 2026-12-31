@@ -17,6 +17,7 @@ from ...model.words import count, say
 from ...viewmodel import paper_vm
 from ...viewmodel.library_vm import WAYS
 from ..paper_card import PaperStrip
+from ..removing import delete
 from ..widgets import (
     SHOW,
     Card,
@@ -117,6 +118,7 @@ class LibraryPage(QWidget):
         self.remove = button(
             say("library.take_out"), self._take_out, "main", "out"
         )
+        self.erase = button(say("library.erase"), self._delete)
         self.bar = QFrame()
         self.bar.setProperty("role", "bar")
         self.move = MenuButton(say("library.move"))
@@ -128,7 +130,14 @@ class LibraryPage(QWidget):
         self.project.setMenu(QMenu(self))
         self.project.menu().aboutToShow.connect(self._fill_menu)
         self.bar.setLayout(
-            row(self.all, self.chosen, self.move, self.project, self.remove)
+            row(
+                self.all,
+                self.chosen,
+                self.move,
+                self.project,
+                self.erase,
+                self.remove,
+            )
         )
         self.bar.layout().setStretch(1, 1)
         self.bar.layout().setContentsMargins(28, 10, 28, 10)
@@ -191,7 +200,7 @@ class LibraryPage(QWidget):
         self.chosen.setText(
             say("library.chosen", n=n) if n else say("library.choose_help")
         )
-        for part in (self.remove, self.project, self.move):
+        for part in (self.remove, self.erase, self.project, self.move):
             part.setEnabled(bool(n))
 
     def _fill_moves(self, menu, keys=None):
@@ -251,6 +260,12 @@ class LibraryPage(QWidget):
         self.vm.ticked = set()
         self.app.take_out(papers)
         self.refresh()
+
+    def _delete(self):
+        """Delete every ticked paper, if the person agrees."""
+        if delete(self, self.app.removal(self.vm.chosen())):
+            self.vm.ticked = set()
+            self.refresh()
 
     # ---- showing ----
     def _news(self):

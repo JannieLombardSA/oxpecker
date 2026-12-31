@@ -215,6 +215,18 @@ class Store:
         """
         self._change(key, saved=0)
 
+    def delete(self, key, pdf=""):
+        """Delete everything that is known about a paper.
+
+        Arguments:
+        key -- the paper's key
+        pdf -- the path of its PDF, to forget the place in it too
+        """
+        for table in ("papers", "categories", "talks", "summaries", "cited"):
+            self.db.execute(f"DELETE FROM {table} WHERE key = ?", (key,))
+        self.db.execute("DELETE FROM reading WHERE path = ?", (pdf,))
+        self.db.commit()
+
     def settle_old(self, keep):
         """Decide about papers an older version added by itself.
 
@@ -277,6 +289,17 @@ class Store:
         self.db.execute(q, (new, old))
         self.db.commit()
 
+    def drop_pdf(self, key, path):
+        """Forget the PDF of a paper, with the text that was read from it.
+
+        Arguments:
+        key -- the paper's key
+        path -- where the PDF was
+        """
+        self._change(key, pdf="", full_text="")
+        self.db.execute("DELETE FROM reading WHERE path = ?", (path,))
+        self.db.commit()
+
     def save_judgement(self, key, data):
         """Save the person's own opinion of a paper.
 
@@ -317,6 +340,11 @@ class Store:
                     "INSERT INTO categories VALUES(?, ?)", (key, name)
                 )
         self.db.commit()
+
+    def with_pdf(self):
+        """Return every paper with a PDF, also those that were taken out."""
+        q = f"{self._SELECT} WHERE pdf > ''"
+        return [self._entry(r) for r in self.db.execute(q)]
 
     def library(self):
         """Return the papers in the library, newest first."""
@@ -460,6 +488,38 @@ class Store:
             "INSERT OR REPLACE INTO documents VALUES(?, ?, ?)",
             (str(path), datetime.now().isoformat(), json.dumps(data)),
         )
+        self.db.commit()
+
+    def move_document(self, old, new, title):
+        """Note that a document was moved. Its settings go with it.
+
+        Arguments:
+        old, new -- the paths
+        title -- what it is called, if it has no title yet
+        """
+        data = self.document(old)
+        data.setdefault("title", title)
+        q = "SELECT opened FROM documents WHERE path = ?"
+        row = self.db.execute(q, (str(old),)).fetchone()
+        when = row[0] if row else datetime.now().isoformat()
+        self.db.execute("DELETE FROM documents WHERE path = ?", (str(old),))
+        self.db.execute(
+            "INSERT OR REPLACE INTO documents VALUES(?, ?, ?)",
+            (str(new), when, json.dumps(data)),
+        )
+        self.db.commit()
+
+    def leave_project(self, project):
+        """Let the documents of a project go on without it.
+
+        Arguments:
+        project -- its number
+        """
+        for path, _, data in self.documents():
+            if data.get("project") == project:
+                q = "UPDATE documents SET data = ? WHERE path = ?"
+                text = json.dumps({**data, "project": 0})
+                self.db.execute(q, (text, path))
         self.db.commit()
 
     def forget_document(self, path):

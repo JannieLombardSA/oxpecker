@@ -156,7 +156,7 @@ class FindPage(Page):
 
     def _string(self):
         """Bring in a search string, or take this search elsewhere."""
-        form = StringForm(self, self.must.text(), self.side.text())
+        form = StringForm(self, self.app, self.must.text(), self.side.text())
         if form.exec() != form.DialogCode.Accepted:
             return
         self.must.setText(form.words[0])

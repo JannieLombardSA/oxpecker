@@ -11,14 +11,16 @@ from ..widgets import Flow, Note, Page, button, column, label, row
 class StringForm(QDialog):
     """Paste a search string, or take this one to another database."""
 
-    def __init__(self, parent, must, side):
+    def __init__(self, parent, app, must, side):
         """Make the window.
 
         Arguments:
         parent -- the window it belongs to
+        app -- the AppViewModel
         must, side -- the search words that are there now
         """
         super().__init__(parent)
+        self.app = app
         self.setWindowTitle(say("string.title"))
         self.setObjectName("page")
         self.vm, self.words = StringViewModel(must, side), None
@@ -82,8 +84,11 @@ class StringForm(QDialog):
 
     def _save(self):
         """Write the search string to a file."""
+        place = self.app.export_place(
+            ["04_Exports"], [say("string.title")], ".txt"
+        )
         path, _ = QFileDialog.getSaveFileName(
-            self, say("string.save"), say("string.file"), say("string.files")
+            self, say("string.save"), place, say("string.files")
         )
         if path:
             problem = self.vm.save(path, self.box.toPlainText())

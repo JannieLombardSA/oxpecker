@@ -2,6 +2,28 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.16.0
+
+### Added
+
+- *My data*, a page that shows everything the app keeps. *Files* shows every folder and file, what each file is and where it is on the computer. *Used by nothing* finds files that no paper or document uses, such as the PDF of a paper that was taken out of the library.
+- *Database* on the same page shows every table. Rows can be searched, saved as a table, and changed within limits. A backup is made before the first change, each change can be undone, and values that the app depends on or that are a record are locked. A change in a guided review is written in its record and mentioned in its report.
+- Backups of the library can be made and put back, and the database can be checked for damage.
+- Documents, papers, projects and reviews can be deleted. A window first shows what will be lost and names every file. Files go to the wastebasket of the computer.
+
+### Changed
+
+- Documents have a fixed place too: `05_Writing`, with one folder for each document and a date and version in its name. PDFs, finished copies and earlier versions are in the same folder. Backups are in `06_Backups`.
+- *Put my files in order* also moves documents of older versions, with their copies and earlier versions. It shows the new places first, and can be undone.
+- Every document in the folder of the app is on the list on the Write page. *Take off list* is only offered for documents from other folders, and says that the file is kept.
+- Search strings, requirements and the record of the use of AI are saved with a date and version, in `04_Exports`.
+
+### Fixed
+
+- Documents were saved in a separate folder *Writing*, outside the fixed folders, and their earlier versions in a folder that was not shown.
+- *Take off this list* did not say that the document, its copies and its earlier versions stayed on the computer.
+- Long names of files were stretched over the width of the window.
+
 ## 1.15.1
 
 ### Added

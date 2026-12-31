@@ -7,6 +7,7 @@ from .. import __version__
 from . import guided, guided_chart, review
 from .checker import short_authors
 from .evidence import PAGE, rich
+from .tables import EDITED
 from .words import count, raw, say
 
 # What a line of the record is called if an assistant from outside did it
@@ -352,6 +353,19 @@ def by_assistants(log):
     ]
 
 
+def by_hand(log):
+    """Say that values were changed in the database itself, if they were.
+
+    Arguments:
+    log -- the record of the review
+
+    Returns:
+    A list with one sentence, or an empty list.
+    """
+    n = sum(what == EDITED for _, what, _ in log)
+    return [count("report.edited", n)] if n else []
+
+
 def ai_html(log, uses):
     """Write for what artificial intelligence was used.
 
@@ -430,7 +444,9 @@ def report(data, records, log, uses=()):
             "methods",
             "".join(
                 f"<p>{rich(x)}</p>"
-                for x in methods(data, records) + by_assistants(log)
+                for x in methods(data, records)
+                + by_assistants(log)
+                + by_hand(log)
             ),
         ),
         ("ai", ai_html(log, uses)),

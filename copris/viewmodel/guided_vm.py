@@ -22,7 +22,8 @@ from ..model import topic as tp
 from ..model.guided_store import GuidedStore
 from ..model.net import NetError
 from ..model.store import now
-from ..model.words import say
+from ..model.words import raw, say
+from .removal import Removal
 
 LAST = guided.STEPS[-1]
 HAND = 1.5  # seconds in which a change is the work of an assistant
@@ -53,6 +54,7 @@ class GuidedViewModel(QObject):
         self.id, self.data, self.records = None, None, []
         self.tried = []  # the papers of the search that was just tried
         self.undo_keys = []
+        app.data_changed.connect(self._again)
 
     # ---- opening and saving ----
     def busy_with(self):
@@ -85,6 +87,29 @@ class GuidedViewModel(QObject):
         kind -- one of KINDS
         """
         self.open(self.store.create(name.strip(), kind))
+
+    def removal(self, number):
+        """Return what goes if a review is deleted.
+
+        Arguments:
+        number -- its number
+
+        Returns:
+        A Removal. The papers stay in the library.
+        """
+        names = {n: name for n, _, name, _ in self.reviews()}
+        name = names.pop(number)
+        place = filing.own_place(
+            self.app.folder, filing.REVIEWS, name, names.values()
+        )
+
+        def forget():
+            """Delete the review, and leave it if it is open."""
+            self.store.delete(number)
+            if self.id == number:
+                self.id, self.data, self.records = None, None, []
+
+        return Removal(name, forget, raw("remove.review"), place)
 
     def place_of(self, number):
         """Return how far a review is.
@@ -162,6 +187,11 @@ class GuidedViewModel(QObject):
         self.data = self.store.load(number)
         self.tried, self.undo_keys = self.store.tried(number), []
         self.reload()
+
+    def _again(self):
+        """Read the open review again if there is one."""
+        if self.id is not None:
+            self.open(self.id)
 
     def reload(self):
         """Read the papers again and tell the pages."""

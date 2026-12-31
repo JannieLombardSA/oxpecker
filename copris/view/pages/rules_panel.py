@@ -255,7 +255,7 @@ class RulesList(Page):
         path, _ = QFileDialog.getSaveFileName(
             self,
             say("rules.share"),
-            f"{self.vm.rules['name']}.json",
+            self.vm.rules_place(),
             say("rules.file"),
         )
         if path:

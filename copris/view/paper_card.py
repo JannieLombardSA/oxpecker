@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
 
 from ..model.words import say
 from ..viewmodel import paper_vm
+from .removing import delete
 from .widgets import (
     Button,
     Card,
@@ -358,3 +359,6 @@ class PaperStrip(PaperCard):
         self.on_move(menu.addMenu(say("library.move")), [self.key])
         menu.addSeparator()
         menu.addAction(say("card.remove"), lambda: self.app.take_out([p]))
+        menu.addAction(
+            say("library.delete"), lambda: delete(self, self.app.removal([p]))
+        )

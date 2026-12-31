@@ -316,7 +316,9 @@ class SearchStep(Step):
 
     def _string(self):
         """Bring in a search string, or take this search elsewhere."""
-        form = StringForm(self, self.must.text(), self.side.text())
+        form = StringForm(
+            self, self.vm.app, self.must.text(), self.side.text()
+        )
         if form.exec() == form.DialogCode.Accepted:
             self.must.setText(form.words[0])
             self.side.setText(form.words[1])

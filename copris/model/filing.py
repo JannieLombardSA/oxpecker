@@ -6,6 +6,8 @@
     02_Projects/Insects/2026-12-30_Insects_Notes_Taxonomy_v01.docx
     03_Reviews/Black-rhino/2026-12-30_Black-rhino_v01/...
     04_Exports/2026-12-30_Library_v01.ris
+    05_Writing/Bush-clearing/2026-12-31_Bush-clearing_v01.docx
+    06_Backups/2026-12-31_Library_v01.db
 
 A name has no spaces or special signs, starts with what the file is sorted
 by, writes dates as year-month-day, and says enough without its folder. This
@@ -25,11 +27,13 @@ from .review import document
 from .words import say
 
 README = "00_README.txt"
-LITERATURE, PROJECTS, REVIEWS, EXPORTS = (
+LITERATURE, PROJECTS, REVIEWS, EXPORTS, WRITING, BACKUPS = (
     "01_Literature",
     "02_Projects",
     "03_Reviews",
     "04_Exports",
+    "05_Writing",
+    "06_Backups",
 )
 _KINDS = {
     "thesis": "02_Theses",
@@ -45,10 +49,11 @@ TITLE, NAME = 60, 40  # the most letters of a title, and of another name
 class Move:
     """A file that goes to its proper place."""
 
-    key: str  # of the paper
+    key: str  # of the paper, or an empty text
     old: str
     new: str
     copied: bool = False  # True if the first file stays where it is
+    kind: str = "paper"  # or one of the kinds in drafts.py
 
 
 def clean(text, most=NAME):
@@ -120,6 +125,26 @@ def place_of(root, paper):
     """
     folder = _KINDS.get(document(paper), _ARTICLES)
     return Path(root) / LITERATURE / folder / file_name(paper)
+
+
+def own_place(root, folder, name, others):
+    """Return the folder of a project or review, if it is only for that one.
+
+    Arguments:
+    root -- the folder of the app
+    folder -- PROJECTS or REVIEWS
+    name -- what it is called
+    others -- the names of the others, which can share a folder with it
+
+    Returns:
+    A list with the folder, or an empty list if there is none, or if another
+    one uses it too.
+    """
+    own = clean(name)
+    place = Path(root) / folder / own
+    # Windows sees "Diet" and "diet" as one folder.
+    shared = own.lower() in (clean(o).lower() for o in others)
+    return [place] if own and place.is_dir() and not shared else []
 
 
 def free(path):
@@ -230,7 +255,7 @@ def carry_out(root, moves, done):
             continue
         done(m)
         if not m.copied:
-            _drop_empty(root, Path(m.old).parent)
+            drop_empty(root, Path(m.old).parent)
     return failed
 
 
@@ -241,10 +266,14 @@ def back(moves):
     moves -- the moves that were done. Copies are left out: the first file
         never left its place.
     """
-    return [Move(m.key, m.new, m.old) for m in reversed(moves) if not m.copied]
+    return [
+        Move(m.key, m.new, m.old, kind=m.kind)
+        for m in reversed(moves)
+        if not m.copied
+    ]
 
 
-def _drop_empty(root, folder):
+def drop_empty(root, folder):
     """Take folders away that became empty.
 
     Arguments:

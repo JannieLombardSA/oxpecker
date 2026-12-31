@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 from ...model.words import say
 from ...viewmodel.guided_vm import KINDS, LAST, MAP
 from .. import theme
+from ..removing import delete
 from ..widgets import (
     EDGES,
     FORM,
@@ -171,9 +172,26 @@ class StartPage(Page):
                     label(title, "heading"),
                     row(Meter(i, of, 160), label(f"{step}: {name}"), None),
                     label(f"{kind}. {when}", "soft"),
-                    row(go, None),
+                    row(
+                        go,
+                        button(
+                            say("guided.delete"),
+                            lambda n=number: self._delete(n),
+                            "link",
+                        ),
+                        None,
+                    ),
                 )
             )
+
+    def _delete(self, number):
+        """Delete a review, if the person agrees.
+
+        Arguments:
+        number -- its number
+        """
+        if delete(self, self.vm.removal(number)):
+            self.refresh()
 
 
 class ReviewPage(QWidget):

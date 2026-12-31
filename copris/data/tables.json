@@ -1,0 +1,71 @@
+{
+  "about": "What the page with the data shows of each table, and what may be changed there. show: names of columns and where they are, such as paper.title for the title inside the column paper, or in which other table (of) they are found. locked: columns, or parts of them, that the app works out or finds a row by. choices: the only values that are allowed. row: rows may be deleted one by one.",
+  "papers": {
+    "show": {"title": "paper.title", "year": "paper.year", "journal": "paper.journal", "saved": "saved", "added": "added", "checked": "checked", "pdf": "pdf", "key": "key"},
+    "locked": ["key", "report", "full_text", "pdf", "added", "checked", "paper.id", "paper.doi", "paper.status", "paper.sources", "paper.pdfs", "paper.free", "paper.cited"],
+    "choices": {"saved": [0, 1]},
+    "row": false
+  },
+  "categories": {
+    "show": {"title": {"of": "papers", "where": "key", "is": "key", "show": "paper.title"}, "category": "name", "key": "key"},
+    "locked": ["key"], "choices": {}, "row": true
+  },
+  "summaries": {
+    "show": {"title": {"of": "papers", "where": "key", "is": "key", "show": "paper.title"}, "content": "data", "key": "key"},
+    "locked": ["key", "data"], "choices": {}, "row": true
+  },
+  "talks": {
+    "show": {"title": {"of": "papers", "where": "key", "is": "key", "show": "paper.title"}, "content": "data", "key": "key"},
+    "locked": ["key", "data"], "choices": {}, "row": true
+  },
+  "cited": {
+    "show": {"title": {"of": "papers", "where": "key", "is": "key", "show": "paper.title"}, "content": "data", "key": "key"},
+    "locked": ["key", "data"], "choices": {}, "row": true
+  },
+  "projects": {
+    "show": {"name": "data.name", "question": "data.question", "changed": "changed", "number": "id"},
+    "locked": ["id", "changed", "data.notes.*.id", "data.notes.*.key", "data.statements.*.id", "data.sections.*.id", "data.paper_sections", "data.kept", "data.style"],
+    "choices": {}, "row": false
+  },
+  "project_papers": {
+    "show": {"project": {"of": "projects", "where": "id", "is": "project", "show": "data.name"}, "title": "paper.title", "year": "paper.year", "added": "added", "key": "key"},
+    "locked": ["project", "key", "added", "paper", "facts.id", "facts.type", "facts.DOI"],
+    "choices": {}, "row": false
+  },
+  "documents": {
+    "show": {"title": "data.title", "file": "path", "opened": "opened"},
+    "locked": ["path", "opened", "data.project", "data.style"],
+    "choices": {}, "row": false
+  },
+  "guided": {
+    "show": {"name": "data.name", "changed": "changed", "number": "id"},
+    "locked": ["id", "changed", "data"],
+    "choices": {}, "row": false
+  },
+  "guided_records": {
+    "show": {"review": {"of": "guided", "where": "id", "is": "review", "show": "data.name"}, "title": "paper.title", "year": "paper.year", "first": "first", "second": "second", "final": "final", "key": "key"},
+    "locked": ["review", "key", "paper.id", "paper.doi", "paper.status", "paper.sources", "paper.pdfs", "paper.free", "paper.cited", "judge"],
+    "choices": {"first": ["", "keep", "out", "unsure"], "second": ["", "keep", "out", "unsure"], "final": ["", "in", "out", "no_copy"]},
+    "row": false
+  },
+  "guided_log": {
+    "show": {"review": {"of": "guided", "where": "id", "is": "review", "show": "data.name"}, "at": "at", "what": "what", "detail": "detail"},
+    "locked": ["review", "at", "what", "detail"], "choices": {}, "row": false
+  },
+  "guided_tried": {
+    "show": {"review": {"of": "guided", "where": "id", "is": "review", "show": "data.name"}, "content": "papers"},
+    "locked": ["review", "papers"], "choices": {}, "row": true
+  },
+  "reviews": {
+    "show": {"search": "topic", "made": "made", "content": "data"},
+    "locked": ["topic", "made", "data"], "choices": {}, "row": true
+  },
+  "reading": {
+    "show": {"file": "path", "page": "page", "place": "spot"},
+    "locked": ["path", "spot"], "choices": {}, "row": true
+  },
+  "ai_uses": {
+    "show": {"at": "at", "title": "title", "what": "what", "by": "by", "detail": "detail", "key": "key"},
+    "locked": ["at", "key", "title", "what", "by", "detail"], "choices": {}, "row": false
+  }
+}

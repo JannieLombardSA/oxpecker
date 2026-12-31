@@ -26,6 +26,7 @@ from . import theme
 from .hands import Hands
 from .link_bar import LinkBar
 from .pages.browser import BrowserPage
+from .pages.data import DataPage
 from .pages.find import FindPage
 from .pages.guided import GuidedPage
 from .pages.home import HomePage
@@ -49,6 +50,7 @@ MENU = (
     ("write", WritePage),
     ("guided", GuidedPage),
     ("learn", LearnPage),
+    ("data", DataPage),
     ("settings", SettingsPage),
 )
 _ICONS = {
@@ -124,7 +126,7 @@ class MainWindow(QMainWindow):
         """Let the keyboard do what the mouse can: go to a page, or leave."""
         for i, (name, _) in enumerate(MENU):
             QShortcut(
-                QKeySequence(f"Ctrl+{i + 1}"),
+                QKeySequence(f"Ctrl+{(i + 1) % 10}"),  # the tenth is Ctrl+0
                 self,
                 activated=lambda n=name: self.go(n),
             )
@@ -184,7 +186,7 @@ class MainWindow(QMainWindow):
         self.brand.setVisible(wide)
         for name, one in self.buttons.items():
             one.setText(say(f"nav.{name}") if wide else "")
-            keys = f"Ctrl+{list(self.buttons).index(name) + 1}"
+            keys = f"Ctrl+{(list(self.buttons).index(name) + 1) % 10}"
             words = {"name": say(f"nav.{name}"), "keys": keys}
             one.setToolTip(say("nav.tip", **words))
             one.setAccessibleName(words["name"])
@@ -386,9 +388,20 @@ class MainWindow(QMainWindow):
         test -- True for a fresh copy of the library, in which anything can
             be tried
         """
+        self._start([TEST_WORDS[1]] if test else [])
+
+    def start_again(self):
+        """Start again with the library that is open now."""
+        self._start([TEST_WORDS[0]] if self.link.is_test else [])
+
+    def _start(self, words):
+        """Close the app and start it again.
+
+        Arguments:
+        words -- what to add to the command, about the test library
+        """
         given = [a for a in sys.orig_argv[1:] if a not in TEST_WORDS]
-        if test:
-            given.append(TEST_WORDS[1])
+        given += words
         self.close()
         if sys.platform == "win32":
             subprocess.Popen([sys.executable, *given])

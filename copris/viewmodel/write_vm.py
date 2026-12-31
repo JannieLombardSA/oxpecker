@@ -5,9 +5,7 @@ and which citations are in the text. This class writes the citations and the
 reference list, and saves the document.
 """
 
-import hashlib
 import json
-import re
 import shutil
 import subprocess
 import tempfile
@@ -16,12 +14,20 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
-from ..model import criteria, latin, manuscript, references
+from ..model import (
+    criteria,
+    drafts,
+    filing,
+    latin,
+    manuscript,
+    references,
+)
 from ..model.checker import short_authors
 from ..model.review import paper_key
 from ..model.system import QUIET, WINDOWS
 from ..model.words import count, say
 from .citations import Citations
+from .removal import Removal
 
 SAVE_AFTER = 3000  # milliseconds without typing
 KEPT = 20  # earlier versions of each document
@@ -29,7 +35,6 @@ APART = timedelta(minutes=30)  # between two versions
 OFFICES = ("soffice", "libreoffice")
 # LibreOffice on Windows is not on the path.
 WINDOWS_OFFICE = "C:/Program Files/LibreOffice/program/soffice.exe"
-_NOT_IN_NAMES = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 
 
 def office():
@@ -85,12 +90,14 @@ class WriteViewModel(QObject):
         self.fill_list = False  # True until a new list has its sources
         self.timer = QTimer(self, singleShot=True, interval=SAVE_AFTER)
         self.timer.timeout.connect(self.save)
+        app.document_moved.connect(self._moved)
+        app.data_changed.connect(self._again)
 
     # ---- which document ----
     @property
     def folder(self):
-        """Return the folder for new documents, next to that for PDFs."""
-        return self.app.folder.parent / say("write.folder")
+        """Return the folder for documents, one of the fixed ones."""
+        return drafts.place(self.app.folder)
 
     @property
     def is_open(self):
@@ -99,21 +106,69 @@ class WriteViewModel(QObject):
 
     @property
     def name(self):
-        """Return the name of the document without its ending."""
-        return self.path.stem if self.path else ""
+        """Return what the document is called."""
+        return self.facts.get("title") or self.path.stem if self.path else ""
 
     def documents(self):
-        """Return the documents that were open before.
+        """Return every document, the last one first.
 
         Returns:
-        A list of (path, name, folder, when, True if it is still there).
+        A list of (path, name, when, True if it is still there, True if it
+        is in the folder of the app). A document in that folder is always
+        listed, so nothing can be there without being seen.
         """
-        out = []
-        for path, when, _ in self.app.store.documents():
+        root = self.app.folder
+        out, known = [], set()
+        found = drafts.found(root)
+        for path, when, facts in self.app.store.documents():
             p = Path(path)
-            there = p.is_file()
-            out.append((p, p.stem, str(p.parent), when[:16], there))
-        return [(p, n, f, w.replace("T", " "), t) for p, n, f, w, t in out]
+            known.add(p)
+            name = facts.get("title") or p.stem
+            ours = p in found or drafts.is_filed(root, p)
+            out.append((p, name, when[:16], p.is_file(), ours))
+        for p in found:
+            if p not in known:
+                when = datetime.fromtimestamp(p.stat().st_mtime).isoformat()
+                out.append((p, p.stem, when[:16], True, True))
+        out.sort(key=lambda d: d[2], reverse=True)
+        return [(p, n, w.replace("T", " "), t, o) for p, n, w, t, o in out]
+
+    def old_ones(self):
+        """Return how many documents are still in the place used before."""
+        return len(drafts.old_ones(self.app.folder))
+
+    def removal(self, path):
+        """Return what goes if a document is deleted.
+
+        Arguments:
+        path -- the document
+
+        Returns:
+        A Removal with the document, its copies and its earlier versions.
+        """
+        root, path = self.app.folder, Path(path)
+        facts = self.app.store.document(path)
+        older = [f for _, f in self._versions(path)]
+        copies = drafts.copies(root, path)
+        lost = [say("remove.text")]
+        if copies:
+            lost.append(count("remove.copies", len(copies)))
+        if older:
+            lost.append(count("remove.versions", len(older)))
+
+        def forget():
+            """Take it off the list, and its empty folders away."""
+            for folder in {f.parent for f in [path, *older]}:
+                if folder.is_dir():
+                    filing.drop_empty(root, folder)
+            self.forget(path)
+
+        return Removal(
+            facts.get("title") or path.stem,
+            forget,
+            lost,
+            [path, *copies, *older],
+        )
 
     def create(self, title, kind, project=0):
         """Make a new document and open it.
@@ -123,31 +178,40 @@ class WriteViewModel(QObject):
         kind -- one of the names in "write.kinds"
         project -- the number of the project it belongs to, or 0
         """
-        name = _NOT_IN_NAMES.sub(" ", title).strip(" .")[:80]
-        folder = self.folder
-        folder.mkdir(parents=True, exist_ok=True)
-        path = self._free(folder / f"{name or say('write.untitled')}.docx")
+        path = drafts.new_path(self.app.folder, title)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        filing.explain(self.app.folder)
         path.write_bytes(manuscript.new(title, kind))
         style = references.START
         if project:
             style = self.projects.store.load(project)["style"]
         self.app.store.save_document(
-            path, {"style": style, "project": project}
+            path,
+            {
+                "title": title.strip() or say("write.untitled"),
+                "style": style,
+                "project": project,
+            },
         )
         self.open(path)
 
-    @staticmethod
-    def _free(path):
-        """Return a file name that is not in use.
+    def _again(self):
+        """Read the settings of the open document again."""
+        if self.path:
+            self.facts.update(self.app.store.document(self.path))
+            self.news.emit()
+
+    def _moved(self, old, new):
+        """Go on with a document that was moved while it is open.
 
         Arguments:
-        path -- the name that is wanted
+        old, new -- its paths
         """
-        free, n = path, 2
-        while free.exists():
-            free = path.with_name(f"{path.stem} ({n}){path.suffix}")
-            n += 1
-        return free
+        if self.path == Path(old):
+            self.path = Path(new)
+            self.facts = self.app.store.document(new)
+            self.stamp = self._stamp()
+            self.news.emit()
 
     def open(self, path):
         """Open a document. "changed" follows.
@@ -255,7 +319,7 @@ class WriteViewModel(QObject):
         now = self._stamp()
         if now and now != self.stamp:
             # Another program changed the file. Neither version may be lost.
-            self.path = self._free(self.path)
+            self.path = drafts.next_path(self.path)
             self._remember()
             self.problem.emit(say("write.changed_outside", name=self.name))
             self.changed_name()
@@ -271,16 +335,17 @@ class WriteViewModel(QObject):
         """Tell the page that the document has another name now."""
         self.news.emit()
 
-    @property
-    def versions_folder(self):
-        """Return where the earlier versions of this document are."""
-        code = hashlib.sha256(str(self.path).encode()).hexdigest()[:8]
-        return self.app.store.data / "versions" / f"{self.name}-{code}"
+    def _versions(self, path):
+        """Return the earlier versions of a document.
+
+        Arguments:
+        path -- the document
+        """
+        return drafts.versions(self.app.folder, self.app.store.data, path)
 
     def versions(self):
         """Return the earlier versions, newest first, as (when, file)."""
-        files = sorted(self.versions_folder.glob("*.docx"), reverse=True)
-        return [(datetime.strptime(f.stem, "%Y%m%d-%H%M%S"), f) for f in files]
+        return self._versions(self.path)
 
     def _keep_version(self):
         """Keep a copy now and then, so that a mistake can be undone."""
@@ -289,9 +354,9 @@ class WriteViewModel(QObject):
             return
         if have and have[0][1].read_bytes() == self.data:
             return
-        folder = self.versions_folder
-        folder.mkdir(parents=True, exist_ok=True)
-        (folder / f"{now:%Y%m%d-%H%M%S}.docx").write_bytes(self.data)
+        file = drafts.version_path(self.app.folder, self.path, now)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(self.data)
         for _, old in have[KEPT - 1 :]:
             old.unlink()
 
@@ -301,7 +366,7 @@ class WriteViewModel(QObject):
         Arguments:
         file -- one of versions()
         """
-        path = self._free(self.path)
+        path = drafts.next_path(self.path)
         shutil.copyfile(file, path)
         self.app.store.save_document(path, self.facts)
         self.open(path)
@@ -594,6 +659,11 @@ class WriteViewModel(QObject):
             return str(e)
         return ""
 
+    def rules_place(self):
+        """Return where the chosen requirements are best saved."""
+        parts = [say("rules.file_name"), self.rules["name"]]
+        return self.app.export_place(["04_Exports"], parts, ".json")
+
     def share_rules(self, path):
         """Write the chosen requirements to a file for someone else.
 
@@ -716,8 +786,7 @@ class WriteViewModel(QObject):
         Returns:
         The file, or None if it could not be written.
         """
-        name = say("write.finished_name", name=self.path.stem)
-        path = self._free(self.path.with_name(f"{name}.docx"))
+        path = drafts.finished_path(self.path)
         try:
             path.write_bytes(manuscript.finished(self.data))
         except (OSError, ValueError) as e:

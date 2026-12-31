@@ -24,6 +24,7 @@ from PyQt6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSpinBox,
+    QTableView,
     QVBoxLayout,
     QWidget,
 )
@@ -91,7 +92,9 @@ class Text(QLabel):
         plain = self.property("role") in (None, "", "soft", "reading", "quote")
         room = event.size().width()
         long = self.fontMetrics().horizontalAdvance(self.text()) > room
-        running = long and room > COLUMN
+        # A path or an address has hardly any spaces to share the room.
+        words = self.text().count(" ") > 4
+        running = long and words and room > COLUMN
         sides = Qt.AlignmentFlag
         side = sides.AlignJustify if plain and running else sides.AlignLeft
         if not self.alignment() & side:
@@ -352,6 +355,26 @@ def replace(layout, old, new):
     layout.replaceWidget(old, new)
     old.hide()
     old.deleteLater()
+
+
+def table_view():
+    """Make a table for looking: whole rows are chosen, nothing is typed.
+
+    Returns:
+    A QTableView without a model.
+    """
+    out = QTableView()
+    out.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
+    out.setSelectionMode(QTableView.SelectionMode.SingleSelection)
+    out.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
+    out.setTabKeyNavigation(False)  # Tab goes on to the next button
+    out.setWordWrap(False)
+    out.setShowGrid(False)
+    out.setAlternatingRowColors(True)
+    out.verticalHeader().setDefaultSectionSize(32)
+    left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+    out.horizontalHeader().setDefaultAlignment(left)
+    return out
 
 
 def open_folder(folder):

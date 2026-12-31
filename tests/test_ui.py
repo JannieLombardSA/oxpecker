@@ -822,7 +822,7 @@ class Windows(unittest.TestCase):
         """A search string from Scopus fills in the search."""
         self.w.go("find")
         find = self.w.pages["find"]
-        form = StringForm(find, "lion", "diet")
+        form = StringForm(find, self.app, "lion", "diet")
         self.assertIn('"lion"', form.box.toPlainText())
         form.box.setPlainText("(lion OR")
         form._use()

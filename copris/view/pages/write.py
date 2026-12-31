@@ -1,5 +1,6 @@
 """VIEW: the page for writing a document."""
 
+from functools import partial
 from html import escape
 from pathlib import Path
 
@@ -19,11 +20,12 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from ...model.words import raw, say
+from ...model.words import count, raw, say
 from ...viewmodel import light_vm
 from ...viewmodel.write_vm import WriteViewModel, office
 from ..editor_view import EditorView
 from ..light_view import LightView
+from ..removing import delete
 from ..second_screen import SecondScreen
 from ..widgets import (
     Card,
@@ -124,13 +126,27 @@ class Documents(Page):
         """Show the documents, the last one first."""
         clear(self.list)
         documents = self.vm.documents()
+        old = self.vm.old_ones()
+        if old:
+            go = button(
+                say("filing.go"),
+                lambda: self.page.nav.settings("files"),
+                "",
+                "library",
+            )
+            self.list.addWidget(
+                Card(label(count("write.old_place", old)), row(go, None))
+            )
         if documents:
             self.list.addWidget(label(say("write.yours"), "heading"))
-        for path, name, folder, when, there in documents:
+        for path, name, when, there, ours in documents:
             card = Card(
                 label(name, "strong"),
-                label(say("write.last", when=when, folder=folder), "soft"),
+                label(say("write.last", when=when), "soft"),
+                label(str(path), "soft", wide=True),
             )
+            if there and not ours:
+                card.box.addWidget(label(say("write.elsewhere"), "soft"))
             card.box.setSpacing(4)
             if there:
                 go = button(
@@ -141,11 +157,24 @@ class Documents(Page):
                 )
             else:
                 go = label(say("write.gone"), "warn")
-            off = button(
-                say("write.forget"), lambda p=path: self.vm.forget(p), "link"
-            )
-            card.box.addLayout(Flow(go, off))
+            line = Flow(go)
+            # One in the folder of the app would only be hidden by this.
+            if not (there and ours):
+                forget = partial(self.vm.forget, path)
+                line.addWidget(button(say("write.forget"), forget, "link"))
+            if there:
+                erase = partial(self._delete, path)
+                line.addWidget(button(say("write.delete"), erase, "link"))
+            card.box.addLayout(line)
             self.list.addWidget(card)
+
+    def _delete(self, path):
+        """Delete a document, if the person agrees.
+
+        Arguments:
+        path -- the document
+        """
+        delete(self, self.vm.removal(path))
 
 
 class WritePage(QWidget):

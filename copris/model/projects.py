@@ -114,6 +114,17 @@ class ProjectStore:
         )
         self.db.commit()
 
+    def delete(self, number):
+        """Delete a project. Its papers stay in the library.
+
+        Arguments:
+        number -- its number
+        """
+        q = "DELETE FROM project_papers WHERE project = ?"
+        self.db.execute(q, (number,))
+        self.db.execute("DELETE FROM projects WHERE id = ?", (number,))
+        self.db.commit()
+
     # ---- papers ----
     def papers(self, number):
         """Return the papers of a project, in the order they were added.
