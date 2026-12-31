@@ -15,6 +15,7 @@ from .words import LANGUAGE, load, say
 LONGEST = 1500  # characters of highlighted text that are explained
 # Numbers that every researcher uses, such as the 0.05 limit
 COMMON = {"0.05", "95", "100", "1", "2", "0"}
+_FORMULA = re.compile(r"\$([^$\n]{1,40})\$")  # "$P < 0.05$"
 _END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\u201c\"(])")
 _SPELT = re.compile(r"\b(?:zero|nought|oh) point\b", re.I)
 MOST = 4  # glossary entries shown for one piece of text
@@ -103,9 +104,10 @@ def _plain(text, allowed):
     The paragraph, without the sentences that have a number of their own.
     "Usually less than 0.5" for a p-value would teach something wrong.
     """
+    text = _FORMULA.sub(r"\1", text.replace("**", ""))
     kept = [
         s
-        for s in _END.split(" ".join(text.replace("**", "").split()))
+        for s in _END.split(" ".join(text.split()))
         if numbers_in(s) <= allowed and not _SPELT.search(s)
     ]
     return " ".join(kept)
