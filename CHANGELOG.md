@@ -2,6 +2,19 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.18.1
+
+### In short
+
+- The language model also starts on computers with a small graphics card.
+
+### Fixed
+
+- On Linux, the new language model did not start if it could not be placed on the graphics card as a whole. The engine of Ubuntu 26.04 stops if this model is divided between the card and the processor. Now the largest table of the model stays in the ordinary memory, so that it needs less than half of the room on the card. If the card still cannot be used, the processor takes over.
+- If the graphics card gives up while an answer is being written, the question is asked once more without it.
+- In *Easy reading*, the text could jump back once if someone scrolled at the moment that it got a new width.
+- An explanation could show the signs of a formula, such as `$0.05$`.
+
 ## 1.18.0
 
 ### In short
@@ -39,7 +52,7 @@ All notable changes to Copris are recorded in this file. The app was called Oxpe
 - If several background tasks failed, only the last problem was shown.
 - The self-test and the installation of the engine had no time limit.
 - On Windows, the folder with the library kept its old name after an update from Oxpecker.
-- In *Easy reading*, the text could jump back once if someone scrolled at the moment that it got a new width. (Windows; for Linux in the next version)
+- On Windows, the text in *Easy reading* could jump back once if someone scrolled at the moment that it got a new width. For Linux this is repaired in 1.18.1.
 
 ### For developers
 

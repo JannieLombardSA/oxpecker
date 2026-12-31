@@ -2,10 +2,13 @@
 
 import json
 import os
+import sys
+import tempfile
 import threading
 import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
@@ -16,6 +19,7 @@ from PyQt6.QtWidgets import QApplication
 
 import copris.__main__ as program
 from copris.model import (
+    assistant,
     checker,
     explain,
     feedback,
@@ -364,6 +368,76 @@ class Quick(unittest.TestCase):
         self.assertEqual(
             got, "The p-value is 0.146. Usually 0.05 is the limit."
         )
+
+
+ENGINE = """#!{python}
+import json, os, sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+print("way:", *sys.argv)
+if "--override-tensor" in sys.argv and {at_once}:
+    sys.exit("the card is full")
+class Hear(BaseHTTPRequestHandler):
+    def log_message(self, *_): pass
+    def give(self, text):
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(text.encode())
+    def do_GET(self): self.give('{{"status": "ok"}}')
+    def do_POST(self):
+        self.rfile.read(int(self.headers["Content-Length"]))
+        if "--override-tensor" in sys.argv:
+            os._exit(1)
+        said = json.dumps({{"choices": [{{"delta": {{"content": "Yes."}}}}]}})
+        self.give("data: " + said + "\\n\\ndata: [DONE]\\n\\n")
+port = int(sys.argv[sys.argv.index("--port") + 1])
+HTTPServer(("127.0.0.1", port), Hear).serve_forever()
+"""
+
+
+@unittest.skipIf(sys.platform == "win32", "the stand-in is a script")
+class SmallCard(unittest.TestCase):
+    """The model also answers if the graphics card can't hold it."""
+
+    def answer(self, at_once):
+        """Ask an engine that fails on the card.
+
+        Arguments:
+        at_once -- True if it fails when it starts, False if it fails when
+            it has to work
+
+        Returns:
+        The Helper and its answer.
+        """
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        place = Path(folder.name)
+        engine = place / assistant.ENGINE
+        engine.write_text(
+            ENGINE.format(python=sys.executable, at_once=at_once)
+        )
+        engine.chmod(0o755)
+        helper = assistant.Helper(place / assistant.NAME)
+        self.addCleanup(helper.stop)
+        with mock.patch.object(
+            assistant, "program", lambda _name: str(engine)
+        ):
+            return helper, helper.ask("rules", "task")
+
+    def test_it_goes_on_without_the_card(self):
+        """The processor takes over, and the reason is kept."""
+        for at_once in (True, False):
+            helper, said = self.answer(at_once)
+            self.assertEqual(said, "Yes.")
+            self.assertEqual(helper.ways, [assistant.NO_CARD])
+            before = helper.log.with_name("engine-before.log")
+            self.assertTrue(before.exists())
+
+    def test_dividing_gemma(self):
+        """Gemma 4 is never divided: the engine of Ubuntu can't do that."""
+        ways = assistant.Helper(Path("x") / assistant.NAME).ways
+        self.assertNotIn(assistant.PART, ways)
+        ways = assistant.Helper(Path("x") / "Qwen3.5-4B-Q4_K_M.gguf").ways
+        self.assertIn(assistant.PART, ways)
 
 
 class Start(unittest.TestCase):

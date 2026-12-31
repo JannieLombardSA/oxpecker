@@ -71,7 +71,12 @@ def _ask_engine():
         [found, "--help"], capture_output=True, timeout=PATIENCE, **QUIET
     )
     known = (done.stdout + done.stderr).decode("utf-8", "replace")
-    wanted = {**assistant.ALL_ELSE, **assistant.WHOLE}
+    wanted = {
+        **assistant.OPTIONS,
+        **assistant.WHOLE,
+        **assistant.PART,
+        **assistant.NO_CARD,
+    }
     missing = [o for o in wanted if o not in known]
     _must(not missing, missing)
 

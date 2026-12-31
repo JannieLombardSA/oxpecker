@@ -71,11 +71,19 @@ OPTIONS = {
     "--offline": "",
 }
 
-# The whole model on the graphics card is twice as quick as a part of it. If
-# it does not fit, as much as fits goes there, with 512 MB to spare.
-WHOLE = {"--gpu-layers": "99", "--fit": "off"}
+# The whole model on the graphics card is twice as quick as a part of it. The
+# table of word parts of Gemma 4 (1.4 GB) stays in the ordinary memory: it is
+# only looked up, and would fill a small card.
+WHOLE = {
+    "--gpu-layers": "99",
+    "--fit": "off",
+    "--override-tensor": "per_layer_token_embd=CPU",
+}
+# As much as fits goes on the card, with 512 MB to spare. The engine of
+# Ubuntu 26.04 crashes if Gemma 4 is divided like this (llama.cpp #21730).
 PART = {"--fit": "on", "--fit-target": "512"}
-ALL_ELSE = {**OPTIONS, **PART}
+# Only the processor. This works on every computer, but takes longer.
+NO_CARD = {"--device": "none"}
 
 
 def has_engine() -> bool:
@@ -204,6 +212,9 @@ class Helper:
         # A new password each time, so no web page or other person on this
         # computer can use the engine.
         self.password = secrets.token_hex(16)
+        # The ways to start, best first. One that failed is not tried again.
+        is_whole = Path(model).name == NAME
+        self.ways = [WHOLE, NO_CARD] if is_whole else [WHOLE, PART, NO_CARD]
         atexit.register(self.stop)
 
     def _ask(self, path: str, body: Any = None, timeout: float = 5) -> Any:
@@ -232,9 +243,27 @@ class Helper:
         with self.starting:  # two tasks can need it at the same moment
             if self.process and self.process.poll() is None:
                 return
-            if self._run({**OPTIONS, **WHOLE}) or self._run(ALL_ELSE):
+            while not self._run({**OPTIONS, **self.ways[0]}):
+                if not self._next_way():
+                    break
+            else:
                 return
         raise NetError(say("helper.no_start", log=str(self.log)))
+
+    def _next_way(self) -> bool:
+        """Give up the way to start that failed, and keep its log.
+
+        Returns:
+        False if there is no other way.
+        """
+        if len(self.ways) < 2:
+            return False
+        self.ways.pop(0)
+        try:
+            self.log.replace(self.log.with_name("engine-before.log"))
+        except OSError:
+            pass  # it only helps to find out why
+        return True
 
     def _run(self, options: dict[str, str]) -> bool:
         """Start the engine with these options.
@@ -296,7 +325,6 @@ class Helper:
         Returns:
         The answer as text.
         """
-        self.start()
         body = {
             "messages": [
                 {"role": "system", "content": rules},
@@ -308,8 +336,7 @@ class Helper:
             "max_tokens": LONGEST_ANSWER,
         }
         try:
-            with self._ask("/v1/chat/completions", body, ANSWER_WAIT) as r:
-                return listen(r, _pick, told, stopped)
+            return self._answer(body, told, stopped)
         except (
             OSError,
             ValueError,
@@ -317,6 +344,34 @@ class Helper:
             http.client.HTTPException,
         ) as e:
             raise NetError(say("helper.broken", why=str(e))) from None
+
+    def _answer(
+        self,
+        body: dict[str, Any],
+        told: Told | None,
+        stopped: Asked | None,
+    ) -> str:
+        """Send a task, and once more if the graphics card gave up.
+
+        Arguments:
+        body -- the task
+        told, stopped -- as in ask()
+
+        Returns:
+        The answer as text.
+        """
+        while True:
+            self.start()
+            running = self.process
+            try:
+                with self._ask("/v1/chat/completions", body, ANSWER_WAIT) as r:
+                    return listen(r, _pick, told, stopped)
+            except (OSError, http.client.HTTPException):
+                # A card can be full only once it has to work.
+                if running and running.poll() is None:
+                    raise  # the engine still runs: something else is wrong
+                if not self._next_way():
+                    raise
 
     def stop(self) -> None:
         """Stop the engine and free the memory of the graphics card."""
