@@ -1,0 +1,42 @@
+/* The page around the editor. The colours come from Copris, which sets them
+   when the document opens. */
+html, body, #editor { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--muted); font-family: var(--copris-font), sans-serif; }
+
+/* The paper is white in every look: it shows what will be printed. */
+:root .folio-root .paged-editor__pages,
+#sheets {
+  --background: #fff;
+  --foreground: #1f1f1f;
+  --doc-canvas: #fff;
+  --doc-canvas-text: #1f1f1f;
+  --doc-page: #fff;
+  --doc-text: #1f1f1f;
+  color: #1f1f1f;
+}
+
+/* Only while a document is printed: the pages take the place of the editor. */
+#sheets { display: none; }
+@media print {
+  html, body { height: auto; overflow: visible; background: #fff; }
+  #editor { display: none; }
+  #sheets { display: block; }
+  * { print-color-adjust: exact; }
+  #sheets .paged-editor__pages {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  #sheets .layout-page {
+    break-after: page;
+    border: 0 !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    outline: 0 !important;
+  }
+  #sheets .layout-page:last-child { break-after: auto; }
+}
+@page {
+  margin: 0;
+}

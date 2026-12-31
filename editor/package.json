@@ -1,0 +1,34 @@
+{
+  "name": "copris-editor",
+  "version": "1.0.0",
+  "description": "The text editor inside Copris, built on Folio",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "@stll/docx-core": "0.66.1",
+    "@stll/folio-core": "0.110.1",
+    "@stll/folio-react": "0.55.2",
+    "prosemirror-commands": "1.7.3",
+    "prosemirror-dropcursor": "1.8.4",
+    "prosemirror-gapcursor": "1.4.1",
+    "prosemirror-history": "1.5.3",
+    "prosemirror-keymap": "1.2.3",
+    "prosemirror-model": "1.26.0",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-tables": "1.8.5",
+    "prosemirror-transform": "1.14.0",
+    "prosemirror-view": "1.46.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "use-intl": "4.16.2",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,1 @@
+var a={Amiri:"amiri",Arimo:"arimo",Caladea:"caladea",Carlito:"carlito",Cousine:"cousine",Lato:"lato",Montserrat:"montserrat","Noto Sans Arabic":"noto-sans-arabic","Source Sans 3":"source-sans-3",Tinos:"tinos"},s=a;var i="Amiri";export{s as a,i as b};

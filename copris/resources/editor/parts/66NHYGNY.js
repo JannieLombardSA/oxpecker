@@ -1,0 +1,1 @@
+var t=class{listeners=new Set;snapshot;constructor(s){this.snapshot=s}subscribe=s=>(this.listeners.add(s),()=>{this.listeners.delete(s)});getSnapshot=()=>this.snapshot;setSnapshot(s){this.snapshot=s,this.notify()}notify(){for(let s of this.listeners)s()}};export{t as a};

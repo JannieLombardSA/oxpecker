@@ -10,11 +10,11 @@ import zipfile
 from html.parser import HTMLParser
 from xml.sax.saxutils import escape
 
-_WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-_PACKAGE = "http://schemas.openxmlformats.org/package/2006"
-_OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-_KIND = "application/vnd.openxmlformats-officedocument.wordprocessingml"
-_HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+WORD = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+PACKAGE = "http://schemas.openxmlformats.org/package/2006"
+OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+KIND = "application/vnd.openxmlformats-officedocument.wordprocessingml"
+HEAD = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
 # The look of letters: tag -> what Word calls it
 _LOOKS = {
     "b": "<w:b/>",
@@ -131,7 +131,7 @@ def _styles(font):
         for n, size in _SIZES.items()
     )
     return (
-        f'{_HEAD}<w:styles xmlns:w="{_WORD}"><w:docDefaults><w:rPrDefault>'
+        f'{HEAD}<w:styles xmlns:w="{WORD}"><w:docDefaults><w:rPrDefault>'
         f'<w:rPr><w:rFonts w:ascii="{font}" w:hAnsi="{font}" '
         f'w:cs="{font}" w:eastAsia="{font}"/><w:sz w:val="22"/>'
         '<w:lang w:val="en-ZA"/></w:rPr></w:rPrDefault></w:docDefaults>'
@@ -159,23 +159,23 @@ def write(path, html, font="Arial"):
         'w:footer="708" w:gutter="0"/></w:sectPr>'  # A4
     )
     files = {
-        "[Content_Types].xml": f"{_HEAD}<Types "
-        f'xmlns="{_PACKAGE}/content-types"><Default Extension="rels" '
+        "[Content_Types].xml": f"{HEAD}<Types "
+        f'xmlns="{PACKAGE}/content-types"><Default Extension="rels" '
         'ContentType="application/vnd.openxmlformats-package.relationships'
         '+xml"/><Default Extension="xml" ContentType="application/xml"/>'
         '<Override PartName="/word/document.xml" '
-        f'ContentType="{_KIND}.document.main+xml"/>'
+        f'ContentType="{KIND}.document.main+xml"/>'
         '<Override PartName="/word/styles.xml" '
-        f'ContentType="{_KIND}.styles+xml"/></Types>',
-        "_rels/.rels": f"{_HEAD}<Relationships "
-        f'xmlns="{_PACKAGE}/relationships"><Relationship Id="r1" '
-        f'Type="{_OFFICE}/officeDocument" Target="word/document.xml"/>'
+        f'ContentType="{KIND}.styles+xml"/></Types>',
+        "_rels/.rels": f"{HEAD}<Relationships "
+        f'xmlns="{PACKAGE}/relationships"><Relationship Id="r1" '
+        f'Type="{OFFICE}/officeDocument" Target="word/document.xml"/>'
         "</Relationships>",
-        "word/_rels/document.xml.rels": f"{_HEAD}<Relationships "
-        f'xmlns="{_PACKAGE}/relationships"><Relationship Id="r1" '
-        f'Type="{_OFFICE}/styles" Target="styles.xml"/></Relationships>',
+        "word/_rels/document.xml.rels": f"{HEAD}<Relationships "
+        f'xmlns="{PACKAGE}/relationships"><Relationship Id="r1" '
+        f'Type="{OFFICE}/styles" Target="styles.xml"/></Relationships>',
         "word/styles.xml": _styles(font),
-        "word/document.xml": f'{_HEAD}<w:document xmlns:w="{_WORD}"><w:body>'
+        "word/document.xml": f'{HEAD}<w:document xmlns:w="{WORD}"><w:body>'
         f"{''.join(reader.out)}{page}</w:body></w:document>",
     }
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:

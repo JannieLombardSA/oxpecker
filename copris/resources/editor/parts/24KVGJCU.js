@@ -1,0 +1,1 @@
+var i=/[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}]/u,p=new RegExp("\\p{L}","u"),a=8207,e=1564,n=8206;function S(c){for(let r of c){let t=r.codePointAt(0);if(t===a||t===e)return"rtl";if(t===n)return"ltr";if(p.test(r))return i.test(r)?"rtl":"ltr"}return null}export{S as a};

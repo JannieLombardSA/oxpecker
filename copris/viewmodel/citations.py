@@ -35,6 +35,31 @@ function writeReferences(style, english, american, sources, wanted) {
         cited: cited
     });
 }
+
+function writeDocument(style, english, american, sources, clusters) {
+    // The order of the sources is that of the text: numbered styles need it.
+    var items = {}, order = [];
+    JSON.parse(sources).forEach(function (i) {
+        items[i.id] = i;
+        order.push(i.id);
+    });
+    var sys = {
+        retrieveLocale: function (l) {
+            return l === "en-US" ? american : english;
+        },
+        retrieveItem: function (id) { return items[id]; }
+    };
+    var maker = new CSL.Engine(sys, style, "en-GB", true);
+    maker.updateItems(order);
+    var cited = JSON.parse(clusters).map(function (c) {
+        return maker.makeCitationCluster(c);
+    });
+    var list = order.length ? maker.makeBibliography() : null;
+    return JSON.stringify({
+        list: list ? list[1] : [],
+        cited: cited
+    });
+}
 """
 
 
@@ -56,6 +81,34 @@ class Citations:
         )
         self.engine.evaluate(_BRIDGE, "bridge")
 
+    def _run(self, name, style, items, asked):
+        """Run one of the functions in _BRIDGE.
+
+        Arguments:
+        name -- the function
+        style -- the name of the style
+        items -- the sources as CSL-JSON
+        asked -- the citations to write
+
+        Returns:
+        Its answer. Raises ValueError if the style can't be used.
+        """
+        if not self.engine:
+            self._load()
+        texts = [
+            references.style_text(style),
+            (references.LOCALES / "locales-en-GB.xml").read_text("utf-8"),
+            (references.LOCALES / "locales-en-US.xml").read_text("utf-8"),
+            json.dumps(items),
+            json.dumps(asked),
+        ]
+        maker = self.engine.globalObject().property(name)
+        got = maker.call([self.engine.toScriptValue(t) for t in texts])
+        if got.isError():
+            raise ValueError(got.toString())
+        got = json.loads(got.toString())
+        return got
+
     def write(self, style, sources, wanted=()):
         """Write references and citations.
 
@@ -69,23 +122,38 @@ class Citations:
         one HTML text for each pair in wanted. Raises ValueError if the
         style can't be used.
         """
-        if not self.engine:
-            self._load()
         items = [{**facts, "id": key} for key, facts in sources.items()]
         asked = [
             {"id": key, **({"locator": str(p), "label": "page"} if p else {})}
             for key, p in wanted
         ]
-        texts = [
-            references.style_text(style),
-            (references.LOCALES / "locales-en-GB.xml").read_text("utf-8"),
-            (references.LOCALES / "locales-en-US.xml").read_text("utf-8"),
-            json.dumps(items),
-            json.dumps(asked),
-        ]
-        maker = self.engine.globalObject().property("writeReferences")
-        got = maker.call([self.engine.toScriptValue(t) for t in texts])
-        if got.isError():
-            raise ValueError(got.toString())
-        got = json.loads(got.toString())
+        got = self._run("writeReferences", style, items, asked)
         return list(zip(got["ids"], got["list"])), got["cited"]
+
+    def write_document(self, style, sources, clusters):
+        """Write the citations and the reference list of a document.
+
+        Arguments:
+        style -- the name of the style
+        sources -- key -> CSL-JSON, in the order in which they are cited
+        clusters -- a list of citations; each is a list of (key, page,
+            True to leave the author out)
+
+        Returns:
+        (list, citations), both as HTML texts. Raises ValueError if the
+        style can't be used.
+        """
+        asked = [
+            [
+                {
+                    "id": key,
+                    **({"locator": page, "label": "page"} if page else {}),
+                    **({"suppress-author": True} if without else {}),
+                }
+                for key, page, without in cluster
+            ]
+            for cluster in clusters
+        ]
+        items = [{**facts, "id": key} for key, facts in sources.items()]
+        got = self._run("writeDocument", style, items, asked)
+        return got["list"], got["cited"]

@@ -10,7 +10,6 @@ from PyQt6.QtGui import (
     QTextDocumentWriter,
 )
 from PyQt6.QtWidgets import (
-    QComboBox,
     QDialog,
     QFileDialog,
     QInputDialog,
@@ -23,6 +22,7 @@ from PyQt6.QtWidgets import (
 from ...model.words import count, say
 from ...viewmodel.projects_vm import AGAINST, FOR
 from ...viewmodel.sections_vm import ALL
+from ..style_picker import StylePicker
 from ..widgets import (
     Card,
     Cards,
@@ -494,19 +494,9 @@ class ProjectsPage(Page):
             self.body.addWidget(label(problem, "warn"))
             return
         self.body.addWidget(label(say("refs.style"), "strong"))
-        self.styles = QComboBox()
-        # A long name must not make the page wider than the window.
-        self.styles.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-        )
-        self.styles.setMinimumContentsLength(20)
-        search = QLineEdit(placeholderText=say("refs.search_style"))
-        search.setClearButtonEnabled(True)
-        self._fill_styles("")
-        search.textChanged.connect(self._fill_styles)
-        self.styles.activated.connect(self._set_style)
+        self.styles = StylePicker(vm.styles, vm.data["style"])
+        self.styles.chosen.connect(self._set_style)
         self.body.addWidget(self.styles)
-        self.body.addWidget(search)
         self.body.addLayout(
             Flow(
                 button(say("refs.copy_all"), self._copy_all, "main"),
@@ -545,33 +535,13 @@ class ProjectsPage(Page):
             self.body.addWidget(card)
         self.body.addWidget(label(say("refs.credit"), "soft"))
 
-    def _fill_styles(self, words):
-        """Show the styles that fit what was typed.
-
-        Arguments:
-        words -- what was typed
-        """
-        found = self.vm.styles(words)
-        self.styles.clear()
-        for s in found:
-            self.styles.addItem(s.title, s.name)
-        if words.strip():
-            # Nothing is chosen until the person picks one from the list.
-            self.styles.setPlaceholderText(
-                count("refs.styles_found", len(found))
-            )
-            self.styles.setCurrentIndex(-1)
-        else:
-            now = self.vm.data["style"]
-            self.styles.setCurrentIndex(self.styles.findData(now))
-
-    def _set_style(self, i):
+    def _set_style(self, name):
         """Use another style.
 
         Arguments:
-        i -- its place in the list
+        name -- its name
         """
-        self.vm.save(style=self.styles.itemData(i))
+        self.vm.save(style=name)
         self._draw()
 
     def _correct(self, key, facts):

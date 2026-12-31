@@ -34,6 +34,7 @@ from .pages.paper import PaperPage
 from .pages.projects import ProjectsPage
 from .pages.reader import ReaderPage
 from .pages.settings import SettingsPage
+from .pages.write import WritePage
 from .widgets import button, column, label, row
 from .work_panel import WorkPanel
 
@@ -44,6 +45,7 @@ MENU = (
     ("library", LibraryPage),
     ("reader", ReaderPage),
     ("projects", ProjectsPage),
+    ("write", WritePage),
     ("guided", GuidedPage),
     ("learn", LearnPage),
     ("settings", SettingsPage),
@@ -457,6 +459,7 @@ class MainWindow(QMainWindow):
             sign = one.property("sign")
             if sign:
                 one.setIcon(theme.icon(*sign))
+        self.pages["write"].show_look()
 
     def closeEvent(self, event):
         """Save the place in the paper and stop the jobs (called by Qt).
@@ -464,6 +467,9 @@ class MainWindow(QMainWindow):
         Arguments:
         event -- the wish to close
         """
+        if not self.pages["write"].close_down():
+            event.ignore()  # the person wants to save the document first
+            return
         self.first_look.stop()
         self.link.close()
         self.pages["reader"].remember()

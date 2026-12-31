@@ -1,0 +1,1 @@
+var r=new Set(["http:","https:"]);function a(e){try{return r.has(new URL(e).protocol)}catch{return!1}}function s(e){let t=e.package.headers;if(t){for(let n of t.values())if(n.watermark)return n.watermark}}export{a,s as b};

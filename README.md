@@ -25,6 +25,7 @@ The app is named after *Copris*, a genus of dung beetles that dig tunnels and lo
 - **Projects.** Keep the papers, notes, quotes and summaries for one piece of work together, and divide them into sections if you like. Every note shows who wrote it (you, the paper, or the model) and has its citation. Save the notes of a project or section for Word or LibreOffice.
 - **Statements.** Write down what you want to say, and hang the sentences that support or contradict it under it, with page numbers. The app warns you when a statement rests on one paper, when papers contradict it, or when a paper behind it was retracted. It never says that a statement is true.
 - **References.** Choose a style, such as Harvard, APA, Vancouver, Chicago or that of a South African university or journal. There are more than 2,000. Copy one reference, the citation for in the text, or the whole list, or save an outline of your chapter for Word or LibreOffice.
+- **Write.** Write articles, chapters and reports in real pages, and cite from your library while you write. The reference list follows by itself, in the style you choose. Documents are ordinary Word files, so they also open in Word and LibreOffice. You can save them as PDF, keep earlier versions, and show the document on a second screen. It is advisable to check a document once in Word or LibreOffice before you submit it.
 - **Guided review.** Ten steps from question to report, with a written record of every decision. Stop at any point and continue later. There are two kinds:
   - a *structured review* takes one narrow question, judges how strong each paper is, and gives an answer;
   - a *scoping review* takes a broad question, notes the same fields for every paper, and shows what has been studied and where the gaps are. It does not say what works.
@@ -80,11 +81,11 @@ What an assistant reads is sent to its maker (Anthropic or OpenAI). Do not let i
 
 The guided review follows the [CEE Guidelines](https://environmentalevidence.org/information-for-authors/) for environmental evidence. A scoping review follows the JBI guidance ([Peters et al. 2020](https://doi.org/10.11124/JBIES-20-00167), [Pollock et al. 2023](https://doi.org/10.11124/JBIES-22-00123)), and its report has the [PRISMA-ScR](https://doi.org/10.7326/M18-0850) checklist. The flow diagram is adapted from [PRISMA 2020](https://www.prisma-statement.org).
 
-References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett, with the styles of the [Citation Style Language](https://citationstyles.org) project.
+References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett, with the styles of the [Citation Style Language](https://citationstyles.org) project. The text editor is [Folio](https://github.com/stella/folio) (Apache 2.0); see the folder `editor`.
 
 ## Licence
 
-[GNU AGPL 3](LICENSE). You may use, change and share it, as long as your version stays open too. `copris/data/citeproc` has its own licence file. The Windows installer also holds [poppler](https://poppler.freedesktop.org) (GPL), [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and the CSL styles (CC BY-SA 3.0).
+[GNU AGPL 3](LICENSE). You may use, change and share it, as long as your version stays open too. `copris/data/citeproc` and `copris/resources/editor` have their own licence files. The Windows installer also holds [poppler](https://poppler.freedesktop.org) (GPL), [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and the CSL styles (CC BY-SA 3.0).
 
 ## For programmers
 

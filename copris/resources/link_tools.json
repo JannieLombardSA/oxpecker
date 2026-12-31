@@ -245,6 +245,7 @@
      "type": "string",
      "description": "The page.",
      "enum": [
+      "write",
       "home",
       "find",
       "library",

@@ -29,6 +29,8 @@ DEFAULTS = {
     "lessons": [],  # lessons that were done before there was an Academy
     "academy": {},  # lessons, questions, own answers and marks
     "last_read": "",
+    "advised": False,  # True: no more advice to check a document in Word
+    "editor_screens": [],  # screens on which the editor opens by itself
     "filed": [],  # the PDFs that were moved last, to undo it
 }
 # Columns added since the first version, so an older library still opens.
@@ -97,6 +99,10 @@ class Store:
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS cited "
             "(key TEXT PRIMARY KEY, data TEXT)"
+        )
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS documents "
+            "(path TEXT PRIMARY KEY, opened TEXT, data TEXT)"
         )
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS papers (key TEXT PRIMARY KEY, "
@@ -419,6 +425,48 @@ class Store:
         )
         self.db.commit()
 
+    # ---- own documents ----
+    def documents(self):
+        """Return (path, when it was opened, settings) of the documents that
+        the person writes, the last one first.
+        """
+        q = "SELECT path, opened, data FROM documents ORDER BY opened DESC"
+        return [(p, o, json.loads(d)) for p, o, d in self.db.execute(q)]
+
+    def document(self, path):
+        """Return the settings of a document, empty if it is not known.
+
+        Arguments:
+        path -- the file
+        """
+        q = "SELECT data FROM documents WHERE path = ?"
+        row = self.db.execute(q, (str(path),)).fetchone()
+        return json.loads(row[0]) if row else {}
+
+    def save_document(self, path, data):
+        """Remember a document and its settings.
+
+        Arguments:
+        path -- the file
+        data -- the settings, such as the style of its references
+        """
+        # With seconds: two documents can be opened in one minute.
+        self.db.execute(
+            "INSERT OR REPLACE INTO documents VALUES(?, ?, ?)",
+            (str(path), datetime.now().isoformat(), json.dumps(data)),
+        )
+        self.db.commit()
+
+    def forget_document(self, path):
+        """Take a document off the list. The file itself stays.
+
+        Arguments:
+        path -- the file
+        """
+        self.db.execute("DELETE FROM documents WHERE path = ?", (str(path),))
+        self.db.commit()
+
+    # ---- earlier searches ----
     def save_search(self, topic, data):
         """Remember a search.
 

@@ -25,6 +25,15 @@ def colour(name):
     return _THEME[_look["name"]][name]
 
 
+def qcolour(name):
+    """Return a colour of the look in use, for things that Qt draws.
+
+    Arguments:
+    name -- a name in theme.json
+    """
+    return QColor(colour(name))
+
+
 def apply(app, look):
     """Give the whole app a look.
 

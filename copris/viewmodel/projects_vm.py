@@ -528,11 +528,7 @@ class ProjectsViewModel(QObject):
         Returns:
         A list of Style. The style in use is always among the usual ones.
         """
-        now, found = self.data["style"], references.styles(words)
-        if not words.strip() and now not in [s.name for s in found]:
-            file = references.STYLES / f"{now}.csl"
-            found.insert(0, references.Style(now, references.title_of(file)))
-        return found
+        return references.offered(words, self.data["style"])
 
     def written(self):
         """Return every reference with its citation for in the text.

@@ -2,6 +2,25 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.10.0
+
+### Added
+
+- A new page, Write, for articles, chapters and reports. The page shows the real pages of the document, with headings, tables, pictures, footnotes, comments and tracked changes. Documents are ordinary Word files (.docx).
+- Cite from the library while writing: one source or several together, with a page number, and as (Smit, 2014) or Smit (2014). The reference list follows the citations by itself, in more than 2,000 styles that can be changed at any time.
+- Notes of a project can be put in the text together with their citation, and a paper can be read beside the text.
+- New documents can start with the headings of a research article, a thesis chapter, a research proposal or a report.
+- A table of contents can be added and updated.
+- Documents are saved while you write. Earlier versions are kept, and a change made by another program is never overwritten.
+- Save as PDF, exactly as the pages are on the screen. With LibreOffice installed, a copy can be saved as .odt, .doc or .rtf.
+- With a second screen, the document can be shown there. The app remembers this for each screen.
+
+### Known limits
+
+- The page count can differ a little from that of Word and LibreOffice. It is advisable to check a document once in one of them before it is submitted; the app says so too.
+- There is no spelling check yet.
+- Citation styles with raised numbers use the raised signs of the letter type.
+
 ## 1.9.0
 
 ### Added

@@ -1,0 +1,1 @@
+var E={softHyphen:"\xAD",noBreakHyphen:"\u2011"},a="hyphenElement",r=e=>Object.hasOwn(E,e),o=new Map(Object.keys(E).filter(r).map(e=>[E[e],e])),s=e=>{let n=[],t="";for(let p of e){let h=o.get(p);if(h===void 0){t+=p;continue}t.length>0&&(n.push({type:"text",text:t}),t=""),n.push({type:h})}return t.length>0&&n.push({type:"text",text:t}),n};export{E as a,a as b,s as c};

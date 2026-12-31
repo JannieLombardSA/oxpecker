@@ -350,6 +350,9 @@ class Flow(QLayout):
     This is what keeps buttons and tags readable in a narrow window.
     """
 
+    # Qt can still ask for the size while Python is clearing the row away.
+    items = ()
+
     def __init__(self, *widgets):
         """Make the row.
 

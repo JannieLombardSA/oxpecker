@@ -258,6 +258,22 @@ def styles(words=""):
     return [Style(f.stem, title_of(f)) for f in found if f.exists()]
 
 
+def offered(words, now):
+    """Return the styles to choose from.
+
+    Arguments:
+    words -- what was typed; without words the usual ones are given
+    now -- the name of the style in use
+
+    Returns:
+    A list of Style. The style in use is always among the usual ones.
+    """
+    found = styles(words)
+    if not words.strip() and now not in [s.name for s in found]:
+        found.insert(0, Style(now, title_of(STYLES / f"{now}.csl")))
+    return found
+
+
 def title_of(file):
     """Return the full name of a style.
 

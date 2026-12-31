@@ -52,7 +52,7 @@ Version: $VERSION
 Section: science
 Priority: optional
 Architecture: all
-Depends: python3 (>= 3.10), python3-pyqt6, python3-pyqt6.qtpdf, python3-pyqt6.qtwebengine, python3-pyqt6.qtqml, citation-style-language-styles, citation-style-language-locales, poppler-utils, pkexec | policykit-1
+Depends: python3 (>= 3.10), python3-pyqt6, python3-pyqt6.qtpdf, python3-pyqt6.qtwebengine, python3-pyqt6.qtwebchannel, python3-pyqt6.qtqml, citation-style-language-styles, citation-style-language-locales, poppler-utils, pkexec | policykit-1
 Conflicts: oxpecker
 Replaces: oxpecker
 Provides: oxpecker
