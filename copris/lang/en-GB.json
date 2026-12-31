@@ -1,6 +1,8 @@
 {
 "app": {"name": "Copris", "tagline": "Find, check, read and review research papers"},
 "tips": {
+  "Check my text": "Compares your text with every paper in your library, and with what the AI in the app wrote.",
+  "Look online too…": "Looks for sentences of your text in the full text of open papers.",
   "Save the record…": "Saves for which papers the AI in the app was used, and what for, as a table.",
   "Check": "Looks the paper up and shows whether it was retracted or has other problems.",
   "Choose a PDF…": "Checks a paper from the PDF that you have on this computer.",
@@ -736,7 +738,7 @@
   "screen_out": "Show on the second screen",
   "screen_back": "Bring it back to this window",
   "away": "The document is on your second screen.",
-  "tabs": {"sources": "Sources", "notes": "Notes", "rules": "Requirements", "names": "Species names"},
+  "tabs": {"sources": "Sources", "notes": "Notes", "rules": "Requirements", "names": "Species names", "similar": "Similar text"},
   "find": "Find a source in your library",
   "at": "Page to cite",
   "at_hint": "optional",
@@ -834,6 +836,27 @@
   "failed": "The model gave no useful answer. Try to highlight a little less, or a little more.",
   "tip": "Tip: highlight anything you do not understand, right-click it, and choose Explain this.",
   "close": "Close the explanation"
+},
+"similar": {
+  "text": "Finds sentences in your text that are the same as in a paper in your library, also when one or two words were changed. This happens easily when you write from your notes.",
+  "check": "Check my text",
+  "online": "Look online too…",
+  "online_ask": "Up to 60 short phrases from your text are sent to OpenAlex, which looks for them in papers that are free to read. Your name and your document are not sent. Do not do this with work that must stay confidential.\n\nLook online?",
+  "busy": "Comparing your text with your library…",
+  "asking": "Looking online: {n} of {of} phrases…",
+  "none": "No passages that need your attention.",
+  "found": {"one": "1 passage to look at: {words} of your {of} words.", "many": "{n} passages to look at: {words} of your {of} words."},
+  "compared": {"one": "Compared with the full text of 1 paper on {when}.", "many": "Compared with the full text of {n} papers on {when}."},
+  "unread": {"one": "Of 1 paper only the summary could be compared, because its PDF is not in the app.", "many": "Of {n} papers only the summary could be compared, because their PDFs are not in the app."},
+  "asked": "Phrases looked up online: {n}, from {of} sentences.",
+  "online_hits": {"one": "1 was found in an open paper.", "many": "{n} were found in open papers."},
+  "broken_off": "The search stopped early, because the service gave no answer. Try again later.",
+  "limit": "This is an indication, not proof. Paid journals, books, websites and the work of other students can’t be searched, so a university’s own check can find more. Names and methods can look the same without being plagiarism.",
+  "state": {"fine": "Quoted, with a source", "no_source": "Quoted, but no source is named", "no_marks": "A source is named, but there are no quotation marks. Quote it, or say it in your own words", "bare": "No quotation marks and no source", "ai": "These words were written by the AI in the app"},
+  "in_paper": "{title}",
+  "in_ai": "What the AI wrote about: {title}",
+  "in_online": "Online: {title}",
+  "theirs": "In the source:"
 },
 "ai": {
   "told": "What you use the AI for is recorded, and what you copy from it. The report of a review shows it.",

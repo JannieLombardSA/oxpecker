@@ -115,6 +115,24 @@ class Sources:
             "results"
         ]
 
+    def with_phrase(self, phrase):
+        """Find papers in which exactly these words stand in a row.
+
+        Arguments:
+        phrase -- the words
+
+        Returns:
+        A list of (title, DOI), at most five. OpenAlex only knows the full
+        text of some papers, most of them free to read.
+        """
+        found = self._openalex(
+            search=f'"{phrase}"', per_page=5, select="display_name,doi"
+        )["results"]
+        return [
+            (one.get("display_name") or "", one.get("doi") or "")
+            for one in found
+        ]
+
     def people(self, name):
         """Find people who write papers.
 

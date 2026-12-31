@@ -19,7 +19,7 @@ from PyQt6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from copris.model import criteria, latin, light, manuscript
+from copris.model import criteria, latin, light, manuscript, similarity
 from copris.model.net import NetError
 from copris.model.review import paper_key
 from copris.model.sources import Sources
@@ -161,6 +161,85 @@ class Credits(unittest.TestCase):
             name = file.name.split("-latin")[0].split("-greek")[0]
             name = name.split("-math")[0].split("-symbols")[0]
             self.assertIn(name.replace("-", " ").split()[0], fonts)
+
+
+SOURCE = (
+    "Black rhinos took most of their bites from five woody species during "
+    "the dry season, and they avoided trees that were taller than two "
+    "metres. The vegeta-\ntion was dominated by mopane on shallow soils."
+)
+
+
+class Similar(unittest.TestCase):
+    """Text that is the same as in a source."""
+
+    def look(self, text, source=SOURCE):
+        """Return the passages of a text.
+
+        Arguments:
+        text -- the document
+        source -- the text to compare with
+        """
+        return similarity.compare(text, [similarity.Source("A", source)])
+
+    def test_states(self):
+        """A copy is found, and quoting and citing are seen."""
+        same = "took most of their bites from five woody species"
+        for text, state in (
+            (f"The animals {same}.", similarity.BARE),
+            (f"The animals {same} (Smit 2014).", similarity.NO_MARKS),
+            (f"Smit (2014) found that they {same}.", similarity.NO_MARKS),
+            (f"The animals \u201c{same}\u201d.", similarity.NO_SOURCE),
+            (f'They "{same}" [12].', similarity.FINE),
+        ):
+            (one,) = self.look(text)
+            self.assertEqual(one.state, state, text)
+            self.assertEqual(one.text, same)
+            self.assertEqual(one.sources[0][1], same)
+
+    def test_changed_words(self):
+        """One or two other words do not hide a copy, own words do."""
+        (one,) = self.look(
+            "Rhinos took most of their bites from six woody species during "
+            "the dry season, and they avoided trees."
+        )
+        self.assertIn("from six woody", one.text)
+        self.assertIn("from five woody", one.sources[0][1])
+        self.assertEqual(
+            self.look(
+                "In dry months five kinds of woody plants made up the bulk "
+                "of the diet, and tall trees were hardly eaten."
+            ),
+            [],
+        )
+
+    def test_broken_word(self):
+        """A word that a PDF breaks at the end of a line is still the same."""
+        (one,) = self.look(
+            "The vegetation was dominated by mopane on shallow soils."
+        )
+        self.assertEqual(one.same, 9)
+
+    def test_two_sources(self):
+        """A passage in two sources is given once."""
+        text = "They avoided trees that were taller than two metres."
+        both = [similarity.Source(n, SOURCE) for n in "AB"]
+        (one,) = similarity.compare(text, both)
+        self.assertEqual([s.title for s, _ in one.sources], ["A", "B"])
+        self.assertEqual(similarity.share(text, [one]), (9, 9))
+
+    def test_phrases(self):
+        """Phrases for a search online leave out what is found or quoted."""
+        own = "Our own sentence number {} has many quite ordinary words in it."
+        text = " ".join(own.format(i) for i in range(10))
+        text += ' He said "this is a rather long sentence that somebody else wrote down".'
+        found, whole = similarity.phrases(text, [], 5, 9)
+        self.assertEqual((len(found), whole), (5, 10))
+        start, end, phrase = found[0]
+        self.assertEqual(text[start:end], phrase)
+        self.assertEqual(len(phrase.split()), 9)
+        known = [similarity.Passage(0, len(text), text, 9, similarity.BARE)]
+        self.assertEqual(similarity.phrases(text, known, 5, 9), ([], 0))
 
 
 class Names(unittest.TestCase):
@@ -442,6 +521,59 @@ class Page(unittest.TestCase):
         vm.set_style("apa")  # before anything was typed
         self.rest(1500)
         self.assertIn("(Smit, 2014, p. 4)", self.saved())
+
+    def test_similar(self):
+        """Copied text is shown with its source, also what the AI wrote."""
+        store, key = self.app.store, paper_key(PAPERS[0])
+        store.set_pdf(PAPERS[0], "x.pdf", SOURCE)
+        said = (
+            "This paper says that rhinos like short trees more than tall ones."
+        )
+        store.save_talk(key, [{"question": "What?", "said": said}])
+        panel = self.page.panel
+        self.start()
+        self.page.show()
+        text = (
+            f"They avoided trees that were taller than two metres.\n{said}\n"
+        )
+        text += (
+            "And one more sentence of my own that nobody ever wrote before me."
+        )
+        with mock.patch.object(manuscript, "text_of", lambda _: text):
+            panel.tabs.choose("similar")
+            panel.similar.go.click()
+            vm = panel.similar.vm
+            self.wait(lambda: vm.when and not vm.is_busy)
+        self.assertEqual(len(vm.passages), 2)
+        kinds = [p.sources[0][0].kind for p in vm.passages]
+        self.assertEqual(kinds, ["paper", "ai"])
+        self.shot("55-similar")
+        # Online, one phrase is left. The service knows it.
+        asked = []
+
+        def answer(url, _email=""):
+            """Stand in for OpenAlex.
+
+            Arguments:
+            url -- the question
+            """
+            asked.append(url)
+            one = {"display_name": "Found", "doi": "https://doi.org/10.1/z"}
+            return {"results": [one]}
+
+        self.app._make = lambda: Sources(fetch=answer)
+        buttons = QMessageBox.StandardButton
+        with mock.patch.object(QMessageBox, "question", lambda *_: buttons.No):
+            panel.similar.online.click()
+        self.assertEqual(asked, [])
+        with mock.patch.object(
+            QMessageBox, "question", lambda *_: buttons.Yes
+        ):
+            panel.similar.online.click()
+        self.wait(lambda: vm.online)
+        self.assertEqual(len(asked), 1)
+        self.assertEqual(len(vm.passages), 3)
+        self.shot("56-similar-online")
 
     def test_note(self):
         """A note of the project goes in the text with its citation."""

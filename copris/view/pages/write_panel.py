@@ -28,8 +28,11 @@ from ..widgets import (
     row,
 )
 from .rules_panel import NameList, RulesList
+from .similar_panel import SimilarList
 
 SOURCES, NOTES, RULES, NAMES = "sources", "notes", "rules", "names"
+SIMILAR = "similar"
+TABS = (SOURCES, NOTES, RULES, NAMES, SIMILAR)
 
 
 class SourceList(Page):
@@ -229,7 +232,7 @@ class NoteList(Page):
 
 
 class WritePanel(QWidget):
-    """Shows the sources, the notes, the requirements or the names."""
+    """Shows sources, notes, requirements, names or similar text."""
 
     cite = pyqtSignal(list, str, bool)
     note = pyqtSignal(str, int, object)
@@ -246,15 +249,14 @@ class WritePanel(QWidget):
         self.sources = SourceList(vm, self.cite.emit, self.read.emit)
         self.notes = NoteList(vm, self.note.emit)
         self.rules, self.names = RulesList(vm), NameList(vm)
-        names = (SOURCES, NOTES, RULES, NAMES)
-        self.tabs = Chips(
-            [(n, say(f"write.tabs.{n}")) for n in names], SOURCES
-        )
+        self.similar = SimilarList(vm, self.read.emit)
+        self.tabs = Chips([(n, say(f"write.tabs.{n}")) for n in TABS], SOURCES)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.sources)
         self.stack.addWidget(self.notes)
         self.stack.addWidget(self.rules)
         self.stack.addWidget(self.names)
+        self.stack.addWidget(self.similar)
         top = row(self.tabs, None)
         top.setContentsMargins(14, 0, 12, 0)
         whole = column(top, self.stack)
@@ -264,13 +266,12 @@ class WritePanel(QWidget):
         self.tabs.changed.connect(self._show)
 
     def _show(self, name):
-        """Show one of the four.
+        """Show one of the five.
 
         Arguments:
         name -- its name
         """
-        names = (SOURCES, NOTES, RULES, NAMES)
-        self.stack.setCurrentIndex(names.index(name))
+        self.stack.setCurrentIndex(TABS.index(name))
         self.stack.currentWidget().refresh()
 
     def refresh(self):
@@ -279,3 +280,4 @@ class WritePanel(QWidget):
         self.notes.refresh()
         self.rules.refresh()
         self.names.refresh()
+        self.similar.refresh()

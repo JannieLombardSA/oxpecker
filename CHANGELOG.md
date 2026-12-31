@@ -2,6 +2,14 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.15.0
+
+### Added
+
+- *Similar text* on the Write page. It compares a document with the full text of every paper in the library and with what the AI in the app wrote, also if one or two words were changed. Each passage is shown with its source, and with what is missing: quotation marks, the source, or both.
+- *Look online too* looks up phrases from the document in open papers through OpenAlex. It asks first, because phrases are then sent over the internet. In a trial with 38 sentences from open papers it found 30.
+- The result is an indication and not proof. The app says what it cannot search.
+
 ## 1.14.0
 
 ### Added
