@@ -66,7 +66,7 @@ QPushButton[role="step"] {{ background: transparent; border: none; text-align: l
 QPushButton[role="step"]:checked {{ background: {tint}; font-weight: 600; }}
 QPushButton[role="step"]:disabled {{ background: transparent; }}
 
-QLineEdit, QPlainTextEdit, QSpinBox, QComboBox {{ background: {card}; color: {ink}; border: 1px solid {line}; border-radius: {radius}; padding: 8px; selection-background-color: {accent}; selection-color: {on_accent}; }}
+QLineEdit, QPlainTextEdit, QTextEdit[role="writing"], QSpinBox, QComboBox {{ background: {card}; color: {ink}; border: 1px solid {line}; border-radius: {radius}; padding: 8px; selection-background-color: {accent}; selection-color: {on_accent}; }}
 QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus {{ border: 2px solid {accent}; padding: 7px; }}
 QLineEdit[role="big"] {{ font-size: {heading}; padding: 12px; }}
 QComboBox QAbstractItemView {{ background: {card}; color: {ink}; selection-background-color: {tint}; selection-color: {ink}; }}

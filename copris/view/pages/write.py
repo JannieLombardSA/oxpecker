@@ -21,8 +21,10 @@ from PyQt6.QtWidgets import (
 )
 
 from ...model.words import raw, say
+from ...viewmodel import light_vm
 from ...viewmodel.write_vm import WriteViewModel, office
 from ..editor_view import EditorView
+from ..light_view import LightView
 from ..second_screen import SecondScreen
 from ..widgets import (
     Card,
@@ -163,11 +165,14 @@ class WritePage(QWidget):
         self.loop = None  # runs while the document is saved to close it
         self.reader = None  # the paper beside the text
         self.documents = Documents(self.vm, self)
-        self.editor = EditorView()
+        self.full, self.light = EditorView(), LightView()
+        self.editors = QStackedWidget()
+        self.editors.addWidget(self.full)
+        self.editors.addWidget(self.light)
         self.panel = WritePanel(self.vm)
         self._make_bar()
         self.split = QSplitter(Qt.Orientation.Horizontal)
-        self.split.addWidget(self.editor)
+        self.split.addWidget(self.editors)
         self.split.addWidget(self.panel)
         self.split.setStretchFactor(0, 1)
         self.split.setCollapsible(0, False)
@@ -241,24 +246,56 @@ class WritePage(QWidget):
 
     def _connect(self):
         """Connect the editor, the panel and the view-model."""
-        vm, bridge = self.vm, self.editor.bridge
-        bridge.changed.connect(vm.touched)
-        bridge.given.connect(vm.take)
-        bridge.codes.connect(vm.cited)
-        bridge.at_page.connect(vm.paged)
-        bridge.link.connect(self._follow)
-        vm.want_save.connect(self.editor.ask)
-        vm.citations.connect(self.editor.write)
+        vm = self.vm
+        for one in (self.full, self.light):
+            one.bridge.changed.connect(vm.touched)
+            one.bridge.given.connect(vm.take)
+            one.bridge.codes.connect(vm.cited)
+            one.bridge.at_page.connect(vm.paged)
+            one.bridge.link.connect(self._follow)
+            one.failed.connect(self._problem)
+            one.crashed.connect(self._crashed)
+        self.light.refused.connect(self.nav.tell)
+        # The one that is open may change, so it is asked for each time.
+        vm.want_save.connect(lambda n: self.editor.ask(n))
+        vm.citations.connect(lambda *a: self.editor.write(*a))
         vm.reload.connect(self._show)
+        vm.italics.connect(lambda n: self.editor.write_names(n))
         vm.news.connect(self._news)
         vm.changed.connect(self._changed)
         vm.problem.connect(self._problem)
-        self.editor.failed.connect(self._problem)
-        self.editor.crashed.connect(self._crashed)
         self.panel.cite.connect(self.cite)
         self.panel.note.connect(self._use_note)
         self.panel.read.connect(self._read)
+        self.panel.rules.lay_out.connect(self._lay_out)
         self.screens.changed.connect(self._screens_changed)
+
+    @property
+    def editor(self):
+        """Return the editor that is used now: the full or the light one."""
+        return self.editors.currentWidget()
+
+    def _choose_editor(self, light):
+        """Use the light or the full editor from now on.
+
+        Arguments:
+        light -- True for the light one
+        """
+        self.editor.release()
+        self.editors.setCurrentWidget(self.light if light else self.full)
+
+    def _change_editor(self):
+        """Go on in the other editor with the same document."""
+        to_light = self.editor is self.full
+        if not to_light and light_vm.reason():
+            sure = QMessageBox.question(
+                self, say("app.name"), say("light.full_ask")
+            )
+            if sure != QMessageBox.StandardButton.Yes:
+                return
+        if self._saved():
+            self._choose_editor(to_light)
+            self._show(self.vm.data)
 
     # ---- the list of documents ----
     def refresh(self):
@@ -299,6 +336,10 @@ class WritePage(QWidget):
             self.stack.setCurrentWidget(self.documents)
             return
         self.stack.setCurrentWidget(self.place)
+        why = light_vm.reason()
+        self._choose_editor(bool(why))
+        if why:
+            self._problem(f"{why}\n\n{say('light.what')}")
         self._show(self.vm.data)
         self.panel.refresh()
         self.screens.start()
@@ -451,6 +492,12 @@ class WritePage(QWidget):
         if self._saved():
             self.vm.add_list()
 
+    def _lay_out(self):
+        """Give the document the layout that is asked."""
+        if self._saved():
+            self.vm.lay_out()
+            self.nav.tell(say("rules.laid_out"))
+
     def _use_note(self, text, page, paper):
         """Put a note in the text, with a citation if it has a source.
 
@@ -550,6 +597,8 @@ class WritePage(QWidget):
             say("places.show"), lambda: open_folder(self.vm.path.parent)
         )
         menu.addSeparator()
+        other = "light.to_light" if self.editor is self.full else "light.full"
+        menu.addAction(say(other), self._change_editor)
         older = menu.addMenu(say("write.versions"))
         for when, file in self.vm.versions():
             older.addAction(

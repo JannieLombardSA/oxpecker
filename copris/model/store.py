@@ -29,6 +29,9 @@ DEFAULTS = {
     "lessons": [],  # lessons that were done before there was an Academy
     "academy": {},  # lessons, questions, own answers and marks
     "last_read": "",
+    "latin": False,  # write scientific names in italics
+    "latin_names": {},  # name -> True or False: what the person said
+    "own_rules": [],  # requirements that the person wrote
     "advised": False,  # True: no more advice to check a document in Word
     "editor_screens": [],  # screens on which the editor opens by itself
     "filed": [],  # the PDFs that were moved last, to undo it

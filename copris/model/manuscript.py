@@ -415,14 +415,11 @@ _BREAK = re.compile(r"</w:p>|<w:tab/>|<w:br/>|</w:tc>")
 _TEXT = re.compile(r"<w:t(?: [^>]*)?>([^<]*)</w:t>|(\n)")
 
 
-def words_of(data):
-    """Count the words of a document, without its reference list.
+def text_of(data):
+    """Return the text of a document, without its reference list.
 
     Arguments:
     data -- the content of a .docx file
-
-    Returns:
-    The number.
     """
     text = _opened(data)[_CONTENT].decode("utf-8")
     # The marked part ends at the first closing tag after its own mark.
@@ -431,5 +428,13 @@ def words_of(data):
         end = text.find("</w:sdt>", mark)
         text = text[:mark] + text[end:]
     found = _TEXT.finditer(_BREAK.sub("\n", text))
-    plain_text = "".join(m.group(1) or m.group(2) or "" for m in found)
-    return len(plain_text.split())
+    return unescape("".join(m.group(1) or m.group(2) or "" for m in found))
+
+
+def words_of(data):
+    """Return the number of words, without the reference list.
+
+    Arguments:
+    data -- the content of a .docx file
+    """
+    return len(text_of(data).split())

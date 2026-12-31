@@ -16,7 +16,7 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
-from ..model import manuscript, references
+from ..model import criteria, latin, manuscript, references
 from ..model.checker import short_authors
 from ..model.review import paper_key
 from ..model.system import QUIET, WINDOWS
@@ -60,6 +60,8 @@ class WriteViewModel(QObject):
     citations = pyqtSignal(str, list, list)
     reload = pyqtSignal(bytes)  # show this content instead
     problem = pyqtSignal(str)
+    measured = pyqtSignal()  # the requirements and names were looked at
+    italics = pyqtSignal(list)  # the names to write in italics
 
     def __init__(self, app, projects_vm):
         """Start without a document.
@@ -78,6 +80,8 @@ class WriteViewModel(QObject):
         self.ticket = 0  # number of the save that was asked for last
         self.page = self.pages = self.words = 0
         self.codes = "[]"  # the citations in the text
+        self.sure, self.asked = [], []  # scientific names: known, or not
+        self.show_names = False  # True until the editor knows the names
         self.fill_list = False  # True until a new list has its sources
         self.timer = QTimer(self, singleShot=True, interval=SAVE_AFTER)
         self.timer.timeout.connect(self.save)
@@ -167,11 +171,12 @@ class WriteViewModel(QObject):
         self.dirty = self.saving = False
         self.codes = json.dumps(manuscript.codes_of(data))
         self.page = self.pages = 0
-        self.words = manuscript.words_of(data)
+        self.sure, self.asked = [], []
         known = {"style": references.START, "project": 0}
         self.facts = {**known, **self.app.store.document(path)}
         self._remember()
         self._keep_version()
+        self._look_at()
         self.changed.emit()
         self.news.emit()
         return ""
@@ -259,7 +264,7 @@ class WriteViewModel(QObject):
         part.write_bytes(data)
         part.replace(self.path)  # never half a document
         self.data, self.stamp = data, self._stamp()
-        self.words = manuscript.words_of(data)
+        self._look_at()
         self._keep_version()
 
     def changed_name(self):
@@ -320,6 +325,9 @@ class WriteViewModel(QObject):
         pages -- how many there are
         """
         self.page, self.pages = page, pages
+        if self.show_names:
+            self.show_names = False
+            self._send_names()
         if self.fill_list:
             self.fill_list = False
             self.cited(self.codes)
@@ -511,6 +519,154 @@ class WriteViewModel(QObject):
         paper -- the paper dictionary
         """
         return paper_key(paper)
+
+    # ---- requirements ----
+    def every_rules(self):
+        """Return the requirements to choose from, those of the person last.
+
+        Returns:
+        A list of (id, words, dictionary).
+        """
+        out = [
+            (r["id"], f"{r['name']}: {r['kind']}", r)
+            for r in criteria.built_in()
+        ]
+        own = self.app.store.settings["own_rules"]
+        return out + [(f"own:{r['name']}", r["name"], r) for r in own]
+
+    @property
+    def rules(self):
+        """Return the chosen requirements, or nothing for free writing."""
+        now = self.facts.get("rules", "")
+        found = [r for i, _, r in self.every_rules() if i == now]
+        return found[0] if found else {}
+
+    def set_rules(self, name):
+        """Choose requirements for this document.
+
+        Arguments:
+        name -- their id, or an empty text for free writing
+        """
+        self.facts["rules"] = name
+        self._remember()
+        self.measured.emit()
+
+    def results(self):
+        """Return how the document stands, as from criteria.check()."""
+        rules = self.rules
+        if not rules or not self.data:
+            return []
+        return criteria.check(rules, criteria.measure(self.data))
+
+    def save_rules(self, rules):
+        """Keep requirements of the person, and use them here.
+
+        Arguments:
+        rules -- a dictionary, as in criteria.json
+        """
+        settings = self.app.store.settings
+        others = [
+            r for r in settings["own_rules"] if r["name"] != rules["name"]
+        ]
+        self.app.store.save_settings(own_rules=[*others, rules])
+        self.set_rules(f"own:{rules['name']}")
+
+    def drop_rules(self):
+        """Take away the requirements of the person that are chosen."""
+        now = self.rules.get("name")
+        settings = self.app.store.settings
+        left = [r for r in settings["own_rules"] if r["name"] != now]
+        self.app.store.save_settings(own_rules=left)
+        self.set_rules("")
+
+    def bring_rules(self, path):
+        """Take over requirements that someone shared.
+
+        Arguments:
+        path -- the file
+
+        Returns:
+        An empty text, or why it can't be read.
+        """
+        try:
+            self.save_rules(criteria.read(path))
+        except (OSError, ValueError) as e:
+            return str(e)
+        return ""
+
+    def share_rules(self, path):
+        """Write the chosen requirements to a file for someone else.
+
+        Arguments:
+        path -- the file
+        """
+        text = json.dumps(self.rules, indent=1, ensure_ascii=False)
+        Path(path).write_text(text, "utf-8")
+
+    def lay_out(self):
+        """Give the document the layout that is asked, and show it."""
+        data = criteria.lay_out(self.data, self.rules)
+        self._write(data)
+        style = self.rules.get("style")
+        if style and style in [s.name for s in references.styles("")] + [
+            s.name for s in references.styles(style.replace("-", " "))
+        ]:
+            self.facts["style"] = style
+            self._remember()
+            self.fill_list = True
+        self.show_names = True
+        self.reload.emit(data)
+
+    # ---- scientific names ----
+    def _look_at(self):
+        """Count the words and look for scientific names."""
+        if not self.is_open:
+            return
+        self.words = manuscript.words_of(self.data)
+        if self.latin:
+            decided = self.app.store.settings["latin_names"]
+            text = manuscript.text_of(self.data)
+            sure, self.asked = latin.find(text, decided)
+            new, self.sure = sure != self.sure, sure
+            if new:
+                self._send_names()
+        self.measured.emit()
+
+    def _send_names(self):
+        """Let the editor write the names in italics."""
+        self.show_names = not self.pages  # the editor is not there yet
+        if self.pages:
+            self.italics.emit(self.sure)
+
+    @property
+    def latin(self):
+        """Return True if scientific names become italic by themselves."""
+        return self.app.store.settings["latin"]
+
+    def set_latin(self, on):
+        """Write scientific names in italics, or not.
+
+        Arguments:
+        on -- True to do it
+        """
+        self.app.store.save_settings(latin=on)
+        self.sure, self.asked = [], []
+        if on:
+            self._look_at()
+        else:
+            self.italics.emit([])
+            self.measured.emit()
+
+    def decide(self, name, is_one):
+        """Take what the person says about a name.
+
+        Arguments:
+        name -- the name
+        is_one -- True if it is a scientific name
+        """
+        known = self.app.store.settings["latin_names"]
+        self.app.store.save_settings(latin_names={**known, name: is_one})
+        self._look_at()
 
     # ---- choices that are remembered ----
     @property

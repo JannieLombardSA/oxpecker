@@ -2,6 +2,22 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.11.0
+
+### Added
+
+- Write: a Requirements tab with what a journal or university asks, and how the document stands: words, abstract, title, keywords, sources, headings, spacing, letters, margins and line numbers. Every set names its source and the day on which it was read. Free writing, without requirements, stays the normal way.
+- The first sets: African Journal of Range & Forage Science, African Journal of Wildlife Research (SAWMA), Koedoe, Taylor & Francis in general, University of the Free State, University of Venda (research proposal) and University of the Witwatersrand (Science).
+- Requirements of your own, for example those of a supervisor. They can be saved to a file and shared.
+- Set this layout: gives the document the spacing, letters, margins, line numbers and reference style that are asked.
+- Species names in italics by themselves, if you switch it on. Names that the app does not know are shown to you to decide.
+- A light editor for computers with little memory free. The app looks at the free memory, says why the light editor opens, and lets you choose. Tables, pictures, comments and other parts that it can't show stay in the document exactly as they are.
+
+### Known limits
+
+- The light editor has no pages, and needs LibreOffice to make a PDF.
+- Requirements change. The page of the journal, department or supervisor always comes first.
+
 ## 1.10.0
 
 ### Added

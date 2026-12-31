@@ -1,4 +1,4 @@
-"""VIEW: sources and notes beside the text that is being written."""
+"""VIEW: sources, notes and requirements beside the text."""
 
 from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import (
@@ -25,8 +25,9 @@ from ..widgets import (
     more_button,
     row,
 )
+from .rules_panel import NameList, RulesList
 
-SOURCES, NOTES = "sources", "notes"
+SOURCES, NOTES, RULES, NAMES = "sources", "notes", "rules", "names"
 
 
 class SourceList(Page):
@@ -218,7 +219,7 @@ class NoteList(Page):
 
 
 class WritePanel(QWidget):
-    """Shows either the sources or the notes."""
+    """Shows the sources, the notes, the requirements or the names."""
 
     cite = pyqtSignal(list, str, bool)
     note = pyqtSignal(str, int, object)
@@ -234,24 +235,37 @@ class WritePanel(QWidget):
         self.setObjectName("page")
         self.sources = SourceList(vm, self.cite.emit, self.read.emit)
         self.notes = NoteList(vm, self.note.emit)
-        names = (SOURCES, NOTES)
+        self.rules, self.names = RulesList(vm), NameList(vm)
+        names = (SOURCES, NOTES, RULES, NAMES)
         self.tabs = Chips(
             [(n, say(f"write.tabs.{n}")) for n in names], SOURCES
         )
         self.stack = QStackedWidget()
         self.stack.addWidget(self.sources)
         self.stack.addWidget(self.notes)
+        self.stack.addWidget(self.rules)
+        self.stack.addWidget(self.names)
         top = row(self.tabs, None)
         top.setContentsMargins(14, 0, 12, 0)
         whole = column(top, self.stack)
         whole.setContentsMargins(0, 0, 0, 0)
         whole.setStretch(1, 1)
         self.setLayout(whole)
-        self.tabs.changed.connect(
-            lambda name: self.stack.setCurrentIndex(names.index(name))
-        )
+        self.tabs.changed.connect(self._show)
+
+    def _show(self, name):
+        """Show one of the four.
+
+        Arguments:
+        name -- its name
+        """
+        names = (SOURCES, NOTES, RULES, NAMES)
+        self.stack.setCurrentIndex(names.index(name))
+        self.stack.currentWidget().refresh()
 
     def refresh(self):
         """Show what belongs to the document that is open."""
         self.sources.refresh()
         self.notes.refresh()
+        self.rules.refresh()
+        self.names.refresh()
