@@ -1,0 +1,67 @@
+name: Try Windows
+
+on:
+  push:
+    branches: [try/windows]
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install what the app needs
+        run: python -m pip install PyQt6 PyQt6-WebEngine PyQt6-Pdf pyinstaller pillow
+
+      - name: Build and check the installer
+        shell: pwsh
+        run: tools/windows/build.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: dist/*.exe
+
+      - name: Install it, and check it again
+        shell: pwsh
+        run: |
+          $Setup = (Get-Item dist/*.exe).FullName
+          # Not -Wait: that also waits for the app, which the installer opens.
+          $Run = Start-Process $Setup "/VERYSILENT /SUPPRESSMSGBOXES" -PassThru
+          $Run.WaitForExit()
+          Start-Sleep 10
+          Get-Process Copris -ErrorAction SilentlyContinue | Stop-Process -Force
+          $App = "$env:LOCALAPPDATA/Programs/Copris/Copris.exe"
+          $Test = Start-Process $App "--selftest `"$PWD/installed.txt`"" -PassThru -Wait
+          Get-Content installed.txt
+          if ($Test.ExitCode -ne 0) { exit 1 }
+          # It must also open its window and stay open.
+          $Open = Start-Process $App -PassThru
+          Start-Sleep 15
+          if ($Open.HasExited) { Write-Error "The app closed by itself."; exit 1 }
+          Stop-Process $Open -Force
+
+      - name: Update the last version for Windows with it
+        shell: pwsh
+        run: |
+          & "$env:LOCALAPPDATA/Programs/Copris/unins000.exe" /VERYSILENT | Out-Null
+          Start-Sleep 5
+          git fetch --quiet --depth 1 origin tag v1.6.0
+          git worktree add --quiet build/old v1.6.0
+          gh release download v1.6.0 --pattern "*.exe" --dir build/old
+          python tools/windows/upgrade.py build/old (Get-Item dist/*.exe).FullName
+
+      - name: Run the tests
+        if: always()
+        shell: pwsh
+        run: |
+          $env:PATH = "$PWD/build/tools/poppler;$env:PATH"
+          python -m unittest -v
