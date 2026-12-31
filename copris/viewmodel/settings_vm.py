@@ -2,6 +2,7 @@
 
 import os
 import re
+from pathlib import Path
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
@@ -43,6 +44,11 @@ class SettingsViewModel(QObject):
     def values(self):
         """Return all settings by name."""
         return self.app.store.settings
+
+    @property
+    def licences(self):
+        """Return the folder with the licences of what others made."""
+        return Path(__file__).resolve().parent.parent / "resources/editor"
 
     @property
     def folder(self):

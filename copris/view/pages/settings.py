@@ -4,7 +4,7 @@ from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import QCheckBox, QFileDialog, QLineEdit
 
-from ...model.words import say
+from ...model.words import raw, say
 from ...viewmodel.settings_vm import SettingsViewModel
 from ..widgets import (
     Card,
@@ -81,7 +81,23 @@ class SettingsPage(Page):
                 label(say("settings.version", n=self.vm.version), "soft"),
             )
         )
+        self.box.addWidget(self._credits())
         self.box.addStretch(1)
+
+    def _credits(self):
+        """Return the card that names whose work is in the app."""
+        card = Card(
+            label(say("credits.title"), "heading"),
+            label(say("credits.text")),
+        )
+        for line in raw("credits.list"):
+            card.box.addWidget(label(f"\u2022  {line}"))
+        card.box.addWidget(label(say("credits.ours")))
+        folder = self.vm.licences
+        card.box.addLayout(
+            Flow(button(say("credits.licences"), lambda: open_folder(folder)))
+        )
+        return card
 
     def _filing(self):
         """Return the card about how files are named and where they stand."""

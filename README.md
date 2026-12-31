@@ -81,7 +81,9 @@ What an assistant reads is sent to its maker (Anthropic or OpenAI). Do not let i
 
 The guided review follows the [CEE Guidelines](https://environmentalevidence.org/information-for-authors/) for environmental evidence. A scoping review follows the JBI guidance ([Peters et al. 2020](https://doi.org/10.11124/JBIES-20-00167), [Pollock et al. 2023](https://doi.org/10.11124/JBIES-22-00123)), and its report has the [PRISMA-ScR](https://doi.org/10.7326/M18-0850) checklist. The flow diagram is adapted from [PRISMA 2020](https://www.prisma-statement.org).
 
-References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett, with the styles of the [Citation Style Language](https://citationstyles.org) project. The text editor is [Folio](https://github.com/stella/folio) (Apache 2.0); see the folder `editor`.
+References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) by Frank Bennett, with the styles of the [Citation Style Language](https://citationstyles.org) project. The text editor is [Folio](https://github.com/stella/folio) by the makers of stella (Apache 2.0), changed for Copris; it began as docx-editor by Eigenpal. The names and licences of everything in it are in `copris/resources/editor`, and how it was changed is in the folder `editor`.
+
+The look follows the guidelines of CERN for a good user interface. Requirements of journals and universities come from their own pages, which are named with the date; they have not approved or checked this app. Searching, checking papers and managing references were done by other programs before this one, and Copris does not claim to have invented them.
 
 ## Licence
 

@@ -142,6 +142,27 @@ class Documents(unittest.TestCase):
         self.assertEqual("".join(texts), "[1] Smit")
 
 
+class Credits(unittest.TestCase):
+    """The work of others is named."""
+
+    def test_licences(self):
+        """Everything that the editor is made of has its licence with it."""
+        root = Path(manuscript.__file__).resolve().parent.parent
+        home = root / "resources" / "editor"
+        listed = (home / "LICENSES.txt").read_text("utf-8")
+        editor = root.parent / "editor" / "package.json"
+        if editor.is_file():
+            for name in json.loads(editor.read_text("utf-8"))["dependencies"]:
+                if name not in ("yjs", "y-protocols"):  # not inside
+                    self.assertIn(f"\n{name} ", listed)
+        self.assertIn("CHANGED for Copris", (home / "NOTICE.txt").read_text())
+        fonts = (home / "FONTS.txt").read_text("utf-8").lower()
+        for file in (home / "files").glob("*.woff2"):
+            name = file.name.split("-latin")[0].split("-greek")[0]
+            name = name.split("-math")[0].split("-symbols")[0]
+            self.assertIn(name.replace("-", " ").split()[0], fonts)
+
+
 class Names(unittest.TestCase):
     """Scientific names are told apart from other words."""
 

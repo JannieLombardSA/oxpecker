@@ -2,6 +2,16 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.11.1
+
+### Added
+
+- Settings: a card that names whose work is in the app, and under which licence.
+
+### Fixed
+
+- The names and licences of all programs and letter types inside the text editor now come with the app. In 1.10.0 and 1.11.0 part of them was missing, and it was not stated that Folio had been changed.
+
 ## 1.11.0
 
 ### Added

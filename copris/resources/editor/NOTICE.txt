@@ -1,3 +1,10 @@
+This editor is Folio (https://github.com/stella/folio), CHANGED for Copris.
+The changes were made in December 2026 and are in the folder "editor" of the
+source code of Copris, in build.mjs: Copris can write citations, reference
+lists and italics in the same step as an edit; letter types that are not used
+were left out. The files around it (src/editor.jsx, list.js, names.js and
+editor.css) belong to Copris. Folio is not responsible for this version.
+
 # Third-Party Notice
 
 This package contains code originally from [Eigenpal docx-editor](https://github.com/eigenpal/docx-editor).

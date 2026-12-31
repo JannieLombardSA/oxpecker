@@ -1,7 +1,14 @@
 /* Puts the editor together and writes it to copris/resources/editor. */
 
 import { build } from "esbuild";
-import { cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -94,7 +101,57 @@ const done = await build({
 });
 cpSync(join(HERE, "src/index.html"), join(OUT, "index.html"));
 cpSync(join(STLL, "folio-react/LICENSE"), join(OUT, "LICENSE.txt"));
-cpSync(join(STLL, "folio-react/NOTICE.md"), join(OUT, "NOTICE.txt"));
-cpSync(join(STLL, "folio-fonts/THIRD_PARTY_NOTICES.md"), join(OUT, "FONTS.txt"));
+
+/* Everybody whose work is in the result is named, with the licence. */
+const CHANGED = `This editor is Folio (https://github.com/stella/folio), CHANGED for Copris.
+The changes were made in December 2026 and are in the folder "editor" of the
+source code of Copris, in build.mjs: Copris can write citations, reference
+lists and italics in the same step as an edit; letter types that are not used
+were left out. The files around it (src/editor.jsx, list.js, names.js and
+editor.css) belong to Copris. Folio is not responsible for this version.
+
+`;
+writeFileSync(
+  join(OUT, "NOTICE.txt"),
+  CHANGED + readFileSync(join(STLL, "folio-react/NOTICE.md"), "utf8"),
+);
+/* These say their licence in package.json, but have no file with its text. */
+const STELLA = "By the makers of stella, https://github.com/stella/stella. The text of the licence is in LICENSE.txt.";
+const NO_FILE = {
+  "@stll/conditions": STELLA,
+  "@stll/template-conditions": STELLA,
+  "@schummar/icu-type-parser":
+    "Copyright Marco Schumacher, https://github.com/schummar/schummar-translate. MIT License: the text is the same as that of React in this file, with his name.",
+};
+const inside = new Set();
+for (const path of Object.keys(done.metafile.inputs)) {
+  const found = [...path.matchAll(/node_modules\/((?:@[^/]+\/)?[^/]+)/g)].pop();
+  if (found) {
+    inside.add(path.slice(0, found.index + found[0].length));
+  }
+}
+const line = "=".repeat(72);
+const parts = [...inside].sort().map((path) => {
+  const folder = join(HERE, path);
+  const about = JSON.parse(readFileSync(join(folder, "package.json"), "utf8"));
+  const files = readdirSync(folder, { withFileTypes: true })
+    .filter((f) => f.isFile() && /^(licen[cs]e|copying)/i.test(f.name))
+    .map((f) => f.name);
+  const known = NO_FILE[about.name];
+  if (!files.length && !known) {
+    throw new Error(`${about.name} has no licence file: look it up first`);
+  }
+  const text = !files.length ? known : files.map((n) => readFileSync(join(folder, n), "utf8")).join("\n");
+  return `${line}\n${about.name} ${about.version} (${about.license})\n${line}\n\n${text}`;
+});
+writeFileSync(join(OUT, "LICENSES.txt"), parts.join("\n\n"));
+const letters = join(STLL, "folio-fonts/licenses");
+const fontTexts = readdirSync(letters)
+  .filter((n) => n.endsWith(".txt"))
+  .map((n) => `${line}\n${n.slice(0, -4)}\n${line}\n\n${readFileSync(join(letters, n), "utf8")}`);
+writeFileSync(
+  join(OUT, "FONTS.txt"),
+  [readFileSync(join(STLL, "folio-fonts/THIRD_PARTY_NOTICES.md"), "utf8"), ...fontTexts].join("\n\n"),
+);
 const size = Object.values(done.metafile.outputs).reduce((n, o) => n + o.bytes, 0);
 console.log(`${(size / 1e6).toFixed(1)} MB`);

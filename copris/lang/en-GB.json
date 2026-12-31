@@ -502,6 +502,23 @@
   "copied": "Copied. Paste it in Word or LibreOffice.",
   "mark": "Mark your own draft"
 },
+"credits": {
+  "title": "The work of others in this app",
+  "text": "Copris is built on the work of many people. This is what is theirs, and not ours.",
+  "list": [
+    "Text editor on the Write page: Folio, by the makers of stella (Apache 2.0), changed for Copris. Folio began as docx-editor by Eigenpal (MIT).",
+    "Citations and reference lists: citeproc-js, by Frank Bennett (AGPL 3), with the styles and language files of the Citation Style Language project (CC BY-SA 3.0).",
+    "Windows, pages and the built-in browser: Qt, by The Qt Company and others, and PyQt6, by Riverbank Computing (GPL 3).",
+    "Reading the text of a PDF: Poppler (GPL). Local language model: llama.cpp (MIT) or Ollama (MIT), with a model that you download from its makers.",
+    "Facts about papers: Crossref with the Retraction Watch database, OpenAlex, Unpaywall and Zenodo.",
+    "Method of the reviews: the CEE Guidelines, the JBI guidance for scoping reviews, PRISMA 2020 and PRISMA-ScR. The reports name them where they are used.",
+    "Courses: peer-reviewed papers and published books, named with every lesson.",
+    "Look and layout: after the guidelines of CERN for a good user interface.",
+    "Requirements of journals and universities: their own pages, named with the date on which they were read. They have not approved or checked this app."
+  ],
+  "ours": "Searching, comparing sources, checking papers and managing references were done by other programs before this one. Copris does not claim to have invented them.",
+  "licences": "Show the licences"
+},
 "rules": {
   "choose": "What must this document meet?",
   "free": "Nothing: free writing",
