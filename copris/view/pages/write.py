@@ -466,8 +466,12 @@ class WritePage(QWidget):
         """Say so if the citation could not be put in the text.
 
         Arguments:
-        well -- True if it is there
+        well -- True if it is there, or "title" if the cursor is in the
+            title of the document
         """
+        if well == "title":
+            self.nav.tell(say("write.in_title"))
+            return
         if not well:
             self.nav.tell(say("write.click_first"))
             return
@@ -600,9 +604,7 @@ class WritePage(QWidget):
         menu.clear()
         menu.addAction(say("write.pdf"), self.save_pdf)
         menu.addAction(say("write.copy_as"), self._copy_as)
-        menu.addAction(
-            say("write.in_office"), lambda: self._elsewhere(self.vm.path)
-        )
+        menu.addAction(say("write.in_office"), self._open_elsewhere)
         menu.addAction(
             say("places.show"), lambda: open_folder(self.vm.path.parent)
         )
@@ -677,6 +679,26 @@ class WritePage(QWidget):
         path -- the file
         """
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def _open_elsewhere(self):
+        """Open the document, or a finished copy, in another program."""
+        if not self._saved():
+            return
+        box = QMessageBox(self)
+        box.setWindowTitle(say("write.in_office"))
+        box.setText(say("write.which_copy"))
+        role = QMessageBox.ButtonRole
+        box.addButton(say("word.cancel"), role.RejectRole)
+        own = box.addButton(say("write.itself"), role.ActionRole)
+        copy = box.addButton(say("write.finished"), role.AcceptRole)
+        box.setDefaultButton(copy)
+        box.exec()
+        if box.clickedButton() is own:
+            self._elsewhere(self.vm.path)
+        elif box.clickedButton() is copy:
+            path = self.vm.finish()
+            if path:
+                self._elsewhere(path)
 
     def _copy_as(self):
         """Save a copy for LibreOffice or for an older Word."""

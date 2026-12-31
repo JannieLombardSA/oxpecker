@@ -2,6 +2,24 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.15.1
+
+### Added
+
+- *Open in Word or LibreOffice* offers a finished copy, in which everything can be changed. The citations and the reference list are ordinary text there. In the document itself LibreOffice does not allow changes to citations, because they are linked to their sources. *Save a copy for LibreOffice* now also makes a finished copy.
+
+### Changed
+
+- The cursor on the Write page is thicker and has a colour. It stays in sight while the panel at the right is used, so it is clear where a citation will come.
+- A document opens with the cursor where the text begins, and not in front of the title. A citation can't be put in the title by accident.
+
+### Fixed
+
+- A long citation ran off the page instead of going on at the next line. The document itself was not damaged.
+- When the last citation was deleted, its source stayed in the reference list.
+- In the dark look the cursor on the Write page was almost white on white paper.
+- *Similar text* joined passages from different places of one source, and showed the words of the first place for both. It now also waits until the latest changes are saved.
+
 ## 1.15.0
 
 ### Added

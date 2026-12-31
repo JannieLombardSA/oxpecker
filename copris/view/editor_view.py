@@ -321,7 +321,8 @@ class EditorView(QWidget):
         Arguments:
         code -- its code
         text -- what it shows
-        answer -- called with True if it is there
+        answer -- called with True if it is there, or "title" if the cursor
+            is in the title
         """
         self.web.setFocus()
         self._call("cite", code, text, answer=answer)

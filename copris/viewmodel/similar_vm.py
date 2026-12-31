@@ -25,6 +25,7 @@ class SimilarViewModel(QObject):
         super().__init__()
         self.write, self.app = write, write.app
         self.path = None  # the document the result is about
+        self.waiting = False  # True until the document is saved
         self.forget()
         write.changed.connect(self._other)
 
@@ -94,6 +95,13 @@ class SimilarViewModel(QObject):
         """Compare the document with everything on this computer."""
         if self.is_busy or not self.write.is_open:
             return
+        if (self.write.dirty or self.write.saving) and not self.waiting:
+            # First let the editor give what was typed last.
+            self.waiting = True
+            self.write.news.connect(self._go_on)
+            self.write.save()
+            return
+        self.waiting = False
         self.forget()
         self.path = self.write.path
         self.text = manuscript.text_of(self.write.data)
@@ -110,6 +118,12 @@ class SimilarViewModel(QObject):
         self.progress = say("similar.busy")
         self.app.jobs.start(LANE, work, self._found, self._ended)
         self.changed.emit()
+
+    def _go_on(self):
+        """Compare once the document is saved."""
+        if not self.write.saving:
+            self.write.news.disconnect(self._go_on)
+            self.check()
 
     def _found(self, passages):
         """Keep the passages.

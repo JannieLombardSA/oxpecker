@@ -710,13 +710,29 @@ class WriteViewModel(QObject):
         self.fill_list = True
         self.reload.emit(data)
 
+    def finish(self):
+        """Save a copy in which every program can change everything.
+
+        Returns:
+        The file, or None if it could not be written.
+        """
+        name = say("write.finished_name", name=self.path.stem)
+        path = self._free(self.path.with_name(f"{name}.docx"))
+        try:
+            path.write_bytes(manuscript.finished(self.data))
+        except (OSError, ValueError) as e:
+            self.problem.emit(say("write.not_saved", why=str(e)))
+            return None
+        return path
+
     def export(self, path):
         """Save a copy as another kind of document, with LibreOffice.
 
         Arguments:
         path -- the file, ending in .odt or .doc
         """
-        path, source = Path(path), self.path
+        path, name = Path(path), self.path.stem
+        data = manuscript.finished(self.data)
 
         def work(_job):
             """Let LibreOffice write the copy.
@@ -728,6 +744,8 @@ class WriteViewModel(QObject):
             A generator of the file that was written.
             """
             with tempfile.TemporaryDirectory() as folder:
+                source = Path(folder) / f"{name}.docx"
+                source.write_bytes(data)
                 subprocess.run(
                     [
                         office(),

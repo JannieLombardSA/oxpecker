@@ -31,6 +31,7 @@ let bridge = null;
 let folio = null; // the open editor, or null
 let texts = { key: "", list: [] }; // the citations as Copris wrote them last
 let asked = ""; // the citations that Copris is writing now
+let counted = false; // whether the citations were asked for in this step
 let listed = null; // the reference list as Copris wrote it last
 let names = null; // finds the scientific names, or null if that is off
 
@@ -51,6 +52,7 @@ function unpack(text) {
 
 /** Return what each citation shows, and ask Copris if that is not known. */
 function displayTexts(codes) {
+  counted = true;
   const key = JSON.stringify(codes);
   if (key === texts.key) {
     return texts.list;
@@ -73,13 +75,26 @@ function shown(code) {
   }
 }
 
+/** Tell Copris that the last citation was taken away. Without any citation
+ *  Folio does not ask for their texts, so the list would keep its sources. */
+function noneLeft() {
+  if (!counted && texts.key && texts.key !== "[]" && asked !== "[]") {
+    asked = "[]";
+    bridge.cited("[]");
+  }
+  counted = false;
+}
+
 const derived = {
   owns: (code) => code.includes(MARK),
   displayTexts,
-  more: (document) => [
-    ...(listed ? listOperations(document, listed) : []),
-    ...(names ? nameOperations(document, names) : []),
-  ],
+  more: (document) => {
+    noneLeft();
+    return [
+      ...(listed ? listOperations(document, listed) : []),
+      ...(names ? nameOperations(document, names) : []),
+    ];
+  },
 };
 
 /** Report a fault of the editor instead of showing an empty page. */
@@ -116,7 +131,10 @@ function Editor({ file, author, zoom }) {
 
   const changed = useCallback(() => {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => bridge.touched(), REST);
+    timer.current = setTimeout(() => {
+      window.coprisRewrite?.(); // undo can bring a citation back
+      bridge.touched();
+    }, REST);
   }, []);
   const selected = useCallback(() => {
     clearTimeout(moved.current);
@@ -142,6 +160,9 @@ function Editor({ file, author, zoom }) {
       onChange={changed}
       onSelectionChange={selected}
       onPagesChange={(p) => {
+        if (!shown.current && view()) {
+          toText(view());
+        }
         shown.current = true;
         bridge.pages(p.current, p.total);
       }}
@@ -193,6 +214,32 @@ function inList(view) {
     }
   }
   return false;
+}
+
+/** Return the name of the style of a paragraph, such as "Title". */
+function styleOf(paragraph) {
+  return paragraph.attrs?.styleId ?? "";
+}
+
+/** Put the cursor where the text begins, and not in front of the title. */
+function toText(view) {
+  const { doc, selection, tr } = view.state;
+  if (selection.from > 2) {
+    return; // the person has clicked somewhere already
+  }
+  let place = -1;
+  doc.descendants((node, at, parent) => {
+    if (place < 0 && node.isTextblock && parent === doc) {
+      if (!/^(title|subtitle|heading)/i.test(styleOf(node))) {
+        place = at + 1;
+      }
+    }
+    return place < 0;
+  });
+  if (place > 0) {
+    const near = selection.constructor.near(doc.resolve(place));
+    view.dispatch(tr.setSelection(near).setMeta("addToHistory", false));
+  }
 }
 
 /** Hold the document that is open. */
@@ -253,6 +300,9 @@ window.copris = {
     const view = folio?.getEditorRef()?.getView?.();
     if (!view || inList(view)) {
       return false; // the list is written by Copris, so it would be lost
+    }
+    if (styleOf(view.state.selection.$from.parent) === "Title") {
+      return "title"; // hardly ever meant, and easily done by accident
     }
     if (/[^\s([\u2014-]$/.test(before(view))) {
       this.type(" "); // a citation never sticks to the word before it

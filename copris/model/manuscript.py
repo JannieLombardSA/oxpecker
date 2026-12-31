@@ -410,6 +410,53 @@ def codes_of(data):
     ]
 
 
+# A citation from the editor: <w:fldSimple w:instr="...">text</w:fldSimple>
+_SIMPLE = re.compile(
+    rf'<w:fldSimple [^>]*?w:instr="[^"]*{MARK}[^"]*"[^>]*>(.*?)</w:fldSimple>',
+    re.S,
+)
+# A run with a sign of a field, for example
+# <w:r><w:fldChar w:fldCharType="begin"/></w:r>
+_RUN = r"<w:r(?: [^>]*)?>(?:(?!</w:r>).)*?"
+_SIGN = _RUN + r'w:fldCharType="{}"(?:(?!</w:r>).)*?</w:r>'
+_CLEAR = r"(?:(?!w:fldCharType=).)*?"  # anything but the next sign
+# A citation that Word saved: begin, code, separate, text, end
+_LONG = re.compile(
+    _SIGN.format("begin")
+    + _CLEAR
+    + MARK
+    + _CLEAR
+    + r'w:fldCharType="separate"(?:(?!</w:r>).)*?</w:r>(.*?)'
+    + _SIGN.format("end"),
+    re.S,
+)
+
+
+def finished(data):
+    """Return a copy in which everything can be changed in any program.
+
+    LibreOffice does not let anybody change the text of a citation that is
+    linked to its source. In this copy the citations and the reference list
+    are ordinary text, so Copris can't bring them up to date any more.
+
+    Arguments:
+    data -- the content of a .docx file
+    """
+    files = _opened(data)
+    text = files[_CONTENT].decode("utf-8")
+    text = _SIMPLE.sub(lambda m: m.group(1), text)
+    text = _LONG.sub(lambda m: m.group(1), text)
+    mark = text.find(f'w:val="{LIST}"')
+    if mark > 0:
+        start = text.rfind("<w:sdt>", 0, mark)
+        inside = text.find("<w:sdtContent>", mark) + len("<w:sdtContent>")
+        end = text.find("</w:sdtContent>", inside)
+        after = text.find("</w:sdt>", end) + len("</w:sdt>")
+        text = text[:start] + text[inside:end] + text[after:]
+    files[_CONTENT] = text.encode("utf-8")
+    return _packed(files)
+
+
 # A space between words, or the end of a paragraph, cell or line
 _BREAK = re.compile(r"</w:p>|<w:tab/>|<w:br/>|</w:tc>")
 _TEXT = re.compile(r"<w:t(?: [^>]*)?>([^<]*)</w:t>|(\n)")

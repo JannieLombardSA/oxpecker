@@ -19,11 +19,19 @@ from PyQt6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from copris.model import criteria, latin, light, manuscript, similarity
+from copris.model import (
+    criteria,
+    documents,
+    latin,
+    light,
+    manuscript,
+    similarity,
+)
 from copris.model.net import NetError
 from copris.model.review import paper_key
 from copris.model.sources import Sources
 from copris.model.store import Store
+from copris.model.words import say
 from copris.view import theme
 from copris.view.main_window import MainWindow
 from copris.viewmodel.app_vm import AppViewModel
@@ -170,6 +178,62 @@ SOURCE = (
 )
 
 
+class Finished(unittest.TestCase):
+    """The copy in which everything can be changed."""
+
+    def test_saved_by_word(self):
+        """Word writes a citation as separate signs, and other fields stay."""
+
+        def run(inside):
+            """Return a run.
+
+            Arguments:
+            inside -- what is in it
+            """
+            return f"<w:r>{inside}</w:r>"
+
+        def sign(kind):
+            """Return a run with a sign of a field.
+
+            Arguments:
+            kind -- begin, separate or end
+            """
+            return run(f'<w:fldChar w:fldCharType="{kind}"/>')
+
+        def field(code, shown):
+            """Return a field the way Word writes it.
+
+            Arguments:
+            code, shown -- its code and its text
+            """
+            return (
+                sign("begin")
+                + run(f"<w:instrText>{code}</w:instrText>")
+                + sign("separate")
+                + run(f"<w:t>{shown}</w:t>")
+                + sign("end")
+            )
+
+        data = manuscript.new("T")
+        files = manuscript._opened(data)
+        body = files["word/document.xml"].decode()
+        body = body.replace(
+            "<w:body>",
+            "<w:body><w:p>"
+            + field(" PAGE ", "7")
+            + field(f" {manuscript.MARK} {{}} ", "(Smit 2014)")
+            + field(" DATE ", "today")
+            + "</w:p>",
+            1,
+        )
+        files["word/document.xml"] = body.encode()
+        out = manuscript.finished(manuscript._packed(files))
+        text = manuscript._opened(out)["word/document.xml"].decode()
+        self.assertNotIn(manuscript.MARK, text)
+        self.assertEqual(text.count("w:fldCharType"), 6)
+        self.assertIn("7(Smit 2014)today", manuscript.text_of(out))
+
+
 class Similar(unittest.TestCase):
     """Text that is the same as in a source."""
 
@@ -212,6 +276,16 @@ class Similar(unittest.TestCase):
             ),
             [],
         )
+
+    def test_two_places(self):
+        """Parts from two places of one source are shown apart."""
+        text = (
+            "Rhinos avoided trees that were taller than two metres. Took "
+            "most of their bites from five woody species."
+        )
+        first, second = self.look(text)
+        self.assertTrue(first.sources[0][1].startswith("avoided trees"))
+        self.assertTrue(second.sources[0][1].startswith("took most"))
 
     def test_broken_word(self):
         """A word that a PDF breaks at the end of a line is still the same."""
@@ -521,6 +595,107 @@ class Page(unittest.TestCase):
         vm.set_style("apa")  # before anything was typed
         self.rest(1500)
         self.assertIn("(Smit, 2014, p. 4)", self.saved())
+
+    def _ask(self, script):
+        """Return what a script in the editor gives.
+
+        Arguments:
+        script -- the JavaScript
+        """
+        got = []
+        self.page.editor.web.page().runJavaScript(script, got.append)
+        self.wait(lambda: got)
+        return got[0]
+
+    def test_long_citation(self):
+        """A long citation breaks over lines, and is still one thing."""
+        for i, first in enumerate(("Lagendijk", "Hellgren", "Bardgett"), 3):
+            authors = [f"A. {first}", "Willem de Boer", "Sip van Wieren"]
+            one = paper(i, f"Paper {i}", authors, 2000 + i)
+            self.app.store.keep(one)
+        keys = [f"10.1/{i}" for i in (1, 3, 4, 5)]
+        vm = self.page.vm
+        vm.create("A new text", "free")
+        self.wait(lambda: vm.pages)
+        self.rest(1200)
+        self.assertFalse(vm.dirty)  # the cursor moved, nothing changed
+        self.page.cite(keys, "", False)  # nobody clicked anywhere yet
+        self.wait(lambda: vm.cited_keys() == keys)
+        self.rest(1500)
+        web = self.page.editor.web.focusProxy()
+        QTest.keyClicks(web, " and so on.")
+        self.rest(800)
+        self.shot("57-long-citation")
+        lines = [n for n in manuscript.text_of(self.data()).split("\n") if n]
+        self.assertEqual(lines[0], "A new text")
+        self.assertIn("van Wieren", lines[1])
+        self.assertTrue(lines[1].endswith(" and so on."), lines[1])
+        wide = self._ask(
+            "[...document.querySelectorAll('.layout-line')].filter(l =>"
+            " [...l.children].some(c => c.getBoundingClientRect().right >"
+            " l.getBoundingClientRect().right + 2)).length"
+        )
+        self.assertEqual(wide, 0)
+        out = Path(self.dir.name) / "long.pdf"
+        self.page.write_pdf(out)
+        self.wait(out.is_file)
+        self.rest(500)
+        printed = " ".join(documents.read_text(out).split())
+        self.assertIn("2014) and so on.", printed)
+        # One Backspace takes the citation away, and undo brings it back.
+        for _ in " and so on.":
+            QTest.keyClick(web, Qt.Key.Key_Backspace)
+        self.rest(300)
+        QTest.keyClick(web, Qt.Key.Key_Backspace)
+        self.rest(900)
+        self.data()
+        self.assertEqual(vm.cited_keys(), [])
+        # Its source leaves the reference list too.
+        self.assertNotIn("Koedoe", text_of(self.data()))
+        QTest.keyClick(web, "z", Qt.KeyboardModifier.ControlModifier)
+        self.rest(900)
+        self.assertIn("Koedoe", text_of(self.data()))
+        self.assertEqual(vm.cited_keys(), keys)
+
+    def data(self):
+        """Wait until everything is saved, and return the document."""
+        self.saved()
+        return self.page.vm.path.read_bytes()
+
+    def test_cursor(self):
+        """No citation comes in the title, and the cursor stays in sight."""
+        self.start()
+        self.click(105)
+        self.page.cite([paper_key(PAPERS[0])], "", False)
+        self.wait(lambda: self.w.said.text() == say("write.in_title"))
+        self.assertEqual(self.page.vm.cited_keys(), [])
+        self.page.panel.sources.find.setFocus()
+        self.rest(500)
+        look = (
+            "getComputedStyle(document.querySelector('[data-testid=caret]'))"
+        )
+        self.assertGreater(float(self._ask(f"{look}.opacity")), 0.5)
+        self.assertEqual(self._ask(f"{look}.width"), "3px")
+
+    def test_finished_copy(self):
+        """A finished copy holds the same text, without links to sources."""
+        vm = self.page.vm
+        self.start()
+        self.click(330)
+        self.page.cite([paper_key(p) for p in PAPERS], "", False)
+        self.wait(lambda: len(vm.cited_keys()) == 2)
+        self.rest(1200)
+        own = self.data()
+        path = vm.finish()
+        copy = path.read_bytes()
+        self.assertNotEqual(path, vm.path)
+        self.assertEqual(manuscript.codes_of(copy), [])
+        self.assertEqual(len(manuscript.codes_of(own)), 1)
+        text = manuscript.text_of(copy)
+        self.assertIn("(Smit, 2014; Adams, Brown and Clark, 2020)", text)
+        self.assertIn("Koedoe", text)  # the list is ordinary text now
+        self.assertNotIn("w:sdt", text_of(copy))
+        self.assertEqual(vm.path.read_bytes(), own)
 
     def test_similar(self):
         """Copied text is shown with its source, also what the AI wrote."""

@@ -91,7 +91,10 @@ def _state(text, start, end):
 
 
 def _stretches(places):
-    """Join places that follow each other.
+    """Join places that follow each other, in the document and the source.
+
+    Two sentences that were copied from different pages stay apart, so each
+    is shown with its own words in the source.
 
     Arguments:
     places -- word number in the document -> word number in the source
@@ -101,7 +104,9 @@ def _stretches(places):
     """
     out = []
     for i in sorted(places):
-        if out and i - out[-1][1] <= GAP + 1:
+        last = out[-1][1] if out else i
+        step = places[i] - places[last]  # in the source
+        if out and i - last <= GAP + 1 and 0 < step <= 2 * GAP + 1:
             out[-1] = (out[-1][0], i, out[-1][2] + 1)
         else:
             out.append((i, i, 1))
@@ -133,11 +138,13 @@ def compare(text, sources, stopped=lambda: False):
         same = {}  # word of the document -> word of the source
         for j in range(len(theirs) - RUN + 1):
             for i in runs.get(tuple(theirs[j : j + RUN]), ()):
+                # What goes on from the word before is the same sentence.
+                goes_on = same.get(i + RUN - 2) == j + RUN - 2
                 for k in range(RUN):
-                    same.setdefault(i + k, j + k)
+                    if goes_on or i + k not in same:
+                        same[i + k] = j + k
         for first, last, n in _stretches(same):
-            a, b = sorted((same[first], same[last]))
-            b = min(b, a + 2 * (last - first) + RUN)  # used twice in it
+            a, b = same[first], same[last]
             excerpt = " ".join(own[places[a][0] : places[b][1]].split())
             found.append((first, last, n, source, excerpt))
     return _joined(text, spans, found)

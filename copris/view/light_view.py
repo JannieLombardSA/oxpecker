@@ -185,6 +185,7 @@ class LightView(QWidget):
         self.is_ready, self.vm = False, None
         self.clean = True  # False if something was typed since the last save
         self.box = _Box()
+        self.box.setCursorWidth(3)  # pixels: easy to find on a page
         self.box.setProperty("role", "writing")
         self.box.setAcceptRichText(False)
         self.box.setUndoRedoEnabled(True)
@@ -456,6 +457,9 @@ class LightView(QWidget):
             return
         cursor = self.box.textCursor()
         style = cursor.blockFormat().property(_STYLE) or ""
+        if style == "Title":
+            answer("title")
+            return
         before = cursor.block().text()[: cursor.positionInBlock()][-1:]
         plain = self._letters(light.Piece(""), style)
         if before and before not in " ([\u2014-":

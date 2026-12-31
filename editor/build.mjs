@@ -39,6 +39,26 @@ const CHANGES = [
       ? session.prepareDerivedUpdate(view.state, ops)
       : session.prepareOperations(view.state, ops);`,
   },
+  {
+    file: /folio-core[\\/]dist[\\/]layout-bridge[\\/]convert[\\/]paragraphRuns\.js$/,
+    // Folio never breaks the result of a field over two lines, so a long
+    // citation ran off the page. Its previews of templates are texts that
+    // take one place in the document and do break. A citation is such a text.
+    from: '      const run = {\n        kind: "field",',
+    to: `      if (attrs.instruction.includes("ADDIN COPRIS_ITEM")) {
+        runs.push({
+          kind: "text",
+          text: attrs.displayText ?? "",
+          pmStart: childPos,
+          pmEnd: childPos + child.nodeSize,
+          templatePreview: "clean",
+          ...fieldFormatting
+        });
+        return;
+      }
+      const run = {
+        kind: "field",`,
+  },
 ];
 
 const changes = {
@@ -106,8 +126,8 @@ cpSync(join(STLL, "folio-react/LICENSE"), join(OUT, "LICENSE.txt"));
 const CHANGED = `This editor is Folio (https://github.com/stella/folio), CHANGED for Copris.
 The changes were made in December 2026 and are in the folder "editor" of the
 source code of Copris, in build.mjs: Copris can write citations, reference
-lists and italics in the same step as an edit; letter types that are not used
-were left out. The files around it (src/editor.jsx, list.js, names.js and
+lists and italics in the same step as an edit; long citations break over two
+lines; letter types that are not used were left out. The files around it (src/editor.jsx, list.js, names.js and
 editor.css) belong to Copris. Folio is not responsible for this version.
 
 `;
