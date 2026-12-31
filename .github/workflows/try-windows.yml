@@ -29,6 +29,11 @@ jobs:
         shell: pwsh
         run: tools/windows/build.ps1
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.exe
+
       - name: Install it, and check it again
         shell: pwsh
         run: |
