@@ -137,6 +137,14 @@ class SettingsViewModel(QObject):
         """
         self.app.store.save_settings(look_for_updates=on)
 
+    def set_cited(self, on):
+        """Look up the references of a paper without asking, or not.
+
+        Arguments:
+        on -- True to do it without asking
+        """
+        self.app.store.save_settings(look_up_cited=on)
+
     # ---- updates ----
     def look(self):
         """Look for a newer version."""

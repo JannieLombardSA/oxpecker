@@ -35,6 +35,7 @@ from PyQt6.QtWidgets import (
 
 from copris.model import (
     assistant,
+    cited,
     documents,
     guided,
     layout,
@@ -260,6 +261,8 @@ def make_fetch(home, zenodo):
             if zenodo:
                 return {"hits": {"total": 0, "hits": []}}
             raise NetError("down")
+        if "query.bibliographic" in url:
+            return {"message": {"items": []}}
         if "crossref" in url:
             i = int(url.rsplit("t", 1)[1][0])
             title, names = TITLES[i]
@@ -289,7 +292,7 @@ def make_fetch(home, zenodo):
                     }
                 ]
             return {"message": m}
-        if "doi:" in url:
+        if "/doi:" in url:
             return work(int(url.rsplit("t", 1)[1][0]))
         return {
             "meta": {"count": len(TITLES)},
@@ -917,6 +920,44 @@ class Windows(unittest.TestCase):
         self.settle(300)
         note = self.w.projects.store.load(n)["notes"][0]
         self.assertEqual((note["kind"], note["page"]), ("paper", 1))
+
+    def test_references(self):
+        """References are looked up after a question, and can be added."""
+        paper = self.in_library()
+        key = paper_vm.key_of(paper)
+        lines = [f"Author A. {2024 - i}. {TITLES[i][0]}. J 1." for i in (1, 3)]
+        lines.append("Nobody N. 1950. A report that is nowhere. Nairobi.")
+        kept = [cited.Cited(t, f"10.1234/t{i}") for t, i in zip(lines, (1, 3))]
+        kept.append(cited.Cited(lines[2]))
+        self.app.store.save_cited(key, [c.packed() for c in kept])
+        self.w.read(paper)
+        reader = self.w.pages["reader"]
+        panel = reader.panel.cited
+        asked = []
+        panel.vm.ask.disconnect()
+        panel.vm.ask.connect(asked.append)
+        reader._toggle_summary()
+        reader.panel.tabs.choose("cited")
+        self.assertEqual(asked, [3])
+        self.assertIn(lines[2], self.words(panel))
+        panel.vm.answer(True, False)
+        self.wait(lambda: not panel.vm.busy)
+        self.shot("37-references")
+        self.assertIn(TITLES[3][0], self.words(panel))
+        self.assertIn(say("cited.match.missing"), self.words(panel))
+        for place in (0, 1):
+            if panel.vm.doubtful(panel.vm.items[place]):
+                panel.vm.settle(place, True)
+        found = panel.vm.items[0].paper
+        n = self.w.projects.create("Chapter 1")
+        panel.vm.add_to_project(n, found)
+        self.assertIn(paper_vm.key_of(found), self.w.projects.store.papers(n))
+        self.w.guided.create("Black rhino and fire")
+        review = self.w.guided.id
+        panel.vm.add_to_review(review, found)
+        record = self.w.guided.store.records(review)[0]
+        self.assertEqual(record["paper"]["group"], "other")
+        self.assertEqual(self.w.guided.data["others"][0]["kind"], "references")
 
     def _reopen(self):
         """Close the app, start it again and press "Go on reading".

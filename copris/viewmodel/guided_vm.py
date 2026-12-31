@@ -611,6 +611,45 @@ class GuidedViewModel(QObject):
         self.reload()
         return None if double else paper
 
+    def choices(self):
+        """Return (number, name) of the reviews that papers can go in."""
+        return [
+            (number, name)
+            for number, _, name, step in self.reviews()
+            if step != LAST
+        ]
+
+    def add_cited(self, number, paper, title):
+        """Add a paper from the reference list of another paper.
+
+        In the report it counts as found outside the databases.
+
+        Arguments:
+        number -- the review
+        paper -- the paper dictionary
+        title -- the title of the paper whose list it was in
+
+        Returns:
+        False if it was in the review already.
+        """
+        place = say("cited.place")
+        data = self.store.load(number)
+        if all(p["name"] != place for p in data["others"]):
+            one = {
+                "name": place,
+                "kind": "references",
+                "when": now()[:10],
+                "how": say("cited.how"),
+                "typed": 0,
+            }
+            self.store.save(number, {**data, "others": [*data["others"], one]})
+        new = self.store.add(number, [{**paper, "sources": [place]}], OTHER)
+        self.store.log(number, "reference", f"{title} | {paper['title']}")
+        if number == self.id:
+            self.data = self.store.load(number)
+            self.reload()
+        return bool(new)
+
     # ---- choosing ----
     def sorted_so_far(self):
         """Return how many papers were sorted, and into what.

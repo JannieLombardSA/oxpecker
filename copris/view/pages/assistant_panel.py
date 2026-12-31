@@ -1,36 +1,40 @@
-"""VIEW: the panel beside the paper, with its summary and a conversation."""
+"""VIEW: the panel beside the paper: summary, conversation, references."""
 
 from PyQt6.QtWidgets import QStackedWidget, QWidget
 
 from ...model.words import say
 from ..widgets import Chips, column, row
+from .cited_panel import CitedPanel
 from .summary_panel import SummaryPanel
 from .talk_panel import TalkPanel
 
-SUMMARY, ASK = "summary", "ask"
+SUMMARY, ASK, CITED = "summary", "ask", "cited"
 
 
 class AssistantPanel(QWidget):
-    """Shows either the summary or the conversation."""
+    """Shows the summary, the conversation or the references."""
 
-    def __init__(self, summary, talk, nav, go_to):
+    def __init__(self, summary, talk, cited, nav, go_to):
         """Make the panel.
 
         Arguments:
         summary -- the SummaryViewModel
         talk -- the TalkViewModel
+        cited -- the CitedViewModel
         nav -- the main window
         go_to -- shows a sentence in the paper
         """
         super().__init__()
         self.summary = SummaryPanel(summary, nav, go_to)
         self.talk = TalkPanel(talk, nav, go_to)
+        self.cited = CitedPanel(cited, nav)
         self.tabs = Chips(
-            [(n, say(f"talk.{n}")) for n in (SUMMARY, ASK)], SUMMARY
+            [(n, say(f"talk.{n}")) for n in (SUMMARY, ASK, CITED)], SUMMARY
         )
         self.stack = QStackedWidget()
         self.stack.addWidget(self.summary)
         self.stack.addWidget(self.talk)
+        self.stack.addWidget(self.cited)
         top = row(self.tabs, None)
         top.setContentsMargins(18, 0, 12, 0)
         whole = column(top, self.stack)
@@ -40,12 +44,12 @@ class AssistantPanel(QWidget):
         self.tabs.changed.connect(self._show)
 
     def _show(self, name):
-        """Show the summary or the conversation.
+        """Show one of the three.
 
         Arguments:
-        name -- SUMMARY or ASK
+        name -- SUMMARY, ASK or CITED
         """
-        self.stack.setCurrentIndex(int(name == ASK))
+        self.stack.setCurrentIndex((SUMMARY, ASK, CITED).index(name))
         if name == ASK:
             self.talk.question.setFocus()
         self.start()
@@ -59,6 +63,7 @@ class AssistantPanel(QWidget):
         """
         self.talk.vm.open(paper)
         self.summary.vm.open(paper, path)
+        self.cited.vm.open(paper, path)
         if not self.isHidden():
             self.start()
 
@@ -69,8 +74,15 @@ class AssistantPanel(QWidget):
         """
         if self.tabs.value == SUMMARY:
             self.summary.vm.start()
+        elif self.tabs.value == CITED:
+            self.cited.vm.start()
         else:
             self.summary.vm.read()
+
+    def show_references(self):
+        """Go to the references."""
+        if self.tabs.value != CITED:
+            self.tabs.choose(CITED)
 
     def explain(self, text, around):
         """Explain a text that was highlighted in the paper.

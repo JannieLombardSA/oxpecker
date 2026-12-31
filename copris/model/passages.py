@@ -17,7 +17,7 @@ _RESULT = re.compile(
     re.I,
 )
 # A line that only says "References" or "7. Literature cited"
-_REFS = re.compile(
+REFERENCES = re.compile(
     r"^\s*(?:\d+\.?\s*)?(?:references|literature cited|bibliography)\s*:?\s*$",
     re.I | re.M,
 )
@@ -38,7 +38,7 @@ def body_pages(text):
     Returns:
     A list with the text of each page.
     """
-    refs = [m.start() for m in _REFS.finditer(text)]
+    refs = [m.start() for m in REFERENCES.finditer(text)]
     # Early in the text the word is a contents entry, not the list itself.
     if refs and refs[-1] > len(text) * 0.4:
         text = text[: refs[-1]]

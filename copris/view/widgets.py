@@ -757,6 +757,15 @@ class Chips(QWidget):
         self._show()
         self.changed.emit(name)
 
+    def show_chosen(self, name):
+        """Mark a button without telling the page.
+
+        Arguments:
+        name -- its name
+        """
+        self.value = name
+        self._show()
+
     def words(self, name, text):
         """Change the words on a button.
 

@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ...model.words import say
+from ...viewmodel.cited_vm import CitedViewModel
 from ...viewmodel.reader_vm import ReaderViewModel
 from ...viewmodel.summary_vm import SummaryViewModel
 from ...viewmodel.talk_vm import TalkViewModel
@@ -63,6 +64,7 @@ class ReaderPage(QWidget):
         self.nav, self.vm = nav, ReaderViewModel(app, nav.projects)
         summary = SummaryViewModel(app, nav.projects)
         talk = TalkViewModel(app, summary, nav.projects)
+        cited = CitedViewModel(app, nav.projects, nav.guided)
         self.pictures = {}  # for easy reading
         self.room = 0  # the width that the pictures were made for
         self.shared = False  # True once the summary got its part of the room
@@ -92,7 +94,9 @@ class ReaderPage(QWidget):
             self._make_pages()
         self.vm.book_ready.connect(self._book_ready)
         self.vm.words_ready.connect(self._words_ready)
-        self.panel = AssistantPanel(summary, talk, nav, self.show_sentence)
+        self.panel = AssistantPanel(
+            summary, talk, cited, nav, self.show_sentence
+        )
         self.panel.hide()
         self.split = QSplitter(Qt.Orientation.Horizontal)
         self.split.splitterMoved.connect(lambda *_: self.refit.start())
@@ -142,6 +146,9 @@ class ReaderPage(QWidget):
         self.sum_button = button(
             say("reader.summarise"), self._toggle_summary, "main", "summary"
         )
+        self.refs_button = button(
+            say("talk.cited"), self._show_references, "", "library"
+        )
         self.bar = QWidget()
         self.bar.setLayout(
             Flow(
@@ -153,6 +160,7 @@ class ReaderPage(QWidget):
                 self.hits,
                 self.find,
                 self.sum_button,
+                self.refs_button,
             )
         )
         self.bar.layout().setContentsMargins(0, 0, 0, 0)
@@ -540,9 +548,17 @@ class ReaderPage(QWidget):
             self.split.setSizes([room * part // 100 for part in SHARES])
         key = "reader.hide" if show else "reader.summarise"
         self.sum_button.setText(say(key))
+        self.refs_button.setVisible(not show)  # the panel has it too
         if show:
             self.panel.start()
         self.refit.start()
+
+    def _show_references(self):
+        """Show what the paper refers to, beside the paper."""
+        hidden = self.panel.isHidden()
+        self.panel.show_references()
+        if hidden:
+            self._toggle_summary()
 
     def show_sentence(self, sentence, page):
         """Show where a sentence stands in the paper.

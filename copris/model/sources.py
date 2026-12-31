@@ -59,6 +59,40 @@ class Sources:
         self.log.append(url)
         return self._fetch(url, self.email)["message"]
 
+    def by_text(self, text):
+        """Search Crossref with the text of a printed reference.
+
+        Arguments:
+        text -- the reference as it is printed
+
+        Returns:
+        The three best records, best first.
+        """
+        url = f"{CROSSREF.rstrip('/')}?" + urlencode(
+            {
+                "query.bibliographic": text[:500],
+                "rows": 3,
+                "select": "DOI,title,author,issued",
+            }
+        )
+        self.log.append(url)
+        return self._fetch(url, self.email)["message"]["items"]
+
+    def by_dois(self, dois, fields):
+        """Return the OpenAlex records of several papers.
+
+        Arguments:
+        dois -- at most 50 DOIs
+        fields -- the parts of each record to return
+        """
+        # "|" and "," have a meaning in the question
+        safe = [d for d in sorted(dois) if not set(d) & set("|,")]
+        if not safe:
+            return []
+        return self._openalex(
+            filter="doi:" + "|".join(safe), select=fields, per_page=100
+        )["results"]
+
     def work(self, doi):
         """Return the OpenAlex record of a paper.
 

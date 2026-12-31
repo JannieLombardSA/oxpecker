@@ -327,7 +327,7 @@
   "is_scan": "This PDF is a scan without text. Choose As printed to read it.",
   "gone": "The PDF is no longer where it was saved.",
   "summarise": "Summarise",
-  "hide": "Hide summary"
+  "hide": "Hide the panel"
 },
 "summary": {
   "again": "Summarise again",
@@ -502,9 +502,37 @@
   "copied": "Copied. Paste it in Word or LibreOffice.",
   "mark": "Mark your own draft"
 },
+"cited": {
+  "reading": "Reading the list of references…",
+  "none": "No list of references was found in this PDF. It may be a scan, or the list has no heading such as References.",
+  "not_yet": {"one": "1 reference, not looked up yet", "many": "{n} references, not looked up yet"},
+  "busy": "Looking up: {n} of {of} done",
+  "result": "{n} references: {a} found, {b} to check, {c} not found",
+  "help": "The list is read from the PDF, so compare it with the printed one. Not found does not mean that a source is false: books, reports and theses are often in no database.",
+  "look_up": "Look them up online",
+  "show": {"all": "All", "certain": "Found", "likely": "Check these", "missing": "Not found"},
+  "match": {"certain": "Found", "likely": "Check this one", "missing": "Not found", "later": "Not looked up"},
+  "printed": "As printed: {text}",
+  "right": "Yes, it is this paper",
+  "wrong": "No, it is another one",
+  "add": "Add to…",
+  "to_project": "A project",
+  "to_review": "A literature review",
+  "in_project": "The paper is in the project.",
+  "in_review": "The paper is in the review. It counts as found in a reference list.",
+  "in_review_before": "The paper was in that review already.",
+  "place": "Reference lists of papers",
+  "how": "The reference lists of papers were read one by one. The record of this review names each list.",
+  "ask": "This paper has {n} references. Look them up online?",
+  "ask_more": "The text of each reference is sent to Crossref and OpenAlex, two free scientific databases. Nothing is added to your library.",
+  "ask_yes": "Look them up",
+  "ask_no": "Not now",
+  "always": "Always do this without asking"
+},
 "talk": {
   "summary": "Summary",
   "ask": "Ask",
+  "cited": "References",
   "title": "Ask about this paper",
   "text": "Type a question below, in your own words. You can ask further about an answer. To have something explained, highlight it in the paper, right-click it and choose Explain this.",
   "ideas": ["What did they find?", "How did they do it?", "Can I use this in my own work?", "What are the weak points?"],
@@ -547,6 +575,7 @@
   "key": "OpenAlex key",
   "key_help": "Optional and free. It allows more searches a day and one more place to get free PDFs.",
   "key_link": "Get a free key",
+  "cited": "Look up the references of a paper online without asking first",
   "trusted": "Other websites I trust",
   "trusted_help": "The app only opens science websites that it knows, and blocks all others. Add one on each line, for example: www.koedoe.co.za. Only add a website you know well.",
   "watch": "My watch list",
@@ -555,7 +584,7 @@
   "about": "About",
   "version": "Version {n}",
   "privacy_title": "What leaves this computer",
-  "privacy": "Your search words, and the DOIs of papers you check, go to OpenAlex, Crossref, Zenodo and Unpaywall. Once a day the app asks GitHub whether there is a newer version. Your PDFs, summaries, notes, projects and opinions stay on this computer, unless you connect an AI assistant and allow it to read them.",
+  "privacy": "Your search words, and the DOIs of papers you check, go to OpenAlex, Crossref, Zenodo and Unpaywall. If you look up the references of a paper, their text goes to Crossref and OpenAlex. Once a day the app asks GitHub whether there is a newer version. Your PDFs, summaries, notes, projects and opinions stay on this computer, unless you connect an AI assistant and allow it to read them.",
   "sources_title": "Where the facts come from",
   "sources": "OpenAlex, Crossref (with Retraction Watch data), Unpaywall, and Zenodo, the open library run by CERN."
 },

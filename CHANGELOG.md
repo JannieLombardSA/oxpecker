@@ -2,6 +2,19 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.9.0
+
+### Added
+
+- Reading: a References button shows the sources that the paper refers to, read from the list in the PDF. This works without internet.
+- References can be looked up in Crossref and OpenAlex. The app asks first, once for each paper; Settings has a tick box to do it without asking.
+- Every match is marked as found, to be checked, or not found, and the printed text always stands with it. Retracted papers are marked.
+- A paper from the list can be read, downloaded, saved in the library, put in a project or added to a literature review. In the report of the review it counts as found in a reference list.
+
+### Changed
+
+- Reading: "Hide summary" is now "Hide the panel", because the panel also holds the questions and the references.
+
 ## 1.8.1
 
 ### Fixed

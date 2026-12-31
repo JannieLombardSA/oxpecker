@@ -39,6 +39,9 @@ class SettingsPage(Page):
         looks = [(n, say(f"settings.looks.{n}")) for n in ("light", "dark")]
         self.look = Chips(looks, s["look"])
         self.look.changed.connect(nav.set_look)
+        self.cited = QCheckBox(say("settings.cited"))
+        self.cited.setChecked(s["look_up_cited"])
+        self.cited.toggled.connect(self.vm.set_cited)
         self.folder = QLineEdit(
             s["folder"], placeholderText=str(self.vm.folder)
         )
@@ -64,6 +67,7 @@ class SettingsPage(Page):
         self.box.addWidget(self.link)
         self._part("email", self.email, help_text=True)
         self._part("key", row(self.key, get_key), help_text=True)
+        self.box.addWidget(self.cited)
         self._part("watch", self.watch, help_text=True)
         self._part("trusted", self.trusted, help_text=True)
         save = button(say("word.save"), self._save, "main", "save")
@@ -180,7 +184,8 @@ class SettingsPage(Page):
             self.box.addWidget(label(text, "soft"))
 
     def refresh(self):
-        """Show how the assistants stand. The rest never changes itself."""
+        """Show what can change on other pages."""
+        self.cited.setChecked(self.vm.values["look_up_cited"])
         self.link.refresh()
 
     def _choose(self):

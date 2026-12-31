@@ -1,0 +1,21 @@
+# Looks up real references in the real databases, to read the result
+# afterwards. It runs when the way of looking up changes.
+name: Real look-up
+
+on:
+  push:
+    branches: [main, "try/**"]
+    paths: ["tools/lookup/**", "copris/model/cited.py", ".github/workflows/lookup.yml"]
+  workflow_dispatch:
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Look up
+        run: |
+          set -o pipefail
+          python3 -u tools/lookup/try_lookup.py | tee answers.txt
+          (echo '```'; cat answers.txt; echo '```') >> "$GITHUB_STEP_SUMMARY"

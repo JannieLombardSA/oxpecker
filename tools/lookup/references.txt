@@ -1,0 +1,49 @@
+Adcock K. 2006. Visual assessment of black rhino browse availability. V3.0. Harare. www.rhinoresourcecenter.com/pdf_files/140/1405818825.pdf.
+Bell RHV. 1984. Majete Game Reserve: report of an ulendo and suggestions for management and utilisation. Malawi Government Report WRU/1//50/5/3//1 dated 16 Jan 1984.
+Bhima R, Dudley CO. 1996. Observations on two introduced black rhinos in Liwonde National Park, Malawi. Pachyderm 21:46–54.
+Brooks M, Adcock K. 1997. Conservation plan for the black rhinoceros (Diceros bicornis) in South Africa. Compiled for the Rhino Management Group.
+Brown DH, Lent PC, Trollope WSW, Palmer RA. 2003. Browse selection of black rhinoceros (Diceros bicornis) in two vegetation types of the Eastern Cape Province, South Africa, with particular reference to Euphorbiaceae. Proceedings of the International Rangelands Congress 7:509–512.
+Brown DH, Van der Westhuizen E. 2005. The woody diet of the black rhino (Diceros bicornis minor) in a sanctuary in the North Luangwa National Park, Zambia. Unpublished report for the Frankfurt Zoological Society and the Zambian Wildlife Authority.
+Buk KG. 2004. Diet selection and habitat suitability for black rhino in Augrabies Falls National Park, South Africa. MSc. Thesis, University of Copenhagen.
+Buk KG, Knight MH. 2010. Seasonal diet preferences of black rhinoceros in three arid South African National Parks. African Journal of Ecology 48 (4):1064–1075.
+De Boer F, Ijdema H. 2007. Competition between black rhinoceros (Diceros bicornis) and greater kudu (Tragelaphus strepsiceros) in the Great Fish River Reserve, South Africa. MSc. Thesis, University of Wageningen.
+Du Toit R, Emslie RH, Brooks M, Daconto G, Mungwashu L. 2006. Guidelines for implementing SADC rhino conservation strategies. SADC Regional Programme for Rhino Conservation, Harare.
+Emslie RH, Adcock K. 1994. Feeding ecology of black rhinos. In: Penzhorn BL et al. eds. Proceedings of a symposium on rhinos as game ranch animals.
+Onderstepoort, Republic of South Africa, 9–10 September 1994, p. 65–81.
+Fowler CW. 1987. A review of density dependence in populations of large mammals. Current Mammalogy 1:401–441.
+Goddard J. 1968. Food preference of two black rhinoceros populations. East African Wildlife Journal 6:1–18.
+Bates D, Mächler M, Bolker B, Walker, S. 2015. Fitting linear mixed-effects models using lme4. Journal of Statistical Software 67: 1–48. https://doi.org/10.18637/jss.v067.i01.
+Botha JO, Trollope WSW, Trollope LA, Goode R, Keith M, Janse van Rensburg J. 2017. A comparison of the belt transect and the adapted point-centred quarter sampling approaches for assessing woody savanna vegetation. Poster presented at the 52nd Grassland Society of Southern Africa Annual Congress, 23–27 July 2017, WITS Rural Facility, South Africa. https://doi.org/10.13140/RG.2.2.12442.26564.
+Gillison AN, Brewer KRW. 1985. The use of gradient directed transects or gradsects in natural resource surveys. Journal of Environmental Management 20: 103–127.
+Joubert AJ, Myburgh WJ. 2014. A comparison of three dry matter forage production methods used in South Africa. International Journal of Ecology 2014: 314939. https://doi.org/10.1155/2014/314939.
+Keddy PA. 2017. Plant ecology: origins, processes, consequences. New York: Cambridge University Press.
+Keyser N. 1997. Geological map of the Republic of South Africa and the kingdoms of Lesotho and Swaziland. Pretoria: Council for Geoscience.
+Lombard SP. 2025. VegPro software. Available from author: info@ lombardecologicalservices.co.za.
+Melville H, Cauldwell AE, Bothma J du P. 1999. A comparison of two techniques for estimating tree canopy volume. South African Journal of Wildlife Research 29: 113–117. https://hdl.handle.net/10520/EJC117081.
+Mucina L, Rutherford MC (eds). 2011. The vegetation of South Africa, Lesotho and Swaziland. Pretoria: South African National Biodiversity Institute.
+Panagos MD. 2019. The cumulative effect of long-term fire trials on the phytodiversity of the savannas of Kruger National Park. PhD Thesis, Tshwane University of Technology, South Africa.
+Pellegrini AF, Socolar JB, Elsen PR, Giam X. 2016. Trade-offs between savanna woody plant diversity and carbon storage in the Brazilian Cerrado. Global Change Biology 22: 3373–3382. https://doi.org/10.1111/gcb.13259.
+R Core Team. 2026. R: a language and environment for statistical computing. Vienna: R Foundation for Statistical Computing. SANBI (South African National Biodiversity Institute). 2021. Ecosystem guidelines for the Savanna biome. Pretoria: SANBI. http://hdl.handle.net/20.500.12143/7500.
+Smit GN. 1989. Quantitative description of woody plant communities: Part 1. An approach. Journal of the Grassland Society of Southern Africa 6: 186–191. https://doi.org/10.1080/02566702.1989.9648186.
+Smit GN. 2014. BECVOL-3: An expansion of the aboveground biomass quantification model for trees and shrubs to include the wood component. African Journal of Range & Forage Science 31: 179–186. https://doi.org/10.2989/10220119.2013.866161.
+Tainton NM. 2013. Veld management in South Africa. Pietermaritzburg: University of KwaZulu-Natal Press.
+Trollope WSW. 2011. Assessments of veld condition using the adapted point centred quarter method. Special report. Nelspruit: Working on Fire International. 20 p.
+Westfall RH, Panagos MD. 1988. The plant number scale - an improved method of cover estimation using variable-sized belt transects. Bothalia 18: 289–291. https://doi.org/10.4102/abc.v18i1.1051.
+BARBIN, D. Planejamento e análise estatística de experimentos agronômicos. Arapongas: Midas, 2003.
+CONFALONIERI, R.; ACUTIS, M.; BELLOCCHI, G.; GENOVESE, G. Resampling-based software for estimating optimal sample size. Environmental Modeling and Software, v. 22, p. 1796-1800, 2007.
+CROCHEMORE, M. L.; MOLINARI, H. B.; STENZEL, N. M. C. Caracterização agromorfológica do maracujazeiro (Passiflora spp.). Revista Brasileira de Fruticultura, v. 25, n. 1, p. 5-10, 2003.
+DINIZ, A. A.; CAVALCANTE, L. F.; REBEQUI, A. M.; NUNES, J. C.; BREHM, M. A. S. Esterco líquido bovino e uréia no crescimento e produção de biomassa do maracujazeiro-amarelo. Revista Ciência Agronômica, v. 42, n. 3, p. 597-604, 2011.
+EFRON, B. Bootstrap method: another look at the jackknife. The Annals of Statistics, v. 7, n. 1, p. 1-26, 1979. EMBRAPA-Empresa Brasileira de Pesquisa Agropecuaria. Sistema brasileiro de classificação de solos. Brasília: SPI, 1999.
+FERREIRA, D. F. Estatística básica. 2. ed. Lavras: UFLA, 2009.
+FERREIRA, F. M.; NEVES, L. G.; BRUCKNER, C. H.; VIANA, A. P.; CRUZ, C. D.; BARELLI, M. A. A. Formação de supercaracteres para seleção de famílias de maracujazeiro amarelo. Acta Scientiarum. Agronomy, v. 32, n. 2, p. 247-254, 2010.
+FREITAS, J. P. X.; OLIVEIRA, E. J.; CRUZ NETO, A. J.; SANTOS, L. R. Avaliação de recursos genéticos de maracujazeiro-amarelo. Pesquisa Agropecuária Brasileira, v. 46, n. 9, p. 1013-1020, 2011.
+Addy, C.E. (1947) Eel grass planting guide. Maryland Conservationist, 24, 16–17.
+Bos, A.R. & van Katwijk, M.M. (2007) Planting density, hydrodynamic exposure and mussel beds affect survival of transplanted intertidal eelgrass. Marine Ecology-Progress Series, 336, 121–129.
+Bruno, J.F. & Bertness, M.D. (2001) Positive interactions, facilitations and foundation species. Marine Community Ecology (eds M.D. Bertness, S.D. Gaines & M. Hay), pp. 201–218. Sinauer Associates, Sunderland, Massachusetts, USA.
+Cambridge, M.L. & Kendrick, G.A. (2009) Contrasting responses of seagrass transplants (Posidonia australis) to nitrogen, phosphorus and iron addition in an estuary. Journal of Experimental Marine Biology and Ecology, 371, 34–41.
+Campbell, M.L. (2002) Getting the foundation right: a scientifically based management framework to aid in the planning and implementation of seagrass transplant efforts. Bulletin of Marine Science, 71, 1405–1414.
+Cardoso, P.G., Leston, S., Grilo, T.F., Bordalo, M.D., Crespo, D., Raffaelli, D. & Pardal, M.A. (2010) Implications of nutrient decline in the seagrass ecosystem success. Marine Pollution Bulletin, 60, 601–608.
+Carr, J., D’Odorico, P., McGlathery, K. & Wiberg, P. (2010) Stability and bistability of seagrass ecosystems in shallow coastal lagoons: role of feedbacks with sediment resuspension and light attenuation. Journal of Geophysical Research-Biogeosciences, 115, G03011.
+Carr, J.A., D’Odorico, P., McGlathery, K.J. & Wiberg, P.L. (2012) Modeling the effects of climate change on eelgrass stability and resilience: future scenarios and leading indicators of collapse. Marine Ecology Progress Series, 448, 289–301.
+Christianen, M.J.A., van Belzen, J., Herman, P.M.J., van Katwijk, M.M., Lamers, L.P.M., van Leent, P.J.M. & Bouma, T.J. (2013) Low-canopy seagrass beds still provide important coastal protection services. PLoS ONE, 8, e62413.
+Cunha, A.H., Marba, N.N., van Katwijk, M.M., Pickerell, C., Henriques, M., Bernard, G. et al. (2012) Changing paradigms in seagrass restoration. Restoration Ecology, 20, 427–430.

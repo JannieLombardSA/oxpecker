@@ -24,6 +24,7 @@ DEFAULTS = {
     "look_for_updates": True,
     "group_by": "subject",  # how the library is divided
     "groups": {},  # which groups of the library are open
+    "look_up_cited": False,  # look references up without asking first
     "looked_for_update": "",  # the last day it was done
     "lessons": [],  # lessons that were done before there was an Academy
     "academy": {},  # lessons, questions, own answers and marks
@@ -91,6 +92,10 @@ class Store:
         )
         self.db.execute(
             "CREATE TABLE IF NOT EXISTS summaries "
+            "(key TEXT PRIMARY KEY, data TEXT)"
+        )
+        self.db.execute(
+            "CREATE TABLE IF NOT EXISTS cited "
             "(key TEXT PRIMARY KEY, data TEXT)"
         )
         self.db.execute(
@@ -385,6 +390,32 @@ class Store:
         self.db.execute(
             "INSERT OR REPLACE INTO summaries VALUES(?, ?)",
             (key, json.dumps(data)),
+        )
+        self.db.commit()
+
+    def cited(self, key):
+        """Return the references of a paper that were read before.
+
+        Arguments:
+        key -- the paper's key
+
+        Returns:
+        A list of dictionaries from cited.py, or None if never read.
+        """
+        q = "SELECT data FROM cited WHERE key = ?"
+        row = self.db.execute(q, (key,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def save_cited(self, key, items):
+        """Remember the references of a paper.
+
+        Arguments:
+        key -- the paper's key
+        items -- a list of dictionaries from cited.py
+        """
+        self.db.execute(
+            "INSERT OR REPLACE INTO cited VALUES(?, ?)",
+            (key, json.dumps(items)),
         )
         self.db.commit()
 
