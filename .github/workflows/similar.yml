@@ -1,0 +1,16 @@
+# Finds out how often a copied sentence is found in the open databases.
+name: Real phrases
+
+on:
+  push:
+    branches: ["try/**"]
+    paths: ["tools/similar/**"]
+  workflow_dispatch:
+
+jobs:
+  phrases:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -u tools/similar/try_phrases.py
