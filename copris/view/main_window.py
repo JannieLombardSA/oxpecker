@@ -54,6 +54,7 @@ _ICONS = {
     "reader": "read",
     "projects": "project",
 }  # where the icon has another name
+INSTALLED = "/usr/bin/copris"  # where the package puts the command
 TEST_WORDS = ("--test", "--new-test")  # open or renew the test library
 UNDO_FOR = 12000  # the same for a message with an Undo button
 SAID_FOR = 6000  # how long a message stays, in milliseconds
@@ -337,8 +338,12 @@ class MainWindow(QMainWindow):
         """Close the app and start the new version."""
         starts_itself = self.app.replace()
         self.close()
-        if not starts_itself:
-            os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
+        if starts_itself:
+            return
+        if os.access(INSTALLED, os.X_OK):
+            # Not the copy that is running: that can be an older one.
+            os.execv(INSTALLED, [INSTALLED, *sys.argv[1:]])
+        os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
 
     def change_library(self, test):
         """Start again with the test library, or with the person's own.

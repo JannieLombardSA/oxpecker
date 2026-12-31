@@ -77,6 +77,19 @@ if [ "$1" = configure ]; then
             runuser -u "$owner" -- rm -rf "$entry" "$home/.local/share/oxpecker-app" || true
         fi
     done
+    # The installer in the zip file made a copy for one person, and its menu
+    # entry hides this one, so updates seemed to do nothing. The copy now
+    # points to this version: a window that is still open can start again.
+    for home in /home/*; do
+        entry="$home/.local/share/applications/copris.desktop"
+        own="$home/.local/share/copris-app"
+        if grep -qs "copris-app" "$entry" || [ -d "$own/copris" ]; then
+            owner=$(stat -c %U "$home")
+            runuser -u "$owner" -- rm -rf "$entry" "$own/copris" || true
+            runuser -u "$owner" -- mkdir -p "$own" || true
+            runuser -u "$owner" -- ln -sfn /usr/share/copris/copris "$own/copris" || true
+        fi
+    done
     python3 -m compileall -q /usr/share/copris || true
 fi
 EOF

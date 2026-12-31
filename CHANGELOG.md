@@ -2,6 +2,12 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.11.2
+
+### Fixed
+
+- Updating did not seem to work for people who had installed the app from the zip file. That installer made a second copy, and the menu kept opening it while the update went to the other one. The update now takes the place of the second copy, *Start again* opens the new version, and the installer in the zip file installs the normal package.
+
 ## 1.11.1
 
 ### Added

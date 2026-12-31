@@ -6,6 +6,19 @@ set -e
 cd "$(dirname "$0")"
 [ -f copris/__main__.py ] || { echo "Run this from inside the unzipped copris folder."; exit 1; }
 
+# On Debian, Ubuntu and Kubuntu the app is installed as a package, the same
+# one as from the release page. Then there is one copy, and updates reach it.
+if command -v apt-get >/dev/null 2>&1 && command -v dpkg-deb >/dev/null 2>&1; then
+    OUT=$(mktemp -d)
+    chmod 755 "$OUT"
+    trap 'rm -rf "$OUT"' EXIT
+    sh tools/build_deb.sh "$OUT"
+    sudo apt-get install -y --reinstall "$OUT"/copris_*_all.deb
+    echo "Done. Look for Copris in your application menu."
+    exit 0
+fi
+
+# Other systems get a copy for this person only.
 NEED=""
 python3 -c "import PyQt6.QtWidgets" 2>/dev/null || NEED="python3-pyqt6"
 python3 -c "import PyQt6.QtPdfWidgets" 2>/dev/null || NEED="$NEED python3-pyqt6.qtpdf"
