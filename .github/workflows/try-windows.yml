@@ -70,3 +70,24 @@ jobs:
           New-Item -ItemType Junction -Path /usr/share/citation-style-language -Target "$PWD/build/tools/csl" | Out-Null
           $env:PATH = "$PWD/build/tools/poppler;$env:PATH"
           python -m unittest -v
+
+  engine:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - shell: pwsh
+        run: |
+          gh release download b13805 --repo ggml-org/llama.cpp --pattern "llama-b13805-bin-win-vulkan-x64.zip" --dir get
+          Expand-Archive (Get-Item get/*.zip) engine
+          $Engine = (Get-ChildItem engine -Recurse -Filter llama-server.exe).DirectoryName
+          $env:PATH = "$Engine;$env:PATH"
+          $Address = python -c "from copris.model import assistant; print(assistant.ADDRESS)"
+          curl.exe -sSL -o gemma-4-E2B-it-Q4_K_M.gguf $Address
+          python tools/windows/try_engine.py gemma-4-E2B-it-Q4_K_M.gguf
