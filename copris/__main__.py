@@ -76,13 +76,14 @@ def _open_window(asked: argparse.Namespace) -> int:
     app.setDesktopFileName("copris")
     picture = theme.ROOT / "resources" / "copris.svg"
     app.setWindowIcon(QIcon(str(picture)))
+    # Before the lock: Windows gives no new name to a folder with an open file.
+    moving.bring_over(documents_folder())
     single = Single(home_folder("XDG_CONFIG_HOME", ".config"))
     if not single.may_start():
         return 0  # the window that is open came to the front
     usual = sys.excepthook
     record = None
     try:
-        moving.bring_over(documents_folder())
         if asked.test or asked.new_test:
             logic = open_test_library(asked.new_test)
         else:

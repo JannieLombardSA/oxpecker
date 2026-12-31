@@ -19,6 +19,7 @@ from copris.model import drafts, filing, manuscript, tables
 from copris.model.review import paper_key
 from copris.model.sources import Sources
 from copris.model.store import Store
+from copris.model.system import WINDOWS
 from copris.model.words import raw, say
 from copris.view import theme
 from copris.view.main_window import MainWindow
@@ -147,7 +148,9 @@ class Data(unittest.TestCase):
         self.assertFalse((self.store.data / "versions").exists())
         stem = f"{TODAY}_Test-2_v01"
         folder = self.root / "05_Writing" / "Test-2"
-        here = sorted(str(f.relative_to(folder)) for f in folder.rglob("*.*"))
+        here = sorted(
+            f.relative_to(folder).as_posix() for f in folder.rglob("*.*")
+        )
         self.assertEqual(
             here,
             sorted(
@@ -171,8 +174,9 @@ class Data(unittest.TestCase):
         self.assertEqual(len(self.forms[0].findChildren(QPushButton)), 2)
         self.assertEqual(vm.documents(), [])
         self.assertFalse(folder.exists())
-        bin_ = Path(self.dir.name) / "share" / "Trash" / "files"
-        self.assertEqual(len(list(bin_.iterdir())), 4)
+        if not WINDOWS:  # which has one Recycle Bin for everything
+            bin_ = Path(self.dir.name) / "share" / "Trash" / "files"
+            self.assertEqual(len(list(bin_.iterdir())), 4)
 
     def test_nothing_hidden(self):
         """A document in the folder is on the list, whatever happened."""

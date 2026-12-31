@@ -38,6 +38,8 @@ All notable changes to Copris are recorded in this file. The app was called Oxpe
 - The app could hang when it was closed while the language model was busy.
 - If several background tasks failed, only the last problem was shown.
 - The self-test and the installation of the engine had no time limit.
+- On Windows, the folder with the library kept its old name after an update from Oxpecker.
+- In *Easy reading*, the text could jump back once if someone scrolled at the moment that it got a new width. (Windows; for Linux in the next version)
 
 ### For developers
 

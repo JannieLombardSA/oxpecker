@@ -14,6 +14,7 @@ import types
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 if sys.platform == "win32":
@@ -370,8 +371,12 @@ class Windows(unittest.TestCase):
         with_model = "set_up" not in self.id()
         if with_model:
             (store.data / "models").mkdir()
-            with open(store.data / "models" / assistant.NAME, "wb") as f:
-                f.truncate(assistant.SIZE)  # takes no room on the disk
+            # A small file that counts as complete: the real one is 3 GB.
+            (store.data / "models" / assistant.NAME).write_bytes(b"model")
+            size = {assistant.NAME: (5, "Gemma 4 E2B")}
+            patch = mock.patch.dict(assistant.KNOWN, size)
+            patch.start()
+            self.addCleanup(patch.stop)
         self.app = AppViewModel(
             store, lambda: Sources(fetch=make_fetch(self.home, self.zenodo))
         )
@@ -1041,6 +1046,9 @@ class Windows(unittest.TestCase):
         for mode in ("pages", "book"):
             reader.mode.choose(mode)
             self.settle(400)
+            width = reader.book.viewport().width
+            if mode == "book":  # on a busy computer it takes longer
+                self.wait(lambda r=reader, w=width: r.wide == w())
             view = reader.view if mode == "pages" else reader.book
             bar = view.verticalScrollBar()
             self.assertGreater(bar.maximum(), 100)

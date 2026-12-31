@@ -85,6 +85,24 @@ jobs:
             gh release create "v$VERSION" dist/* --title "Copris $VERSION" \
               --notes-file notes.md
           fi
+          # Copies for Windows look in the newest release. If that is for
+          # Linux only, it carries the last installer for Windows, so that
+          # every older version can still update itself.
+          has() {
+            gh release view "$1" --json assets -q '.assets[].name' \
+              | grep -qx newest-windows.json
+          }
+          if ! has "v$VERSION"; then
+            for TAG in $(gh release list --limit 100 --json tagName -q '.[].tagName')
+            do
+              if has "$TAG"; then
+                gh release download "$TAG" --dir windows \
+                  --pattern newest-windows.json --pattern "*-Setup.exe"
+                gh release upload "v$VERSION" windows/*
+                break
+              fi
+            done
+          fi
           # The notes of every release follow the changelog.
           for TAG in $(gh release list --limit 100 --json tagName -q '.[].tagName')
           do
@@ -98,7 +116,7 @@ jobs:
     needs: release
     if: github.event_name == 'workflow_dispatch'  # only on request
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 120
     env:
       PYTHONUTF8: "1"
       GH_TOKEN: ${{ github.token }}
@@ -138,13 +156,88 @@ jobs:
       - name: Run the tests
         shell: pwsh
         run: |
+          # The tests look for the reference styles where Linux has them.
+          New-Item -ItemType Directory -Force /usr/share | Out-Null
+          New-Item -ItemType Junction -Path /usr/share/citation-style-language -Target "$PWD/build/tools/csl" | Out-Null
           $env:PATH = "$PWD/build/tools/poppler;$env:PATH"
           python -m unittest -v
 
-      - name: Add the installer to the release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  # On a clean computer that only ever had the last version for Windows
+  update:
+    needs: windows
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+
+      - name: Update version 1.6.0 with the new installer
         shell: pwsh
         run: |
-          $Version = python -c "import copris; print(copris.__version__)"
-          $Setup = (Get-Item dist/*.exe).FullName
-          python tools/newest.py $Setup windows
-          gh release upload "v$Version" $Setup dist/newest-windows.json --clobber
+          git fetch --quiet --depth 1 origin tag v1.6.0
+          git worktree add --quiet build/old v1.6.0
+          gh release download v1.6.0 --pattern "*.exe" --dir build/old
+          python tools/windows/upgrade.py build/old (Get-Item dist/*.exe).FullName
+
+  publish:
+    needs: update
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+
+      - name: Add the installer to the release
+        run: |
+          VERSION=$(python3 -c "import copris; print(copris.__version__)")
+          python3 tools/newest.py dist/*-Setup.exe windows
+          # An installer that was carried along must not stay next to it.
+          gh release view "v$VERSION" --json assets -q '.assets[].name' \
+            | grep -e '-Setup.exe$' \
+            | xargs -r -n1 gh release delete-asset "v$VERSION" --yes || true
+          gh release upload "v$VERSION" dist/*-Setup.exe \
+            dist/newest-windows.json --clobber
+
+  # The same once more, now with what GitHub really answers
+  updated:
+    needs: publish
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Let version 1.6.0 find and install the real release
+        shell: pwsh
+        run: |
+          git fetch --quiet --depth 1 origin tag v1.6.0
+          git worktree add --quiet build/old v1.6.0
+          gh release download v1.6.0 --pattern "*.exe" --dir build/old
+          python tools/windows/upgrade.py build/old
