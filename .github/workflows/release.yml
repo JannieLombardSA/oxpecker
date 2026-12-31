@@ -13,7 +13,7 @@ name: Release
 on:
   push:
     branches: [main]
-    paths: ["copris/__init__.py", ".github/**", "tools/windows/**", "tests/**"]
+    paths: ["copris/**", ".github/**", "tools/windows/**", "tests/**"]
   workflow_dispatch:
 
 permissions:
