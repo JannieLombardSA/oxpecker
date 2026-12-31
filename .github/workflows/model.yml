@@ -1,43 +1,41 @@
-# Asks a real language model real questions, to read the answers afterwards.
-# It runs when the way of asking changes.
 name: Real model
 
 on:
   push:
-    branches: [main, "try/**"]
-    paths: ["tools/model/**", "copris/model/writing.py", ".github/workflows/model.yml"]
+    branches: ["try/**"]
+    paths: ["tools/model/**", ".github/workflows/model.yml"]
   workflow_dispatch:
 
-# A newer version makes the answers of an older one pointless.
-concurrency:
-  group: model
-  cancel-in-progress: true
-
 jobs:
-  ask:
+  ollama:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        name: ["qwen3.5:4b", "qwen3.5:2b", "hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M", "granite4.1:3b"]
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install the reader and Ollama
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq poppler-utils
+      - run: |
+          sudo apt-get update -q; sudo apt-get install -yq poppler-utils
           curl -fsSL https://ollama.com/install.sh | sh
           (ollama serve > /tmp/ollama.log 2>&1 &)
           sleep 5
-          ollama pull "${{ matrix.name }}"
-
-      - name: Ask
-        run: |
-          set -o pipefail
-          curl -s http://127.0.0.1:11434 || (ollama serve > /dev/null 2>&1 &)
-          sleep 3
-          python3 -u tools/model/try_quick.py "${{ matrix.name }}" \
-            | tee answers.txt
-          (echo '```'; cat answers.txt; echo '```') >> "$GITHUB_STEP_SUMMARY"
+          ollama --version
+          ollama pull hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M 2>/dev/null
+          python3 -u tools/model/try_quick.py hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M
+          grep -i "mmproj\\|llama-server\\|projector" /tmp/ollama.log | cut -c1-900 | head -8
+          ollama show hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M --modelfile | head -40
+          printf 'FROM %s\\n' "$(ollama show hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M --modelfile | grep '^FROM' | head -1 | cut -d' ' -f2)" > /tmp/M
+          cat /tmp/M; ollama create small -f /tmp/M; ollama show small; ollama run small --think=false "Say in one sentence what overgrazing is."
+          grep -i "mmproj" /tmp/ollama.log | wc -l; ollama ps
+  own:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: ubuntu:26.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          apt-get update -q; apt-get install -yq poppler-utils python3 curl ca-certificates llama.cpp-tools > /dev/null
+          llama-server --version || true
+          mkdir -p /tmp/models
+          curl -sL -o /tmp/models/gemma.gguf https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf
+          ls -l /tmp/models; sha256sum /tmp/models/gemma.gguf
+          curl -s https://huggingface.co/api/models/unsloth/gemma-4-E2B-it-GGUF | head -c 600
+          python3 -u tools/model/try_quick.py own || tail -30 /tmp/models/engine.log

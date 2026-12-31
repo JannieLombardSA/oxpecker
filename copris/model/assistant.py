@@ -43,6 +43,7 @@ SIZE = 2_740_937_888  # bytes
 CHECKSUM = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
 SPARE = 1_000_000_000  # bytes to leave free on the disk
 CHUNK = 1 << 20  # bytes read at a time
+INSTALL_WAIT = 900  # seconds, with time to type the password
 START_WAIT = 180  # seconds; an old disk needs a while for 3 GB
 ANSWER_WAIT = 300  # seconds without a single new word
 
@@ -75,9 +76,11 @@ def install_engine():
         raise NetError(say("helper.no_engine_windows"))
     command = ["pkexec", "apt-get", "install", "-y", *PACKAGES]
     try:
-        done = subprocess.run(command, capture_output=True, check=False)
-    except OSError as e:
-        raise NetError(say("helper.no_engine", why=str(e))) from None
+        done = subprocess.run(
+            command, capture_output=True, check=False, timeout=INSTALL_WAIT
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise NetError(say("helper.no_engine", why=str(e))) from e
     if done.returncode or not has_engine():
         lines = done.stderr.decode("utf-8", "replace").strip().splitlines()
         why = lines[-1] if lines else ""

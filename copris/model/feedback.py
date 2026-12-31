@@ -26,6 +26,8 @@ _LINE = re.compile(
     r"[\s*_:.,;\u2013\u2014-]*(.*)$",
     re.I | re.M,
 )
+# "bare veld", between straight or curly quotation marks
+_QUOTED = re.compile(r"[\"\u201c]([^\"\u201c\u201d]{3,}?)[\"\u201d]")
 _NEXT = re.compile(r"^\W*next\b[\s*_:.\u2013\u2014-]*(.+)$", re.I | re.M)
 
 
@@ -111,25 +113,58 @@ def read(text, points):
     return Feedback(states, whys, advice[1].strip(" *_") if advice else "")
 
 
+def _bare(text):
+    """Return the letters of a text, to compare two texts.
+
+    Arguments:
+    text -- the text
+    """
+    return "".join(c for c in text.lower() if c.isalnum())
+
+
+def _backed(result, answer):
+    """Do not trust praise for words that the person never wrote.
+
+    Arguments:
+    result -- the Feedback, as the model gave it
+    answer -- what the person wrote
+
+    Returns:
+    The Feedback. A point that the model found in words that are not in the
+    answer is UNSURE.
+    """
+    text = _bare(answer)
+    for i, why in enumerate(result.whys):
+        quoted = [_bare(q) for q in _QUOTED.findall(why)]
+        quoted = [q for q in quoted if q]
+        if (
+            result.states[i] in (YES, PARTLY)
+            and quoted
+            and not any(q in text for q in quoted)
+        ):
+            result.states[i], result.whys[i] = UNSURE, ""
+    return result
+
+
 def judge(helper, about, told=None, stopped=None):
     """Let the model judge an answer.
 
     Arguments:
     helper -- the local model
     about -- (what was asked, a good answer, what a good answer has as
-        questions, what the person wrote)
+        questions, what the person wrote). The model does not see the good
+        answer, or it finds in the person's text what only stands there.
     told -- called with the Feedback so far, or None
     stopped -- tells whether the person wants to stop, or None
 
     Returns:
     A Feedback.
     """
-    ask, sample, points, answer = about
+    ask, _sample, points, answer = about
     listed = "\n".join(f"{i}. {p}" for i, p in enumerate(points, 1))
     task = say(
         "prompt.judge",
         ask=ask,
-        sample=sample,
         points=listed,
         n=len(points),
         answer=answer[:LONGEST],
@@ -143,10 +178,10 @@ def judge(helper, about, told=None, stopped=None):
         """
         whole = so_far.rpartition("\n")[0]
         if whole:
-            told(read(whole, len(points)))
+            told(_backed(read(whole, len(points)), answer))
 
     rules = say("prompt.judge_rules")
     said = helper.ask(rules, task, False, show if told else None, stopped)
-    out = read(said, len(points))
+    out = _backed(read(said, len(points)), answer)
     out.by = helper.name
     return out

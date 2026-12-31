@@ -114,12 +114,16 @@ def read_text(path):
         reader = program("pdftotext")
         if not reader:
             raise ValueError(say("doc.no_reader"))
-        done = subprocess.run(
-            [reader, "-enc", "UTF-8", str(path.resolve()), "-"],
-            capture_output=True,
-            timeout=120,
-            **QUIET,
-        )
+        try:
+            done = subprocess.run(
+                [reader, "-enc", "UTF-8", str(path.resolve()), "-"],
+                capture_output=True,
+                timeout=120,
+                check=False,
+                **QUIET,
+            )
+        except subprocess.TimeoutExpired as e:
+            raise ValueError(say("doc.no_text")) from e
         text = done.stdout.decode("utf-8", "replace")
         text = text.replace("\r\n", "\n")  # how Windows ends a line
         if done.returncode or len(text.strip()) < 200:

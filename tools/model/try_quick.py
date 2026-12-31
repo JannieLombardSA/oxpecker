@@ -28,7 +28,13 @@ PASSAGES = [
 
 def main():
     """Try one model."""
-    helper = ollama.Helper(sys.argv[1])
+    if sys.argv[1] == "own":
+        from copris.model import assistant
+        folder = Path("/tmp/models"); folder.mkdir(exist_ok=True)
+        helper = assistant.Helper(folder)
+        helper.model = folder / "gemma.gguf"
+    else:
+        helper = ollama.Helper(sys.argv[1])
     start = time.time(); helper.warm(); print(f"loaded in {time.time() - start:.0f} s")
     for text, title in PASSAGES:
         start = time.time()
@@ -55,9 +61,10 @@ def main():
                 print(kind, out.states, out.whys, out.advice)
     print({k: dict(v) for k, v in count.items()})
     print(f"judging: {sum(spent) / len(spent):.1f} s on average")
-    ask, sample = tasks[0]["ask"], tasks[0]["answer"]
+    w = next(t for t in tasks if "waterholes" in t["ask"])
+    ask, sample = w["ask"], w["answer"]
     mine = ("More usage of waterholes by animals are causing overgrazing at the waterholes.\n\nWhat measurment will define if waterholes are used more and that it subsequently cause bare ground?")
-    print("waterholes:", feedback.judge(helper, (ask, sample, tasks[0]["points"], mine)))
+    print("waterholes:", feedback.judge(helper, (ask, sample, w["points"], mine)))
     sys.argv = [sys.argv[0], sys.argv[1], "rhino"]
     import try_model as tm
     for name in ("rhino", "bush"):

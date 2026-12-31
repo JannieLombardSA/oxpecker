@@ -30,6 +30,7 @@ MOST = 8  # DOIs that are looked up for one PDF
 ENOUGH = 15  # letters; a shorter title, such as "Lions", proves too little
 TRIED = 3  # headings that are tried as the title
 LONG = 35  # letters of a title that is found without a DOI
+SIGNED = 300  # letters behind a title in which its author must stand
 OFFERED = 5  # papers with a DOI in the PDF, if nothing else fits
 SEARCHED = 8  # papers that are compared after a search by title
 # "Retraction: ...", "Erratum to: ...", "Expression of concern: ..."
@@ -48,6 +49,7 @@ _BROKEN = re.compile(r"(\b10\.\d{4,9}/\S*[.\-/_]?)\n([a-z0-9][^\s]*\d[^\s]*)")
 _STAMP = re.compile(
     r"\W*(?:downloaded|see discussions|this (?:article|pdf))", re.I
 )
+_PART = re.compile(r"\.[gts]\d{3}$")  # a figure, table or supplement
 _LISTED = re.compile(r"\n\s*(?:references|literature cited)\s*\n", re.I)
 
 
@@ -103,13 +105,14 @@ def candidates(text: str) -> list[str]:
         doi for m in _BROKEN.finditer(start) for doi in find_dois(m[1] + m[2])
     ]
     found = list(dict.fromkeys(joined + find_dois(start)))
-    # "10.1371/journal" is only the first half of a broken DOI.
-    whole = [
+    # "10.1371/journal" is only the first half of a broken DOI, and
+    # "10.1371/journal.pone.0286913.g001" is a figure in a paper.
+    return [
         d
         for d in found
-        if not any(o != d and o.startswith((d + ".", d + "-")) for o in found)
-    ]
-    return whole[:MOST]
+        if any(c.isdigit() for c in d.partition("/")[2])
+        and not _PART.search(d)
+    ][:MOST]
 
 
 def _title_of(work: Work) -> str:
@@ -178,6 +181,23 @@ def _headings(path: Path | str) -> list[str]:
     ][:TRIED]
 
 
+def _is_signed(work: Work, text: str) -> bool:
+    """Return True if a long title is followed by its first author.
+
+    Arguments:
+    work -- a record of OpenAlex
+    text -- the text of the PDF, already reduced by letters()
+    """
+    title = letters(_MARK.sub("", clean(_title_of(work))))
+    people = work.get("authorships") or [{}]
+    name = (people[0].get("author") or {}).get("display_name") or ""
+    surname = letters(name.split()[-1]) if name else ""
+    if len(title) < LONG or len(surname) < 3:
+        return False
+    end = text.find(title) + len(title)
+    return surname in text[end : end + SIGNED]
+
+
 def _apart(works: list[Work]) -> list[Work]:
     """Leave out records of the same thing, such as two versions of a file.
 
@@ -227,9 +247,10 @@ def identify(sources: Sources, path: Path | str, text: str) -> Found:
         sure = _apart([w for w in hits if stands_in(_title_of(w), bare)])
         if sure:
             break
-    # Without a DOI in the PDF, only a long title proves enough: "Findings
-    # and discussion" is a heading in many papers, and the title of one.
-    if len(sure) == 1 and len(letters(_title_of(sure[0]))) >= LONG:
+    # Without a DOI in the PDF, a title alone proves too little: "Findings
+    # and discussion" is a heading in many papers, and the title of one. The
+    # first author must be named right behind it.
+    if len(sure) == 1 and _is_signed(sure[0], bare):
         return Found(doi_of(sure[0]), sure[0])
     near = _apart([w for w in works if matches_title(own, _title_of(w))])
     if len(near) == 1 and not sure:

@@ -26,7 +26,17 @@ STAY = "30m"  # how long the model stays ready after an answer
 ANSWER_WAIT = 300  # seconds without a single new word
 # Families that write well enough, best first. The number after the colon is
 # the size: "qwen3.5:4b" has 4 billion parameters.
-_GOOD = ("qwen3.5", "gemma4", "qwen3", "gemma3", "llama3", "phi4", "mistral")
+_GOOD = (
+    "gemma4",
+    "gemma-4",
+    "qwen3.5",
+    "granite4",
+    "gemma3",
+    "llama3",
+    "phi4",
+    "mistral",
+    "qwen3",
+)
 
 
 def _ask(path, body=None, timeout=3):
