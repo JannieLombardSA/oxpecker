@@ -23,6 +23,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
+from threading import Lock
 
 from .net import NetError
 from .ollama import AFRESH, CONTEXT, LONGEST_ANSWER, listen
@@ -32,15 +33,23 @@ from .words import say
 ENGINE = "llama-server"
 # The packages with the engine, and with its support for graphics cards
 PACKAGES = ("llama.cpp-tools", "libggml0-backend-vulkan")
-# Qwen 3.5 with 4 billion parameters. Licence: Apache 2.0. The address names
-# one fixed version, and the checksum proves that the file is that version.
-NAME = "Qwen3.5-4B-Q4_K_M.gguf"
+# Gemma 4 E2B, made for telephones and small graphics cards. Licence: Apache
+# 2.0. The address names one fixed version, and the checksum proves that the
+# file is that version. In a trial with the tasks of this app it was both the
+# quickest and the best of five models of this size (tools/model).
+NAME = "gemma-4-E2B-it-Q4_K_M.gguf"
 ADDRESS = (
-    "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/"
-    "e87f176479d0855a907a41277aca2f8ee7a09523/" + NAME
+    "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/"
+    "0314792d7f1f7e229411f620751375812bb9faf2/" + NAME
 )
-SIZE = 2_740_937_888  # bytes
-CHECKSUM = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+SIZE = 3_106_738_272  # bytes
+CHECKSUM = "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
+# The models that this app can use: file -> (size, name for the person). The
+# second one was fetched by version 1.17.0 and older, and still does well.
+KNOWN = {
+    NAME: (SIZE, "Gemma 4 E2B"),
+    "Qwen3.5-4B-Q4_K_M.gguf": (2_740_937_888, "Qwen 3.5 4B"),
+}
 SPARE = 1_000_000_000  # bytes to leave free on the disk
 CHUNK = 1 << 20  # bytes read at a time
 INSTALL_WAIT = 900  # seconds, with time to type the password
@@ -87,14 +96,20 @@ def install_engine():
         raise NetError(say("helper.no_engine", why=why))
 
 
-def has_model(folder):
-    """Return True if the model was downloaded completely.
+def model_in(folder):
+    """Return the best model that was downloaded completely.
 
     Arguments:
-    folder -- where the model is kept
+    folder -- where the models are kept
+
+    Returns:
+    Its Path, or None if there is none.
     """
-    path = Path(folder) / NAME
-    return path.exists() and path.stat().st_size == SIZE
+    for name, (size, _) in KNOWN.items():
+        path = Path(folder) / name
+        if path.exists() and path.stat().st_size == size:
+            return path
+    return None
 
 
 def fetch_model(folder, stopped):
@@ -168,18 +183,19 @@ def _pick(line):
 class Helper:
     """The engine with the model. It starts when it is first asked."""
 
-    name = "Qwen 3.5 4B"  # for the person
     is_slow = False
 
-    def __init__(self, folder):
+    def __init__(self, model):
         """Note where the model is.
 
         Arguments:
-        folder -- the folder with the model; the engine's log goes there too
+        model -- the file, from model_in(); the engine's log goes there too
         """
-        self.model = Path(folder) / NAME
-        self.log = Path(folder) / "engine.log"
+        self.model = Path(model)
+        self.name = KNOWN.get(self.model.name, (0, self.model.stem))[1]
+        self.log = self.model.with_name("engine.log")
         self.process, self.home = None, ""
+        self.starting = Lock()
         # A new password each time, so no web page or other person on this
         # computer can use the engine.
         self.password = secrets.token_hex(16)
@@ -208,10 +224,12 @@ class Helper:
 
     def start(self):
         """Start the engine and wait until the model is loaded."""
-        if self.process and self.process.poll() is None:
-            return
-        if not (self._run({**OPTIONS, **WHOLE}) or self._run(ALL_ELSE)):
-            raise NetError(say("helper.no_start", log=str(self.log)))
+        with self.starting:  # two tasks can need it at the same moment
+            if self.process and self.process.poll() is None:
+                return
+            if self._run({**OPTIONS, **WHOLE}) or self._run(ALL_ELSE):
+                return
+        raise NetError(say("helper.no_start", log=str(self.log)))
 
     def _run(self, options):
         """Start the engine with these options.

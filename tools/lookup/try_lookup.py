@@ -190,12 +190,12 @@ def main():
         ),
         lambda: by_pdf(
             "Second draw, retracted, by PDF",
-            drawn("is_retracted:true,has_pdf_url:true", 80, 9),
+            drawn("is_retracted:true,has_pdf_url:true", 80, 21),
             True,
         ),
         lambda: by_pdf(
             "Second draw, ordinary, by PDF",
-            drawn("is_retracted:false,type:article,has_pdf_url:true", 80, 9),
+            drawn("is_retracted:false,type:article,has_pdf_url:true", 80, 21),
             False,
         ),
     ]

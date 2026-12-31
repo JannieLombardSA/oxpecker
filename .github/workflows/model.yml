@@ -7,24 +7,6 @@ on:
   workflow_dispatch:
 
 jobs:
-  ollama:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          sudo apt-get update -q; sudo apt-get install -yq poppler-utils
-          curl -fsSL https://ollama.com/install.sh | sh
-          (ollama serve > /tmp/ollama.log 2>&1 &)
-          sleep 5
-          ollama --version
-          ollama pull hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M 2>/dev/null
-          python3 -u tools/model/try_quick.py hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M
-          grep -i "mmproj\\|llama-server\\|projector" /tmp/ollama.log | cut -c1-900 | head -8
-          ollama show hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M --modelfile | head -40
-          printf 'FROM %s\\n' "$(ollama show hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M --modelfile | grep '^FROM' | head -1 | cut -d' ' -f2)" > /tmp/M
-          cat /tmp/M; ollama create small -f /tmp/M; ollama show small; ollama run small --think=false "Say in one sentence what overgrazing is."
-          grep -i "mmproj" /tmp/ollama.log | wc -l; ollama ps
   own:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -35,7 +17,7 @@ jobs:
           apt-get update -q; apt-get install -yq poppler-utils python3 curl ca-certificates llama.cpp-tools > /dev/null
           llama-server --version || true
           mkdir -p /tmp/models
-          curl -sL -o /tmp/models/gemma.gguf https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf
-          ls -l /tmp/models; sha256sum /tmp/models/gemma.gguf
+          curl -sL -o /tmp/models/gemma-4-E2B-it-Q4_K_M.gguf https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf
+          ls -l /tmp/models; sha256sum /tmp/models/gemma-4-E2B-it-Q4_K_M.gguf
           curl -s https://huggingface.co/api/models/unsloth/gemma-4-E2B-it-GGUF | head -c 600
           python3 -u tools/model/try_quick.py own || tail -30 /tmp/models/engine.log

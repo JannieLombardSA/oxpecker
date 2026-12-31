@@ -31,8 +31,7 @@ def main():
     if sys.argv[1] == "own":
         from copris.model import assistant
         folder = Path("/tmp/models"); folder.mkdir(exist_ok=True)
-        helper = assistant.Helper(folder)
-        helper.model = folder / "gemma.gguf"
+        helper = assistant.Helper(folder / assistant.NAME)
     else:
         helper = ollama.Helper(sys.argv[1])
     start = time.time(); helper.warm(); print(f"loaded in {time.time() - start:.0f} s")

@@ -21,6 +21,7 @@ AFRESH = 0.6  # how freely the model may word another answer
 CONTEXT = 4096  # room for the question and the answer, in tokens
 THINKING_CONTEXT = 6144  # the same for a model that thinks aloud first
 LONGEST_ANSWER = 700  # tokens; stops a model that repeats itself
+SMALLEST, LARGEST = 2, 9  # billions of parameters of a fitting model
 ALL_LAYERS = 99  # more than any model has: all of it on the graphics card
 STAY = "30m"  # how long the model stays ready after an answer
 ANSWER_WAIT = 300  # seconds without a single new word
@@ -143,7 +144,8 @@ def choose(names):
             for n in mine
             if (m := re.search(r":.*?(\d+(?:\.\d+)?)b", n))
         }
-        fit = [n for n in mine if sizes.get(n, 4) >= 2]
+        # Larger ones do not fit on an ordinary graphics card.
+        fit = [n for n in mine if SMALLEST <= sizes.get(n, 4) <= LARGEST]
         if fit:
             return min(fit, key=lambda n: abs(sizes.get(n, 4) - 4))
     return ""
