@@ -6,6 +6,7 @@ import sqlite3
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from .ai_log import AiLog
 from .findings import Finding, Level, Look, Report
@@ -80,7 +81,7 @@ class Store:
         self.db = sqlite3.connect(data / "library.db")
         self._prepare()
         self.ai = AiLog(self.db)
-        self.settings = dict(DEFAULTS)
+        self.settings: dict[str, Any] = dict(DEFAULTS)
         try:
             text = self.settings_file.read_text("utf-8")
             self.settings.update(json.loads(text))

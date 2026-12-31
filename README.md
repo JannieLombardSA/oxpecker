@@ -40,7 +40,7 @@ The app is named after *Copris*, a genus of dung beetles that dig tunnels and lo
 
 *Key sentences* always works. It copies the most telling sentences word for word.
 
-*In plain words* needs a language model that runs on your own computer. If you have [Ollama](https://ollama.com) with a fitting model, such as `qwen3:4b`, the app uses that and there is nothing to set up. Otherwise press **Set it up** in the reader: the app installs a small engine (llama.cpp, from Ubuntu 26.04's own packages) and downloads the model once (Qwen 3.5 4B, 2.7 GB, Apache 2.0 licence). The paper does not leave your computer.
+*In plain words* needs a language model that runs on your own computer. If you have [Ollama](https://ollama.com) with a fitting model, such as `gemma4:e2b`, the app uses that and there is nothing to set up. Otherwise press **Get it** in the reader: the app installs a small engine (llama.cpp, from Ubuntu 26.04's own packages) and downloads the model once (Gemma 4 E2B, 3.1 GB, Apache 2.0 licence). The paper does not leave your computer.
 
 A language model can be wrong, so the app checks it. It looks up each sentence in the paper and shows the page. A sentence is left out if it has a number that is not in the paper, if it is about something else, or if it says the opposite. Where no page is shown, the app could not find the sentence in the paper. This catches invented facts, but not every wrong turn of phrase. Compare with the page before you quote.
 

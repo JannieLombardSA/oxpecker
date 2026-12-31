@@ -22,6 +22,7 @@ from ..model.words import raw, say, tip
 from . import theme
 from .widgets import Flow, button, clear, label, row
 
+QUIET = 4  # looks without a change before something is saved by itself
 EVERY = 300  # milliseconds between two looks at what can be done
 WORDS = 1000  # pixels: in a narrower window only the icons are shown
 _BAR = (
@@ -81,14 +82,15 @@ def _has(widget, what):
 PATH_HIGH = 26  # pixels, so that nothing moves from page to page
 
 
-class PathBar(QFrame):
-    """Where the person is, with a way to every level above it."""
+class TopLine(QFrame):
+    """Back, or the path to what is open, and whether it is saved."""
 
-    def __init__(self, go):
-        """Make the bar.
+    def __init__(self, go, back):
+        """Make the line.
 
         Arguments:
         go -- called with the load of the level that was pressed
+        back -- goes to the place before this one
         """
         super().__init__()
         self.setObjectName("path")
@@ -97,11 +99,24 @@ class PathBar(QFrame):
         self.state = label("", "soft", wide=True)
         self.state.setWordWrap(False)
         self.state.setProperty("plain", False)  # always on one line
-        line = row(self.parts, self.state)
-        line.setStretch(0, 1)
-        line.setContentsMargins(24, 4, 24, 4)
+        self.back = button(say("bar.words.back"), back, "back", "arrow_left")
+        self.back.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        line = row(self.back, self.parts, self.state)
+        line.setStretch(1, 1)
+        line.setContentsMargins(16, 4, 24, 4)
         self.setLayout(line)
-        self.setFixedHeight(PATH_HIGH + 12)
+        self.setFixedHeight(PATH_HIGH + 16)
+
+    def show_back(self, may_go, state):
+        """Show only the button Back.
+
+        Arguments:
+        may_go -- True if there is a place to go back to
+        state -- whether everything is saved, in words
+        """
+        self.show_path([], state)
+        self.back.setVisible(True)
+        self.back.setEnabled(may_go)
 
     def show_path(self, levels, state):
         """Show a path, if it is another one than before.
@@ -110,6 +125,7 @@ class PathBar(QFrame):
         levels -- (words, load) of every level, from the page downwards
         state -- whether everything is saved, in words
         """
+        self.back.setVisible(False)  # the toolbar has it
         self.state.setText(state)
         if levels == self.shown:
             return
@@ -146,7 +162,8 @@ class Commands(QObject):
             self._make(name, words)
         self._make_menus()
         self.bar = self._make_bar()
-        self.path = PathBar(self.nav.go_up)
+        self.path = TopLine(self.nav.go_up, lambda: self.do("back"))
+        self.typed = ("", 0)  # what was not saved yet, and for how long
         self.timer = QTimer(self, interval=EVERY)
         self.timer.timeout.connect(self.refresh)
         self.timer.start()
@@ -272,7 +289,39 @@ class Commands(QObject):
         }
         for name, on in allowed.items():
             self.actions[name].setEnabled(bool(on))
-        self.path.show_path(nav.levels(), page.saved_state())
+        self._show_bars(page, bool(allowed["back"]))
+        self._keep_soon(page)
+
+    def _show_bars(self, page, may_go):
+        """Show the menu and the toolbar only where someone works with them.
+
+        Arguments:
+        page -- the page that is shown
+        may_go -- True if there is a place to go back to
+        """
+        with_tools = page.has_tools
+        for one in (self.nav.menuBar(), self.bar):
+            if one.isHidden() == with_tools:
+                one.setVisible(with_tools)
+        if with_tools:
+            self.path.show_path(self.nav.levels(), page.saved_state())
+        else:
+            self.path.show_back(may_go, page.saved_state())
+
+    def _keep_soon(self, page):
+        """Save what was typed on a page that has no button for it.
+
+        Arguments:
+        page -- the page that is shown
+        """
+        if not page.keeps_itself or page.saved_state() != say("bar.not_yet"):
+            self.typed = ("", 0)
+            return
+        now, (before, times) = page.unsaved(), self.typed
+        self.typed = (now, times + 1 if now == before else 0)
+        if self.typed[1] >= QUIET:
+            page.keep()
+            self.typed = ("", 0)
 
     def do(self, name):
         """Do a command.

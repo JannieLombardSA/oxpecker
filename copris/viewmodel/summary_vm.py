@@ -1,6 +1,6 @@
 """VIEW-MODEL: the summary of the paper that is open.
 
-A summary takes the model minutes, so it is kept with the paper. Each part
+A summary takes the model a while, so it is kept with the paper. Each part
 is kept as soon as it is there. After a break only the rest is made.
 """
 
@@ -10,12 +10,9 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 from ..model import ai_log, projects, summary
 from ..model.review import paper_key
-from ..model.system import WINDOWS
 from ..model.words import count, say
 from .answers import as_text, pack, unpack
 
-# On Windows the engine comes with the app.
-NEED = "summary.need_size_windows" if WINDOWS else "summary.need_size"
 QUICK, PLAIN = "quick", "plain"
 
 
@@ -24,8 +21,6 @@ class SummaryViewModel(QObject):
 
     changed = pyqtSignal()  # draw everything again
     ready = pyqtSignal()  # the sentences of the paper are there
-    # The set-up of a model: words, how much of how much, still running
-    news = pyqtSignal(str, int, int, bool)
 
     def __init__(self, app, projects_vm):
         """Start without a paper.
@@ -39,6 +34,7 @@ class SummaryViewModel(QObject):
         self.paper, self.path, self.found = None, "", None
         self.helper, self.kind = None, PLAIN
         self.plain, self.dropped = {}, 0
+        self.growing = {}  # the part that is being written now
         self.by, self.when = "", ""  # which model wrote it, on which day
         self.begun = False  # True once the model was asked for this paper
         self.afresh = False  # True while another summary is being made
@@ -46,7 +42,8 @@ class SummaryViewModel(QObject):
         self.wanted = False  # True if the summary itself must be shown
         app.laid_out.connect(self._laid_out)
         app.summarised.connect(self._part_ready)
-        app.helper_news.connect(self._news)
+        app.summarising.connect(self._part_grows)
+        app.setup.ready.connect(self._model_ready)
 
     # ---- the paper ----
     def open(self, paper, path):
@@ -98,8 +95,8 @@ class SummaryViewModel(QObject):
                 self.changed.emit()
                 return
             self.waiting = False
-            self.found = self.app.sentences(self.path)
-            self.helper = self.app.helper()
+            self.found = self.app.model.sentences(self.path)
+            self.helper = self.app.model.helper()
             self.ready.emit()
         self._begin()
         self.changed.emit()
@@ -135,7 +132,7 @@ class SummaryViewModel(QObject):
             self.by = self.helper.name
             self.when = date.today().isoformat()
             self._record(ai_log.SUMMARY)
-            self.app.summarise(
+            self.app.model.summarise(
                 self.path, self.helper, self.found, self._left, self.afresh
             )
 
@@ -170,6 +167,7 @@ class SummaryViewModel(QObject):
         if path != self.path:
             return  # the person has opened another paper since
         self.plain[part] = points
+        self.growing = {}
         self.dropped += dropped
         if not self._left:
             self.afresh = False
@@ -178,16 +176,24 @@ class SummaryViewModel(QObject):
         if self.kind == PLAIN:
             self.changed.emit()
 
+    def _part_grows(self, path, part, points):
+        """Show what the model has written of a part so far.
+
+        Arguments:
+        path -- the PDF the answer is about
+        part -- one of summary.PARTS
+        points -- the points that passed the check until now
+        """
+        if path == self.path and part not in self.plain:
+            self.growing = {part: points}
+            if self.kind == PLAIN:
+                self.changed.emit()
+
     # ---- what to show ----
     @property
     def can_choose(self):
         """Return True if there are two kinds of summary to choose from."""
         return bool((self.helper and self.found) or not self._left)
-
-    @property
-    def needs_model(self):
-        """Return True if a model must still be set up."""
-        return bool(self.found) and not self.helper and bool(self._left)
 
     @property
     def can_repeat(self):
@@ -210,17 +216,22 @@ class SummaryViewModel(QObject):
         return say(f"summary.{self._shown}_help")
 
     def parts(self):
-        """Return a list of (title, points).
+        """Return a list of (title, points, is_busy).
 
-        The points are None while the model is busy with them.
+        The points are None if the model has not written any yet.
         """
         if not self.found and not self._is_plain:
             return []
         if self._shown == QUICK:
             parts = summary.quick(self.found)
         else:
-            parts = {part: self.plain.get(part) for part in summary.PARTS}
-        return [(say(f"summary.{k}"), v) for k, v in parts.items()]
+            parts = {**dict.fromkeys(summary.PARTS), **self.growing}
+            parts |= self.plain
+        busy = self._shown == PLAIN
+        return [
+            (say(f"summary.{k}"), v, busy and k not in self.plain)
+            for k, v in parts.items()
+        ]
 
     def notes(self):
         """Return what must be said below the summary."""
@@ -233,49 +244,12 @@ class SummaryViewModel(QObject):
             out.append(count("summary.dropped", self.dropped))
         return out
 
-    # ---- setting up a model ----
-    @property
-    def setting_up(self):
-        """Return True while a model is being set up."""
-        return not self.helper and "helper" in self.app.jobs.running
-
-    @staticmethod
-    def need():
-        """Return how much has to be downloaded, in words."""
-        return say(NEED)
-
-    def look_for_model(self):
-        """Look for a model that the person already has in Ollama."""
-        if self.app.look_for_ollama():
-            self._news(True)
-        else:
-            self.news.emit(say("summary.no_ollama"), 0, 0, self.setting_up)
-
-    def set_up(self):
-        """Install and download what is missing."""
-        self.news.emit(self.need(), 0, 0, True)
-        self.app.set_up_helper()
-
-    def _news(self, news):
-        """Pass on how the set-up goes.
-
-        Arguments:
-        news -- words, (done, total) in MB, True when it is ready, or False
-        """
-        if news is True:
-            self.helper = self.app.helper()
-            self.app.told.emit(say("summary.got"))
-            if self.found is not None:
-                self._begin()
-                self.changed.emit()
-        elif news is False:
-            self.news.emit(say("summary.not_got"), 0, 0, False)
-        elif isinstance(news, str):
-            self.news.emit(news, 0, 0, True)
-        else:
-            done, total = news
-            text = say("summary.getting", done=done, total=total)
-            self.news.emit(text, done, total, True)
+    def _model_ready(self):
+        """Go on with the model that was set up just now."""
+        self.helper = self.app.model.helper()
+        if self.found is not None:
+            self._begin()
+            self.changed.emit()
 
     # ---- keeping it ----
     @property

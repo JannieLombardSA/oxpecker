@@ -13,6 +13,21 @@ from .model.system import QUIET, program
 from .view import printing
 from .viewmodel.citations import Citations
 
+PATIENCE = 60  # seconds for a program that must only show its options
+
+
+def _must(is_right, what):
+    """Stop the check if something is not as it must be.
+
+    A bare "assert" would be left out if Python runs with -O.
+
+    Arguments:
+    is_right -- the test
+    what -- what was found instead
+    """
+    if not is_right:
+        raise RuntimeError(str(what))
+
 
 def _read_pdf():
     """Write a PDF, and read its heading and text back."""
@@ -22,9 +37,10 @@ def _read_pdf():
         words = "Black rhinos eat woody plants in the dry season. " * 9
         printing.write_pdf(path, f"<h1>Results</h1><p>{words}</p>", "Test")
         blocks = layout.analyse(path)
-        assert blocks[0].text == "Results", blocks
-        assert "woody plants" in blocks[1].text
-        assert layout.cut_out(path, 1, (50, 50, 300, 200))[1:4] == b"PNG"
+        _must(blocks and blocks[0].text == "Results", blocks)
+        _must("woody plants" in blocks[1].text, blocks)
+        picture = layout.cut_out(path, 1, (50, 50, 300, 200))
+        _must(picture.startswith(b"\x89PNG"), picture[:8])
 
 
 def _write_reference():
@@ -35,7 +51,7 @@ def _write_reference():
         "author": [{"family": "Smit", "given": "G. N."}],
     }
     listed, _ = Citations().write(references.START, {"a": facts})
-    assert "Smit" in listed[0][1], listed
+    _must(listed and "Smit" in listed[0][1], listed)
 
 
 def _open_browser():
@@ -44,17 +60,20 @@ def _open_browser():
 
     from .view import printed  # they are only loaded when they are needed
 
-    assert printed.PrintedPages and QWebEngineView
+    _must(printed.PrintedPages and QWebEngineView, "no browser")
 
 
 def _ask_engine():
     """Look whether the engine knows every option that the app uses."""
     found = program(assistant.ENGINE)
-    assert found, "no engine"
-    done = subprocess.run([found, "--help"], capture_output=True, **QUIET)
+    _must(found, "no engine")
+    done = subprocess.run(
+        [found, "--help"], capture_output=True, timeout=PATIENCE, **QUIET
+    )
     known = (done.stdout + done.stderr).decode("utf-8", "replace")
-    missing = [o for o in assistant.OPTIONS if o not in known]
-    assert not missing, missing
+    wanted = {**assistant.ALL_ELSE, **assistant.WHOLE}
+    missing = [o for o in wanted if o not in known]
+    _must(not missing, missing)
 
 
 def run(path):

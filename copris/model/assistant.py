@@ -10,6 +10,8 @@ The engine only listens to this computer and only runs while the app needs
 it. Nothing about a paper leaves the computer.
 """
 
+from __future__ import annotations
+
 import atexit
 import hashlib
 import http.client
@@ -22,11 +24,13 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 from threading import Lock
+from typing import Any
 
 from .net import NetError
-from .ollama import AFRESH, CONTEXT, LONGEST_ANSWER, listen
+from .ollama import AFRESH, CONTEXT, LONGEST_ANSWER, Asked, Told, listen
 from .system import QUIET, WINDOWS, program
 from .words import say
 
@@ -36,7 +40,7 @@ PACKAGES = ("llama.cpp-tools", "libggml0-backend-vulkan")
 # Gemma 4 E2B, made for telephones and small graphics cards. Licence: Apache
 # 2.0. The address names one fixed version, and the checksum proves that the
 # file is that version. In a trial with the tasks of this app it was both the
-# quickest and the best of five models of this size (tools/model).
+# quickest and the best of five models of this size.
 NAME = "gemma-4-E2B-it-Q4_K_M.gguf"
 ADDRESS = (
     "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/"
@@ -74,12 +78,12 @@ PART = {"--fit": "on", "--fit-target": "512"}
 ALL_ELSE = {**OPTIONS, **PART}
 
 
-def has_engine():
+def has_engine() -> bool:
     """Return True if the engine is installed."""
     return program(ENGINE) is not None
 
 
-def install_engine():
+def install_engine() -> None:
     """Install the engine. The system asks the person for the password."""
     if WINDOWS:  # there it comes with the app, so something is wrong
         raise NetError(say("helper.no_engine_windows"))
@@ -96,7 +100,7 @@ def install_engine():
         raise NetError(say("helper.no_engine", why=why))
 
 
-def model_in(folder):
+def model_in(folder: Path) -> Path | None:
     """Return the best model that was downloaded completely.
 
     Arguments:
@@ -112,7 +116,7 @@ def model_in(folder):
     return None
 
 
-def fetch_model(folder, stopped):
+def fetch_model(folder: Path, stopped: Asked) -> Iterator[tuple[int, int]]:
     """Download the model, or go on where the last try stopped.
 
     Arguments:
@@ -160,14 +164,14 @@ def fetch_model(folder, stopped):
     part.replace(folder / NAME)
 
 
-def _free_port():
+def _free_port() -> int:
     """Return a number for a connection that no program uses now."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
 
 
-def _pick(line):
+def _pick(line: bytes) -> str | None:
     """Return the new words in one line of the engine, or None at the end.
 
     Arguments:
@@ -185,7 +189,7 @@ class Helper:
 
     is_slow = False
 
-    def __init__(self, model):
+    def __init__(self, model: Path) -> None:
         """Note where the model is.
 
         Arguments:
@@ -194,14 +198,15 @@ class Helper:
         self.model = Path(model)
         self.name = KNOWN.get(self.model.name, (0, self.model.stem))[1]
         self.log = self.model.with_name("engine.log")
-        self.process, self.home = None, ""
+        self.process: subprocess.Popen[bytes] | None = None
+        self.home = ""
         self.starting = Lock()
         # A new password each time, so no web page or other person on this
         # computer can use the engine.
         self.password = secrets.token_hex(16)
         atexit.register(self.stop)
 
-    def _ask(self, path, body=None, timeout=5):
+    def _ask(self, path: str, body: Any = None, timeout: float = 5) -> Any:
         """Send a request to the engine.
 
         Arguments:
@@ -222,7 +227,7 @@ class Helper:
         direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         return direct.open(asked, timeout=timeout)
 
-    def start(self):
+    def start(self) -> None:
         """Start the engine and wait until the model is loaded."""
         with self.starting:  # two tasks can need it at the same moment
             if self.process and self.process.poll() is None:
@@ -231,7 +236,7 @@ class Helper:
                 return
         raise NetError(say("helper.no_start", log=str(self.log)))
 
-    def _run(self, options):
+    def _run(self, options: dict[str, str]) -> bool:
         """Start the engine with these options.
 
         Arguments:
@@ -264,14 +269,21 @@ class Helper:
         self.stop()
         return False
 
-    def warm(self):
+    def warm(self) -> None:
         """Load the model, so that the first answer does not wait for it."""
         try:
             self.start()
         except NetError:
             pass  # the first question will say what is wrong
 
-    def ask(self, rules, task, afresh=False, told=None, stopped=None):
+    def ask(
+        self,
+        rules: str,
+        task: str,
+        afresh: bool = False,
+        told: Told | None = None,
+        stopped: Asked | None = None,
+    ) -> str:
         """Give the model a task.
 
         Arguments:
@@ -306,7 +318,7 @@ class Helper:
         ) as e:
             raise NetError(say("helper.broken", why=str(e))) from None
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop the engine and free the memory of the graphics card."""
         if self.process and self.process.poll() is None:
             self.process.terminate()

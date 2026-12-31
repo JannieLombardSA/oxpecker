@@ -165,7 +165,7 @@
 "help": {
   "title": "Help: {name}",
   "academy": "Open the Academy",
-  "home": ["Choose what you want to do. Each card starts a kind of work.", "The menu at the left goes to every page, and the toolbar at the top is the same everywhere.", "Back takes you to where you were before. The path under the toolbar shows where you are."],
+  "home": ["Choose what you want to do. Each card starts a kind of work.", "The menu at the left goes to every page, and Back at the top left takes you to where you were before.", "When a document or a paper is open, the menus and the tools for it are at the top."],
   "find": ["Type a few words about your subject and press Enter.", "Words that must be in the paper go in the first box. Words that help go in the second.", "Press Save on a paper to put it in your library, or Download to get the PDF."],
   "library": ["These are the papers that you saved.", "Tick papers to move them to a category, add them to a project or delete them.", "Click Read to open a PDF. If there is none yet, get it from the web page."],
   "reader": ["Choose As printed to see the real pages, or Easy reading for larger text.", "Select words to highlight them, keep them as a note or have them explained.", "The app remembers where you stopped."],

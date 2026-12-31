@@ -519,7 +519,7 @@ class ProjectsViewModel(QObject):
         statement -- the statement. The app only compares words. Whether a
             sentence supports or contradicts it, the person decides.
         """
-        texts, sentences = [], self.app.sentences
+        texts, sentences = [], self.app.model.sentences
         have = {(e["key"], e["quote"]) for e in statement["evidence"]}
         for key in self.papers:
             entry = self.app.store.entry(key)

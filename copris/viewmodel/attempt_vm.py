@@ -10,6 +10,7 @@ from ..model.words import say
 
 GOOD, NEAR, BACK = feedback.GOOD, feedback.NEAR, feedback.BACK
 YES, PARTLY, NO = feedback.YES, feedback.PARTLY, feedback.NO
+UNSURE = feedback.UNSURE
 TRY, OWN = "try", "own"
 
 
@@ -17,6 +18,7 @@ class AttemptViewModel(QObject):
     """What the person wrote, and what is good about it."""
 
     changed = pyqtSignal()  # draw the result again
+    grew = pyqtSignal()  # another point was judged
 
     def __init__(self, course_vm, key, kind):
         """Take an exercise.
@@ -36,7 +38,9 @@ class AttemptViewModel(QObject):
         self.wrong = ""  # why there is no result
         self.waiting = self.by_hand = False
         self.since = 0.0
+        self.so_far = None  # the Feedback while it is being written
         self.app.judged.connect(self._judged)
+        self.app.writing.connect(self._writing)
 
     # ---- the answer ----
     @property
@@ -95,11 +99,12 @@ class AttemptViewModel(QObject):
         why = feedback.cannot_judge(self.sent, ask, self.sample)
         self.wrong = say(f"feedback.{why}") if why else ""
         if not why:
-            helper = self.app.helper()
+            helper = self.app.model.helper()
             if helper:
                 self.waiting, self.since = True, time.monotonic()
+                self.so_far = None
                 about = (ask, self.sample, self.points, self.sent)
-                self.app.judge(helper, about, self)
+                self.app.model.judge(helper, about, self)
             else:
                 self.by_hand = True
         self.changed.emit()
@@ -108,6 +113,21 @@ class AttemptViewModel(QObject):
         """Return how long the model has been busy, in words."""
         n = round(time.monotonic() - self.since)
         return say("feedback.waiting", n=n)
+
+    def stop(self):
+        """Do not wait any longer."""
+        self.app.model.give_up()
+
+    def _writing(self, ticket, so_far):
+        """Show the points that were judged so far.
+
+        Arguments:
+        ticket -- the exercise it is about
+        so_far -- the Feedback
+        """
+        if ticket is self and self.waiting:
+            self.so_far = so_far
+            self.grew.emit()
 
     def _judged(self, ticket, result, problem):
         """Take the result of the model.

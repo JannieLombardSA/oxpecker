@@ -180,7 +180,7 @@ class RecordForm(Form):
         paper = self.vm.add_by_hand(facts, place, double)
         self.said = say("record.counted" if double else "record.added")
         if paper and self.pdf:
-            wrong = self.app.attach(paper, self.pdf)
+            wrong = self.app.fetcher.attach(paper, self.pdf)
             self.said = wrong or self.said
         self.accept()
 

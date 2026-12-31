@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 from ...model.words import raw, say
 from ...viewmodel import paper_vm
 from ...viewmodel.paper_vm import PaperViewModel
+from ..check_view import CheckView
 from ..paper_card import action_buttons, badges
 from ..place import Place
 from ..printing import write_pdf
@@ -21,7 +22,6 @@ from ..widgets import (
     MenuButton,
     Note,
     Page,
-    badge,
     button,
     clear,
     column,
@@ -31,42 +31,6 @@ from ..widgets import (
 )
 
 WIDE = 1100  # pixels; from here on there is room for two columns
-
-
-def finding_view(finding, vm, nav):
-    """Show one finding with everything needed to verify it.
-
-    Arguments:
-    finding -- a Finding
-    vm -- the PaperViewModel
-    nav -- the main window, which opens the record
-
-    Returns:
-    A Card.
-    """
-    f = finding
-    out = Card(row(badge(f.label, vm.tone(f)), None), label(f.title, "strong"))
-    if f.detail:
-        out.box.addWidget(label(f.detail))
-    if f.evidence:
-        out.box.addWidget(label(f.evidence, "quote"))
-    for name in ("source", "basis", "fair"):
-        value = getattr(f, name)
-        if value:
-            out.box.addWidget(label(say(f"paper.{name}") + value, "soft"))
-    if vm.may_open(f):
-        out.box.addLayout(
-            row(
-                button(
-                    say("paper.notice"),
-                    lambda: nav.browse_address(f.link, f.title),
-                    "link",
-                    "web",
-                ),
-                None,
-            )
-        )
-    return out
 
 
 class PaperPage(Place, Page):
@@ -82,7 +46,7 @@ class PaperPage(Place, Page):
         super().__init__(1500)
         self.app, self.nav = app, nav
         self.vm = PaperViewModel(app, nav.projects)
-        self.unfolded = False  # True while every check is shown
+        self.opened = {}  # title of a check -> whether the person opened it
         self.kept = None  # (decision, notes) as they were saved last
         self.head, self.trust = QVBoxLayout(), QVBoxLayout()
         self.rest = QVBoxLayout()
@@ -118,14 +82,16 @@ class PaperPage(Place, Page):
         paper -- the paper dictionary
         """
         self.vm.open(paper)
-        self.unfolded = False
+        self.opened = {}
         self._draw_head()
         self._draw_trust()
         self._draw_rest()
         self.top()
         self.vm.check()
 
-    # ---- for the bars at the top ----
+    # ---- for the top of the window ----
+    keeps_itself = True
+
     def spot(self):
         """Return the paper that is shown."""
         paper = self.vm.paper
@@ -165,6 +131,10 @@ class PaperPage(Place, Page):
     def _typed(self):
         """Return (decision, notes) as they are on the page now."""
         return self.choice.currentText(), self.notes.toPlainText()
+
+    def unsaved(self):
+        """Return what is typed, to see whether someone is still typing."""
+        return self._typed()
 
     def saved_state(self):
         """Return whether the person's opinion is saved."""
@@ -223,20 +193,26 @@ class PaperPage(Place, Page):
         if self.vm.paper["doi"]:
             buttons.append(button(say("paper.pubpeer"), self._pubpeer))
         self.trust.addLayout(Flow(*buttons))
-        # Problems are shown at once. The rest is folded.
+        # Problems are open at once. A click opens or closes any other check.
         bad, rest = self.vm.findings()
         for f in bad:
-            self.trust.addWidget(finding_view(f, self.vm, self.nav))
-        findings = [finding_view(f, self.vm, self.nav) for f in rest]
-        checks = Fold(say("paper.details"), say("paper.no_details"), *findings)
-        if self.unfolded:  # as the person left it
-            checks.toggle()
-        checks.switch.clicked.connect(self._fold)
-        self.trust.addWidget(checks)
+            self._add_check(f, self.opened.get(f.title, True))
+        self.trust.addWidget(label(say("paper.others"), "heading"))
+        self.trust.addWidget(label(say("paper.others_help"), "soft"))
+        for f in rest:
+            self._add_check(f, self.opened.get(f.title, False))
 
-    def _fold(self):
-        """Remember whether every check is shown."""
-        self.unfolded = not self.unfolded
+    def _add_check(self, finding, is_open):
+        """Add one check.
+
+        Arguments:
+        finding -- the Finding
+        is_open -- True to show everything about it
+        """
+        told = self.opened.__setitem__  # stays so when the page is drawn again
+        self.trust.addWidget(
+            CheckView(finding, self.vm, self.nav, is_open, told)
+        )
 
     def _draw_rest(self):
         """Draw the summary and the person's own opinion."""

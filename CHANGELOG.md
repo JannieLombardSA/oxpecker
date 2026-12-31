@@ -2,6 +2,47 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.18.0
+
+### In short
+
+- A PDF is recognised by all its DOIs and its title together. If it is not certain which paper it is, the app asks.
+- Every check of a paper can be opened. It shows what was asked, where, when and what the answer was.
+- Explanations and feedback appear while they are being written. A new small language model answers in seconds on most computers.
+- The toolbar and the menus are only there when a document or a paper is open. Every other page has one Back button.
+- A document that is missing can be taken off the list, or found again.
+
+### Added
+
+- Checks that open with a click. Each one lists the service that was asked, the address of the question, the time and the answer. All notices about a paper are listed in order of date, with links. The checks that found nothing stand together under *Every other check*.
+- A question if a PDF could be one of several papers, with the possible papers to choose from.
+- A check whether the published version of a preprint was retracted.
+- *Take off list* and *Find the file…* for a document that is no longer where it was.
+- A card that offers a quicker language model if there is none, or if the one in Ollama always thinks for a long time first. It is in the reader and under the exercises of the Academy.
+- *Stop* while an answer is being checked.
+
+### Changed
+
+- The language model of the app is now Gemma 4 E2B (Apache 2.0 licence, 3.1 GB). A model that an earlier version downloaded stays in use.
+- The language model no longer thinks at length before short tasks, and is placed on the graphics card as a whole if it fits. An explanation or an answer goes before a summary that is still running.
+- Feedback in the Academy must quote the words of the student. Praise for words that are not in the answer does not count. An explanation leaves out sentences with numbers that are not in the text.
+- The path, the menus and the toolbar were taken away from pages without an open document or paper. A click on the page that is already open in the menu at the left goes to its start.
+- Your own opinion of a paper, and what you type in *Settings*, is saved while you write.
+- *My data* opens faster in a large library.
+
+### Fixed
+
+- A PDF could be checked under the name of another article. This happened if the first DOI in it was not its own, for example if the end of another article stood on the first page.
+- A retraction without a date could be cancelled by a reinstatement without a date. Now only a reinstatement with a later date does so. In doubt the app shows both, and the paper stays marked as retracted.
+- Different papers with the same title, such as *Editorial*, were taken for one paper in a search and in a review.
+- The app could hang when it was closed while the language model was busy.
+- If several background tasks failed, only the last problem was shown.
+- The self-test and the installation of the engine had no time limit.
+
+### For developers
+
+- The largest file of the program logic was divided into parts that each have one task, and thirteen files now have type hints that are checked for every version.
+
 ## 1.17.0
 
 ### In short

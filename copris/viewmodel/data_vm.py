@@ -15,6 +15,8 @@ from ..model.words import count, raw, say
 from .removal import Removal
 
 FILES, LIBRARY, SETTINGS, UNUSED = "files", "library", "settings", "unused"
+# Files in these folders were made on purpose, so they are never unused.
+KEPT = (filing.PROJECTS, filing.REVIEWS, filing.EXPORTS, filing.BACKUPS)
 
 
 class Rows(QAbstractTableModel):
@@ -54,7 +56,7 @@ class Rows(QAbstractTableModel):
         role -- what Qt wants to know about it
         """
         shown = (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole)
-        if role not in shown:
+        if role not in shown or not index.isValid():
             return None
         value = self.rows[index.row()][index.column() + 1]
         text = "" if value is None else str(value)
@@ -69,6 +71,8 @@ class Rows(QAbstractTableModel):
         role -- what Qt wants to know about it
         """
         if role != Qt.ItemDataRole.DisplayRole:
+            return None
+        if way == Qt.Orientation.Horizontal and i >= len(self.names):
             return None
         if way == Qt.Orientation.Vertical:
             return i + 1
@@ -93,6 +97,14 @@ class DataViewModel(QObject):
         self.tables = tables.Tables(app.store.db)
         self.table, self.words = "papers", ""
         self.safe = False  # True once a backup was made in this session
+        self._used = None  # files that belong to something; None: look again
+        for signal in (
+            app.library_changed,
+            app.paper_changed,
+            app.document_moved,
+            app.data_changed,
+        ):
+            signal.connect(self._forget_used)
 
     # ---- files ----
     def place(self, name):
@@ -111,6 +123,14 @@ class DataViewModel(QObject):
     def _pdfs(self):
         """Return the PDFs that belong to a paper: Path -> Entry."""
         return {Path(e.pdf): e for e in self.app.store.with_pdf()}
+
+    def _forget_used(self, *_):
+        """Look again which files are used, because something changed.
+
+        Arguments:
+        _ -- what the signal says, which does not matter
+        """
+        self._used = None
 
     def about(self, path):
         """Say what a file is, and what goes if it is deleted.
@@ -143,7 +163,7 @@ class DataViewModel(QObject):
             return what, Removal(path.name, forget, lost, [path])
         if path in drafts.found(root):
             return say("data.is.document"), self.write.removal(path)
-        if path in self.unused():
+        if self._is_unused(path):
             return say("data.is.unused"), plain
         top = path.relative_to(root).parts[0]
         kinds = raw("data.is.in")
@@ -153,31 +173,39 @@ class DataViewModel(QObject):
 
     def unused(self):
         """Return the files in the folder of the app that nothing uses."""
-        root = self.app.folder
-        # The PDF of a paper that was taken out stays, but nobody sees it.
-        used = {path for path, e in self._pdfs().items() if e.saved}
-        written = drafts.found(root)
-        kept = {
-            root / folder
-            for folder in (
-                filing.PROJECTS,
-                filing.REVIEWS,
-                filing.EXPORTS,
-                filing.BACKUPS,
-            )
-        }
-        for path in self.app.store.documents():
-            used.update(self._made_from(Path(path[0])))
-        for path in written:
-            used.update(self._made_from(path))
+        self._forget_used()  # the person can also have changed something
         return sorted(
             f
-            for f in root.rglob("*")
-            if f.is_file()
-            and f not in used
-            and f.name != filing.README
-            and not kept & set(f.parents)
+            for f in self.app.folder.rglob("*")
+            if f.is_file() and self._is_unused(f)
         )
+
+    def _is_unused(self, path):
+        """Return True if nothing in the app uses a file.
+
+        Arguments:
+        path -- the file
+        """
+        root = self.app.folder
+        kept = {root / folder for folder in KEPT}
+        return (
+            path.name != filing.README
+            and not kept & set(path.parents)
+            and path not in self._used_files()
+        )
+
+    def _used_files(self):
+        """Return the files that belong to a paper or a document."""
+        if self._used is None:
+            root = self.app.folder
+            # The PDF of a paper that was taken out stays, but is not used.
+            used = {path for path, e in self._pdfs().items() if e.saved}
+            for path in self.app.store.documents():
+                used.update(self._made_from(Path(path[0])))
+            for path in drafts.found(root):
+                used.update(self._made_from(path))
+            self._used = used
+        return self._used
 
     def _made_from(self, path):
         """Return a document with its copies and its earlier versions.
@@ -255,7 +283,10 @@ class DataViewModel(QObject):
             choices = self.tables.choices(self.table, field) or []
             shown = ", ".join(f'"{c}"' for c in choices)
             known = raw("data.wrong")
-            return known.get(str(e), str(e)).format(choices=shown)
+            # Only our own sentences have a place for the choices. What the
+            # system says can have brackets of its own.
+            own = known.get(str(e))
+            return own.format(choices=shown) if own else str(e)
         self._spread()
         return ""
 
@@ -270,6 +301,7 @@ class DataViewModel(QObject):
             self.tables.undo()
         except ValueError as e:
             self.problem.emit(say(f"data.wrong.{e}"))
+            return
         self._spread()
 
     def _make_safe(self):
@@ -314,7 +346,7 @@ class DataViewModel(QObject):
     def export_place(self):
         """Return where the table is best saved."""
         name = say(f"data.tables.{self.table}.name")
-        return self.app.export_place(["04_Exports"], [name], ".csv")
+        return self.app.filer.export_place(["exports"], [name], ".csv")
 
     def export(self, path):
         """Save the rows that are shown as a table, with whole values.

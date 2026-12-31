@@ -4,6 +4,8 @@ Ollama (https://ollama.com) is another program that runs models on this
 computer. If it is there with a good model, nothing has to be downloaded.
 """
 
+from __future__ import annotations
+
 import http.client
 import json
 import re
@@ -11,10 +13,15 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Iterable
+from typing import Any
 
 from .net import NetError
 from .system import QUIET, program
 from .words import say
+
+Told = Callable[[str], object]  # gets what was written so far
+Asked = Callable[[], bool]  # tells whether the person wants to stop
 
 HOME = "http://127.0.0.1:11434"  # where Ollama always listens
 AFRESH = 0.6  # how freely the model may word another answer
@@ -40,7 +47,7 @@ _GOOD = (
 )
 
 
-def _ask(path, body=None, timeout=3):
+def _ask(path: str, body: Any = None, timeout: float = 3) -> Any:
     """Send a request to Ollama.
 
     Arguments:
@@ -59,7 +66,7 @@ def _ask(path, body=None, timeout=3):
     return direct.open(asked, timeout=timeout)
 
 
-def _open(path, body=None, timeout=3):
+def _open(path: str, body: Any = None, timeout: float = 3) -> Any:
     """Send a request to Ollama and wait for the whole answer.
 
     Arguments:
@@ -72,7 +79,7 @@ def _open(path, body=None, timeout=3):
         return json.load(r)
 
 
-def models():
+def models() -> list[str] | None:
     """Return the names of the models in Ollama, or None if it is not on."""
     try:
         return [m["name"] for m in _open("/api/tags").get("models", [])]
@@ -80,7 +87,7 @@ def models():
         return None
 
 
-def wake():
+def wake() -> bool:
     """Start Ollama if it is installed but does not run.
 
     Returns:
@@ -108,7 +115,7 @@ def wake():
     return False
 
 
-def after_thinking(text):
+def after_thinking(text: str) -> str:
     """Return what a model wrote after it had thought.
 
     Arguments:
@@ -118,7 +125,7 @@ def after_thinking(text):
     return text.rsplit("</think>", 1)[-1].strip()
 
 
-def is_slow(name):
+def is_slow(name: str) -> bool:
     """Return True for a model that can't answer without thinking first.
 
     Arguments:
@@ -127,7 +134,7 @@ def is_slow(name):
     return name.split("/")[-1].startswith("qwen3:")
 
 
-def choose(names):
+def choose(names: list[str]) -> str:
     """Choose the best model.
 
     Arguments:
@@ -151,7 +158,12 @@ def choose(names):
     return ""
 
 
-def listen(lines, pick, told=None, stopped=None):
+def listen(
+    lines: Iterable[bytes],
+    pick: Callable[[bytes], str | None],
+    told: Told | None = None,
+    stopped: Asked | None = None,
+) -> str:
     """Read an answer while the model is still writing it.
 
     Arguments:
@@ -179,7 +191,7 @@ def listen(lines, pick, told=None, stopped=None):
     return after_thinking(text)
 
 
-def _pick(line):
+def _pick(line: bytes) -> str | None:
     """Return the new words in one line of Ollama, or None at the end.
 
     Arguments:
@@ -196,7 +208,7 @@ def _pick(line):
 class Helper:
     """One model in Ollama, ready to answer."""
 
-    def __init__(self, name):
+    def __init__(self, name: str) -> None:
         """Choose the model.
 
         Arguments:
@@ -209,7 +221,7 @@ class Helper:
         # that Ollama puts there by itself. False once it did not fit.
         self.whole = True
 
-    def _body(self, rules, task, afresh):
+    def _body(self, rules: str, task: str, afresh: bool) -> dict[str, Any]:
         """Return the task as Ollama wants it.
 
         Arguments:
@@ -236,7 +248,14 @@ class Helper:
             "options": options,
         }
 
-    def ask(self, rules, task, afresh=False, told=None, stopped=None):
+    def ask(
+        self,
+        rules: str,
+        task: str,
+        afresh: bool = False,
+        told: Told | None = None,
+        stopped: Asked | None = None,
+    ) -> str:
         """Give the model a task.
 
         Arguments:
@@ -268,7 +287,9 @@ class Helper:
         raise NetError(say("helper.broken", why=why))
 
     @staticmethod
-    def _send(body, told, stopped):
+    def _send(
+        body: dict[str, Any], told: Told | None, stopped: Asked | None
+    ) -> str:
         """Send one task and return the answer as text.
 
         Arguments:
@@ -278,7 +299,7 @@ class Helper:
         with _ask("/api/chat", body, ANSWER_WAIT) as r:
             return listen(r, _pick, told, stopped)
 
-    def warm(self):
+    def warm(self) -> None:
         """Load the model, so that the first answer does not wait for it."""
         body = self._body("", "", False)
         body.update(messages=[], stream=False)
@@ -287,5 +308,5 @@ class Helper:
         except (OSError, ValueError):
             pass  # the first question will say what is wrong
 
-    def stop(self):
+    def stop(self) -> None:
         """Leave Ollama running: it belongs to the person, not to the app."""

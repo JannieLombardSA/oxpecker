@@ -490,7 +490,10 @@ class Connected(unittest.TestCase):
         )
         self.assertFalse(self.use("type_text", item=email, text="a@b.c")[1])
         self.assertEqual(self.w.pages["settings"].email.text(), "a@b.c")
-        self.use("press", item=self.item(f"button: {say('word.save')}"))
+        for _ in range(40):  # it is saved a moment after the last letter
+            if self.app.store.settings["email"]:
+                break
+            self.settle(150)
         self.assertEqual(self.app.store.settings["email"], "a@b.c")
         self.assertFalse(self.use("resize_window", width=600, height=700)[1])
         self.assertEqual(self.w.width(), 600)

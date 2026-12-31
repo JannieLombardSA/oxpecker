@@ -191,6 +191,11 @@ class ReaderPage(Place, QWidget):
         self.stack.addWidget(self.view)
 
     # ---- for the bars at the top ----
+    @property
+    def has_tools(self):
+        """Return True while a paper is open."""
+        return self.is_open
+
     def spot(self):
         """Return the paper that is open."""
         paper = self.vm.paper if self.is_open else None

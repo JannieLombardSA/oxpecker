@@ -650,8 +650,8 @@ class ProjectsPage(Place, Page):
         """
         name = self.vm.data["name"]
         inside = "" if section == ALL else self.vm.sections.name(section)
-        return self.vm.app.export_place(
-            ["02_Projects", name], [name, more, inside], ".docx"
+        return self.vm.app.filer.export_place(
+            ["projects", name], [name, more, inside], ".docx"
         )
 
     def save_document(self, html, name):

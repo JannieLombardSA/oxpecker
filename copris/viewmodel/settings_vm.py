@@ -95,8 +95,8 @@ class SettingsViewModel(QObject):
             ("library", store.data),
             ("settings", store.settings_file.parent),
         ]
-        if self.app.models.is_dir():
-            out.append(("model", self.app.models))
+        if self.app.model.models.is_dir():
+            out.append(("model", self.app.model.models))
         return [
             (say(f"places.{name}"), say(f"places.{name}_text"), str(folder))
             for name, folder in out
@@ -116,7 +116,7 @@ class SettingsViewModel(QObject):
     def ai_place(self):
         """Return where the record is saved unless the person says else."""
         parts = [say("ai.file")]
-        return self.app.export_place(["04_Exports"], parts, ".csv")
+        return self.app.filer.export_place(["exports"], parts, ".csv")
 
     def save_ai(self, path):
         """Save the record of the use of AI as a table.
@@ -139,7 +139,7 @@ class SettingsViewModel(QObject):
 
     def out_of_place(self):
         """Return the PDFs that are not where they belong."""
-        return self.app.out_of_place()
+        return self.app.filer.out_of_place()
 
     def as_lines(self, moves):
         """Describe moves for the person.
@@ -166,7 +166,7 @@ class SettingsViewModel(QObject):
         Returns:
         What came of it, in words.
         """
-        failed = self.app.put_in_order(moves)
+        failed = self.app.filer.put_in_order(moves)
         text = count("filing.done", len(moves) - failed)
         return f"{text} {count('filing.failed', failed)}" if failed else text
 
@@ -176,7 +176,7 @@ class SettingsViewModel(QObject):
         Returns:
         What came of it, in words.
         """
-        failed = self.app.undo_order()
+        failed = self.app.filer.undo_order()
         if failed:
             return count("filing.failed", failed)
         return say("filing.undone")
@@ -196,7 +196,7 @@ class SettingsViewModel(QObject):
         self.app.store.save_settings(**values)
         if "trusted" in values:
             websites.trust(values["trusted"])
-        self.app.try_again()
+        self.app.fetcher.try_again()
         self.app.told.emit(say("settings.saved"))
 
     def set_auto(self, on):
@@ -220,7 +220,7 @@ class SettingsViewModel(QObject):
         """Look for a newer version."""
         self.text = say("update.looking")
         self.changed.emit()
-        self.app.look_for_update()
+        self.app.updates.look_for_update()
 
     def _found(self, release, asked):
         """Say whether there is a newer version.
@@ -241,7 +241,7 @@ class SettingsViewModel(QObject):
     def get(self):
         """Download and install it."""
         self.title = say("update.busy", n=self.release.version)
-        self.app.update(self.release)
+        self.app.updates.update(self.release)
 
     @property
     def get_words(self):

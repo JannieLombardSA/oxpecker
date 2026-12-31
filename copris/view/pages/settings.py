@@ -41,6 +41,8 @@ KEY_PAGE = "https://openalex.org/settings/api"
 class SettingsPage(Place, Page):
     """The settings in five parts, one of which is shown at a time."""
 
+    keeps_itself = True
+
     def __init__(self, app, nav):
         """Make the page.
 
@@ -120,6 +122,10 @@ class SettingsPage(Place, Page):
         """Return True if nothing was typed that is not saved."""
         known = self.vm.values
         return all(known[n] == v for n, v in self._typed().items())
+
+    def unsaved(self):
+        """Return what is typed, to see whether someone is still typing."""
+        return self._typed()
 
     def saved_state(self):
         """Return whether everything is saved."""

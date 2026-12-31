@@ -7,7 +7,6 @@ from ...model.words import say
 from ...viewmodel.summary_vm import PLAIN, QUICK
 from ..prose import prose
 from ..widgets import (
-    Card,
     Chips,
     Flow,
     MenuButton,
@@ -44,8 +43,6 @@ class SummaryPanel(Page):
         self.to_project.setMenu(QMenu(self))
         self.to_project.menu().aboutToShow.connect(self._fill_menu)
         self.box.setContentsMargins(18, 6, 12, 18)
-        self.setup = QVBoxLayout()  # how to get plain words, if needed
-        self.box.addLayout(self.setup)
         self.box.addWidget(self.kind)
         self.box.addWidget(self.help)
         self.box.addLayout(self.parts)
@@ -59,34 +56,31 @@ class SummaryPanel(Page):
         self.box.addStretch(1)
         self.kind.changed.connect(vm.set_kind)
         vm.changed.connect(self.draw)
-        vm.news.connect(self._news)
 
     # ---- showing ----
     def draw(self):
         """Draw the summary."""
         clear(self.parts)
-        clear(self.setup)
         self.kind.setVisible(self.vm.can_choose)
         self.again.setVisible(self.vm.can_repeat)
-        if self.vm.needs_model:
-            self.setup.addWidget(self._set_up())
         self.help.setText(self.vm.help())
         parts = self.vm.parts()
-        for title, points in parts:
-            self._add_part(title, points)
+        for title, points, busy in parts:
+            self._add_part(title, points, busy)
         # Only a finished summary can be used, and has something to add.
-        ready = bool(parts) and all(p is not None for _, p in parts)
+        ready = bool(parts) and not any(busy for *_, busy in parts)
         for one in self.uses:
             one.setEnabled(ready)
         for text in self.vm.notes() if ready else ():
             self.parts.addWidget(label(text, "soft"))
 
-    def _add_part(self, title, points):
+    def _add_part(self, title, points, busy):
         """Add the answer to one question.
 
         Arguments:
         title -- the question
-        points -- a list of Point, or None while the model is busy
+        points -- a list of Point, or None if there are none yet
+        busy -- True while the model is still writing them
         """
         self.parts.addWidget(label(title, "heading"))
         if points is None:
@@ -98,42 +92,8 @@ class SummaryPanel(Page):
             self.parts.addWidget(label(say("summary.nothing"), "soft"))
         else:
             self.parts.addWidget(prose(points, self.go_to))
-
-    # ---- plain words ----
-    def _set_up(self):
-        """Return the card with the one button that sets up plain words."""
-        self.get = button(
-            say("summary.need_button"), self.vm.set_up, "main", "download"
-        )
-        again = button(say("summary.have_one"), self.vm.look_for_model)
-        self.progress = label("", "soft")
-        self.bar = Meter(0, 100, 0)
-        self._news(self.vm.need(), 0, 0, self.vm.setting_up)
-        return Card(
-            label(say("summary.need_title"), "heading"),
-            label(say("summary.need_text")),
-            row(self.get, again, None),
-            self.bar,
-            self.progress,
-            role="good",
-        )
-
-    def _news(self, text, done, total, running):
-        """Show how the set-up goes.
-
-        Arguments:
-        text -- in words
-        done, total -- how much of how much; 0 if that is not known
-        running -- True if it goes on
-        """
-        if not self.vm.needs_model:
-            return  # the card is not there
-        self.get.setEnabled(not running)
-        self.bar.setVisible(running)
-        # Without a total the bar shows moving stripes.
-        self.bar.setRange(0, total)
-        self.bar.setValue(done)
-        self.progress.setText(text)
+            if busy:
+                self.parts.addWidget(label(say("talk.more"), "soft"))
 
     # ---- keeping it ----
     def _again(self):

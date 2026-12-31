@@ -139,10 +139,10 @@ class Data(unittest.TestCase):
         self.w.go("write")
         self.shot("d-write-old")
         self.assertEqual(len(vm._versions(old)), 1)
-        moves = self.app.out_of_place()
+        moves = self.app.filer.out_of_place()
         self.assertEqual(len(moves), 4)
-        self.assertEqual(self.app.put_in_order(moves), 0)
-        self.assertEqual(self.app.out_of_place(), [])
+        self.assertEqual(self.app.filer.put_in_order(moves), 0)
+        self.assertEqual(self.app.filer.out_of_place(), [])
         self.assertFalse(old.parent.exists())
         self.assertFalse((self.store.data / "versions").exists())
         stem = f"{TODAY}_Test-2_v01"
@@ -162,9 +162,9 @@ class Data(unittest.TestCase):
         path, name, _, there, ours = vm.documents()[0]
         self.assertEqual((name, there, ours), ("Test (2)", True, True))
         # Undo brings all of it back, and forth again.
-        self.assertEqual(self.app.undo_order(), 0)
+        self.assertEqual(self.app.filer.undo_order(), 0)
         self.assertTrue(old.exists())
-        self.app.put_in_order(self.app.out_of_place())
+        self.app.filer.put_in_order(self.app.filer.out_of_place())
         self.w.go("write")
         self.shot("d-write-new")
         self.press(page, say("write.delete"))
@@ -223,7 +223,9 @@ class Data(unittest.TestCase):
         projects, guided = self.w.projects, self.w.guided
         _, two = projects.create("Diet"), projects.create("diet?")
         projects.add_papers(two, [paper])
-        folder = Path(self.app.export_place(["02_Projects", "Diet"], [], ""))
+        folder = Path(
+            self.app.filer.export_place(["projects", "Diet"], [], "")
+        )
         guided.create("Clearing")
         self.w.go("projects")
         self.shot("d-projects")

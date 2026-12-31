@@ -955,8 +955,8 @@ class GuidedViewModel(QObject):
 
     def report_place(self):
         """Return the folder where the reports of this review belong."""
-        folder = ["03_Reviews", self.data["name"]]
-        return str(Path(self.app.export_place(folder, [], "")).parent)
+        folder = ["reviews", self.data["name"]]
+        return str(Path(self.app.filer.export_place(folder, [], "")).parent)
 
     def write_tables(self, folder):
         """Write the tables behind the report.

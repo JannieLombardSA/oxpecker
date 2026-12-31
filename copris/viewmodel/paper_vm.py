@@ -1,13 +1,14 @@
 """VIEW-MODEL: what is shown about a paper, and the page of one paper."""
 
+from dataclasses import dataclass
 from urllib.parse import quote
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..model import websites
+from ..model import evidence, websites
 from ..model.checker import short_authors
 from ..model.filing import file_name
-from ..model.findings import WATCH, Level
+from ..model.findings import WATCH, Finding, Level
 from ..model.review import paper_key
 from ..model.words import count, say
 
@@ -164,6 +165,16 @@ def level_role(report):
     return "warn" if report.level >= Level.UNKNOWN else "card"
 
 
+@dataclass
+class Shown:
+    """One place where the app looked, ready to be shown."""
+
+    heading: str  # for example "Crossref, asked on 2026-12-31 18:33"
+    answer: list[tuple[str, str]]  # what, and what it says as HTML
+    address: str  # what was asked
+    may_open: bool  # True if the answer itself can be opened
+
+
 class PaperViewModel(QObject):
     """The page of one paper: can I trust it, and what do I think of it."""
 
@@ -196,7 +207,7 @@ class PaperViewModel(QObject):
         Arguments:
         again -- True to check it once more
         """
-        self.app.check(self.paper, again)
+        self.app.checks.check(self.paper, again)
 
     def _news(self, key):
         """Pass on that something changed, if it is about this paper.
@@ -273,6 +284,31 @@ class PaperViewModel(QObject):
         """
         return websites.known(finding.link)
 
+    @staticmethod
+    def html(text: str) -> str:
+        """Return a text as HTML, with working links.
+
+        Arguments:
+        text -- plain text
+        """
+        return evidence.rich(text)
+
+    def looks(self, finding: Finding) -> list[Shown]:
+        """Return where the app looked for a finding, and what it found.
+
+        Arguments:
+        finding -- the Finding
+        """
+        out = []
+        for one in finding.looks:
+            heading = one.service
+            if one.when:
+                heading = say("look.asked", service=one.service, when=one.when)
+            answer = [(what, self.html(text)) for what, text in one.answer]
+            may = websites.known(one.address)
+            out.append(Shown(heading, answer, one.address, may))
+        return out
+
     def comments_address(self):
         """Return where other scientists comment on the paper."""
         doi = self.paper["doi"]
@@ -282,7 +318,7 @@ class PaperViewModel(QObject):
         """Return where the evidence report belongs, with its name."""
         name = file_name(self.paper).removesuffix(".pdf").split("_")
         parts = [*name, say("filing.evidence")]
-        return self.app.export_place(["04_Exports"], parts, ".pdf")
+        return self.app.filer.export_place(["exports"], parts, ".pdf")
 
     def report_html(self):
         """Return the evidence report."""

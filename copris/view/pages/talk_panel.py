@@ -64,6 +64,7 @@ class TalkPanel(QWidget):
         vm.changed.connect(self._draw)
         vm.asked.connect(self._asked)
         vm.replied.connect(self._replied)
+        vm.grew.connect(self._grow)
 
     # ---- showing ----
     def _draw(self):
@@ -115,7 +116,22 @@ class TalkPanel(QWidget):
         self.timer = label("", "soft")
         stop = button(say("talk.stop"), self.vm.stop)
         self.list.addLayout(row(meter, self.timer, stop, None))
+        self.growing = QVBoxLayout()  # the answer while it is being written
+        self.list.addLayout(self.growing)
+        self._grow()
         self._tick()
+
+    def _grow(self):
+        """Show as much of the answer as there is."""
+        entry = self.vm.pending
+        if not entry:
+            return
+        points = self.vm.points(entry)
+        clear(self.growing)
+        if points:
+            self.growing.addWidget(Card(prose(points, self.go_to)))
+        elif entry.get("said"):
+            self.growing.addWidget(Card(label(entry["said"], "reading")))
 
     def _draw_answer(self, entry):
         """Show an answer.

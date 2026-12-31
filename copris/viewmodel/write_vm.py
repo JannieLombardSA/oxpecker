@@ -260,6 +260,17 @@ class WriteViewModel(QObject):
         self.app.store.forget_document(path)
         self.changed.emit()
 
+    def found_again(self, old, new):
+        """Take the new place of a document that was moved.
+
+        Its settings and citations stay with it.
+
+        Arguments:
+        old, new -- where it was, and where it is
+        """
+        self.app.store.move_document(str(old), str(new), Path(new).stem)
+        self.changed.emit()
+
     def _remember(self):
         """Save the settings of the document."""
         self.app.store.save_document(self.path, self.facts)
@@ -662,7 +673,7 @@ class WriteViewModel(QObject):
     def rules_place(self):
         """Return where the chosen requirements are best saved."""
         parts = [say("rules.file_name"), self.rules["name"]]
-        return self.app.export_place(["04_Exports"], parts, ".json")
+        return self.app.filer.export_place(["exports"], parts, ".json")
 
     def share_rules(self, path):
         """Write the chosen requirements to a file for someone else.

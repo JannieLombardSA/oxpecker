@@ -39,7 +39,7 @@ class FindViewModel(QObject):
         Arguments:
         topic -- its topic
         """
-        self.app.open_search(topic)
+        self.app.finder.open_search(topic)
 
     @staticmethod
     def suggest(text):
@@ -72,7 +72,7 @@ class FindViewModel(QObject):
         if not topic or not (must.strip() or by):
             return False
         self.data = None
-        self.app.search(topic, must, side, year, DEPTHS[depth], by)
+        self.app.finder.search(topic, must, side, year, DEPTHS[depth], by)
         return True
 
     def _busy(self, lane, on):

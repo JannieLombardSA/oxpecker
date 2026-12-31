@@ -30,6 +30,12 @@ QFrame[role="danger"] {{ background: {danger_tint}; border: 1px solid {danger}; 
 QFrame[role="strip"] {{ background: {card}; border: 1px solid {line}; border-radius: {radius}; }}
 QPushButton[role="group"] {{ background: transparent; border: none; border-bottom: 1px solid {line}; text-align: left; padding: 8px 4px; font-size: {heading}; font-weight: 600; }}
 QPushButton[role="group"]:hover {{ color: {accent}; }}
+QPushButton[role="back"] {{ background: transparent; border: 1px solid transparent; padding: 3px 10px 3px 6px; font-weight: 600; }}
+QPushButton[role="back"]:hover, QPushButton[role="back"]:focus {{ border-color: {line}; }}
+QPushButton[role="back"]:disabled {{ color: {line}; }}
+QPushButton[role="check"] {{ background: transparent; border: none; text-align: left; padding: 4px 0; font-weight: 600; }}
+QPushButton[role="check"]:hover {{ color: {accent}; }}
+QPushButton[role="check"]:focus {{ color: {accent}; text-decoration: underline; }}
 QPushButton[role="more"] {{ font-weight: 600; padding: 8px 12px; }}
 QPushButton[role="more"]::menu-indicator {{ image: none; width: 0; }}
 QFrame[role="mine"] {{ background: {tint}; border: none; border-radius: {radius}; }}
@@ -81,7 +87,7 @@ QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus {{ border
 QSpinBox QLineEdit, QSpinBox QLineEdit:focus {{ border: none; padding: 0; min-height: 0; background: transparent; }}
 QLineEdit:disabled, QPlainTextEdit:disabled, QSpinBox:disabled, QComboBox:disabled {{ color: {soft}; background: {page}; }}
 QComboBox QAbstractItemView {{ background: {card}; color: {ink}; selection-background-color: {tint}; selection-color: {ink}; }}
-/* The menu bar, the toolbar and the path at the top of the window */
+/* The menu bar, the toolbar and the line below them */
 QMenuBar {{ background: {side}; color: {side_ink}; padding: 2px 8px; border: none; }}
 QMenuBar::item {{ background: transparent; padding: 6px 12px; border-radius: 4px; }}
 QMenuBar::item:selected, QMenuBar::item:pressed {{ background: {side_on}; }}
