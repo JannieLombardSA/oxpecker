@@ -12,7 +12,7 @@ def _open_window():
     from PyQt6.QtGui import QIcon
     from PyQt6.QtWidgets import QApplication
 
-    from .model import moving
+    from .model import faults, moving
     from .model.words import say
     from .view import theme
     from .view.main_window import MainWindow
@@ -40,8 +40,12 @@ def _open_window():
         logic = AppViewModel()
     theme.apply(app, logic.store.settings["look"])
     window = MainWindow(logic)
+    record = faults.watch(logic.store.data)
+    sys.excepthook = window.fault  # or Qt would close the app at once
     window.showMaximized()
-    sys.exit(app.exec())
+    code = app.exec()
+    record.close()
+    sys.exit(code)
 
 
 def main():

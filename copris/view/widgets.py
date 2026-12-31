@@ -6,34 +6,42 @@ file decides how a "title", a "card" or a "main" button looks.
 
 import sys
 
-from PyQt6.QtCore import QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
+from PyQt6.QtCore import QPoint, QRect, QSize, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QBoxLayout,
+    QComboBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QLayout,
+    QLineEdit,
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
-from ..model.words import TERM_LINK, has_terms, marked, say
+from ..model.words import TERM_LINK, has_terms, marked, say, tip
 from . import theme
 from .explanation import explain
 
 # Labels that carry a message: they are not shown while there is none
 MESSAGES = ("good", "warn", "danger")
 CARD_WIDTH, MOST_COLUMNS = 540, 4  # pixels a card needs; columns
+FIELDS = (QLineEdit, QPlainTextEdit, QComboBox, QSpinBox)
 SHOW = 24  # cards shown at a time, so that long lists stay quick
-RUNNING, COLUMN = 110, 420  # letters and pixels from which text is justified
+COLUMN = 420  # pixels; in a narrower column text is not justified
+DOT = 14  # pixels for the dot of a list
+# A page with a form: a field, a text and a card are then equally wide.
+EDGES = 38  # pixels: the room and the border at both sides of a card
+FORM = theme.LINE + 160 + 56 + EDGES
 SHORT = 24  # letters; a text this short never needs a second line
 
 
@@ -76,12 +84,14 @@ class Text(QLabel):
 
         Arguments:
         event -- the new size. In a narrow column, straight edges would tear
-            holes between the words. Headings and messages are never
-            justified.
+            holes between the words. Headings, messages and names are
+            never justified.
         """
         super().resizeEvent(event)
         plain = self.property("role") in (None, "", "soft", "reading", "quote")
-        running = len(self.text()) > RUNNING and event.size().width() > COLUMN
+        room = event.size().width()
+        long = self.fontMetrics().horizontalAdvance(self.text()) > room
+        running = long and room > COLUMN
         sides = Qt.AlignmentFlag
         side = sides.AlignJustify if plain and running else sides.AlignLeft
         if not self.alignment() & side:
@@ -173,6 +183,46 @@ def badge(text, tone=""):
     return out
 
 
+class Button(QPushButton):
+    """A button that explains itself while the mouse rests on it.
+
+    The explanations are in the language file, by the words on the button.
+    So the same button has the same explanation on every page.
+    """
+
+    def __init__(self, text=""):
+        """Make the button.
+
+        Arguments:
+        text -- the words on it
+        """
+        super().__init__(text)
+        self.setToolTip(tip(text))
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def setText(self, text):
+        """Change the words, and the explanation with them.
+
+        Arguments:
+        text -- the new words
+        """
+        super().setText(text)
+        self.setToolTip(tip(text))
+
+
+class MenuButton(Button):
+    """A button that opens a menu, with an arrow that shows it."""
+
+    def __init__(self, text=""):
+        """Make the button. setMenu() gives it its menu.
+
+        Arguments:
+        text -- the words on it
+        """
+        super().__init__(text)
+        self.setProperty("opens", "menu")
+
+
 def button(text, action, role="", icon=""):
     """Make a button.
 
@@ -185,9 +235,8 @@ def button(text, action, role="", icon=""):
     Returns:
     A QPushButton.
     """
-    out = QPushButton(text)
+    out = Button(text)
     out.setProperty("role", role)
-    out.setCursor(Qt.CursorShape.PointingHandCursor)
     if icon:
         tone = "on_accent" if role == "main" else "accent"
         out.setProperty("sign", (icon, tone))
@@ -326,6 +375,68 @@ def clear(layout):
             clear(item.layout())
 
 
+def named(words, field, help_text=""):
+    """Put the name of a field above it, and what it is for below it.
+
+    Arguments:
+    words -- the name
+    field -- the QLineEdit, QComboBox or other widget to fill in
+    help_text -- one line of help, or an empty text
+
+    Returns:
+    A QVBoxLayout. A screen reader also says the name with the field.
+    """
+    name = label(words, "strong")
+    name.setBuddy(field)
+    field.setAccessibleName(words)
+    out = column(name, field)
+    out.setSpacing(6)
+    if help_text:
+        field.setAccessibleDescription(help_text)
+        out.addWidget(label(help_text, "soft"))
+    return out
+
+
+def name_fields(widget):
+    """Give every field without a name the words that stand above it.
+
+    A screen reader then says what a field is for.
+
+    Arguments:
+    widget -- the page or window with the fields
+    """
+    last = ""
+    for one in widget.findChildren((QLabel, *FIELDS)):
+        if isinstance(one, QLabel):
+            if one.property("role") == "strong":
+                last = one.text()
+            continue
+        if one.accessibleName() or isinstance(one.parentWidget(), FIELDS):
+            continue  # it has a name, or it is a part of another field
+        hint = getattr(one, "placeholderText", lambda: "")()
+        one.setAccessibleName(last or hint)
+
+
+def points(lines):
+    """Show short texts as a list with dots.
+
+    Arguments:
+    lines -- the texts
+
+    Returns:
+    A QVBoxLayout. The second line of a point starts below the first one.
+    """
+    out = column()
+    for line in lines:
+        dot = label("\u2022")
+        dot.setFixedWidth(DOT)
+        one = row(dot, label(line))
+        one.setStretch(1, 1)
+        one.setAlignment(dot, Qt.AlignmentFlag.AlignTop)
+        out.addLayout(one)
+    return out
+
+
 class Card(QFrame):
     """A white block with a border. Its colour can carry a message."""
 
@@ -437,20 +548,36 @@ class Flow(QLayout):
         Returns:
         The height that is needed.
         """
-        x, y, high = rect.x(), rect.y(), 0
+        x, y, line = rect.x(), rect.y(), []
+
+        def close(line, y):
+            """Finish a line: everything on it stands on one middle.
+
+            Arguments:
+            line -- (item, x, size) of everything on the line
+            y -- where the line starts
+
+            Returns:
+            The height of the line.
+            """
+            high = max((size.height() for _, _, size in line), default=0)
+            for item, left, size in line if move else ():
+                down = (high - size.height()) // 2
+                item.setGeometry(QRect(QPoint(left, y + down), size))
+            return high
+
         for item in self.items:
             if item.isEmpty():
                 continue
             size = item.sizeHint()
             # Nothing may stick out, also a button with a very long name.
             size.setWidth(min(size.width(), max(1, rect.width())))
-            if x > rect.x() and x + size.width() > rect.right() + 1:
-                x, y, high = rect.x(), y + high + self.spacing(), 0
-            if move:
-                item.setGeometry(QRect(x, y, size.width(), size.height()))
+            if line and x + size.width() > rect.right() + 1:
+                y += close(line, y) + self.spacing()
+                x, line = rect.x(), []
+            line.append((item, x, size))
             x += size.width() + self.spacing()
-            high = max(high, size.height())
-        return y + high - rect.y()
+        return y + close(line, y) - rect.y()
 
 
 ABOVE = 14  # pixels of room above what must stay in sight
@@ -481,8 +608,8 @@ class Page(QScrollArea):
         self.box.setSpacing(14)
         outer = QHBoxLayout(body)
         outer.setContentsMargins(0, 0, 0, 0)
-        # The stretches put narrow content in the middle of a wide screen.
-        outer.addStretch(1)
+        # Every page starts at the same place at the left, however wide its
+        # content is, so the eye does not have to look for the start.
         outer.addWidget(inner, 1000)
         outer.addStretch(1)
         self.setWidget(body)
@@ -494,6 +621,15 @@ class Page(QScrollArea):
         width -- in pixels
         """
         self.inner.setMaximumWidth(width)
+
+    def showEvent(self, event):
+        """Name the fields that have no name yet (called by Qt).
+
+        Arguments:
+        event -- the page becoming visible
+        """
+        super().showEvent(event)
+        name_fields(self)
 
     def top(self):
         """Scroll to the start."""
@@ -523,6 +659,7 @@ class Page(QScrollArea):
                 place = top if pin else min(before, top)
             bar.setValue(place)
             self.setUpdatesEnabled(True)
+            name_fields(self)
 
         QTimer.singleShot(0, settle)
 
@@ -734,10 +871,9 @@ class Chips(QWidget):
         self.buttons = {}
         flow = Flow()
         for name, words in choices:
-            one = QPushButton(words)
+            one = Button(words)
             one.setProperty("role", "chip")
             one.setCheckable(True)
-            one.setCursor(Qt.CursorShape.PointingHandCursor)
             one.clicked.connect(lambda _, n=name: self.choose(n))
             self.buttons[name] = one
             flow.addWidget(one)
@@ -798,9 +934,21 @@ class Note(QPlainTextEdit):
         self.textChanged.connect(self._fit)
         self._fit()
 
+    def resizeEvent(self, event):
+        """Fit the height again when the lines get another length.
+
+        Arguments:
+        event -- the new size (called by Qt)
+        """
+        super().resizeEvent(event)
+        if event.oldSize().width() != event.size().width():
+            self._fit()
+
     def _fit(self):
         """Make the box as high as its text, up to twelve lines."""
-        count = min(12, max(self.lines, self.document().blockCount() + 1))
+        # For plain text Qt gives the height in lines, with long ones wrapped.
+        there = round(self.document().size().height())
+        count = min(12, max(self.lines, there))
         self.setFixedHeight(count * self.fontMetrics().lineSpacing() + 28)
 
 

@@ -1,5 +1,6 @@
 """VIEW: shows an answer as text that reads easily, with links to the pages."""
 
+import re
 from html import escape
 
 from PyQt6.QtCore import Qt
@@ -16,6 +17,18 @@ READABLE = (
 )
 
 
+def _slanted(text):
+    """Return text as HTML, with *species names* in italics.
+
+    A language model writes italics with stars around the words.
+
+    Arguments:
+    text -- what the model wrote
+    """
+    # One or two stars, words without a star, and the same stars again
+    return re.sub(r"(\*{1,2})(\w[^*]*?)\1", r"<i>\2</i>", escape(text))
+
+
 def prose(points, go_to):
     """Show points as paragraphs.
 
@@ -28,7 +41,7 @@ def prose(points, go_to):
     """
     parts, paragraphs = runs(points), []
     for i, (text, source, opens) in enumerate(parts):
-        link = escape(text)
+        link = _slanted(text)
         if source:
             words = escape(say("summary.page", n=source.page))
             words = words.replace(" ", "&nbsp;")

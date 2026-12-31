@@ -29,7 +29,8 @@ from ...viewmodel.cited_vm import CitedViewModel
 from ...viewmodel.reader_vm import ReaderViewModel
 from ...viewmodel.summary_vm import SummaryViewModel
 from ...viewmodel.talk_vm import TalkViewModel
-from ..widgets import Chips, Flow, button, column, empty, label
+from .. import theme
+from ..widgets import Chips, Flow, button, column, empty, label, set_role
 from .assistant_panel import AssistantPanel
 
 try:
@@ -117,7 +118,13 @@ class ReaderPage(QWidget):
         self.whole = QWidget()
         self.whole.setLayout(column(self.title, self.bar, self.split))
         self.whole.layout().setStretch(2, 1)
-        self.setLayout(column(self.nothing, self.whole))
+        self.lobby = QWidget()  # shown while no paper is open
+        self.lobby.setLayout(
+            column(label(say("nav.reader"), "title"), self.nothing, None)
+        )
+        self.lobby.layout().setContentsMargins(8, 10, 8, 0)
+        self.lobby.layout().setSpacing(14)
+        self.setLayout(column(self.lobby, self.whole))
         self.layout().setContentsMargins(20, 14, 20, 14)
         self.whole.hide()
         self._style()
@@ -133,6 +140,7 @@ class ReaderPage(QWidget):
         smaller = button(say("reader.smaller"), lambda: self._resize(-1))
         larger = button(say("reader.larger"), lambda: self._resize(1))
         self.look = QComboBox()
+        self.look.setAccessibleName(say("reader.looks_name"))
         for name in LOOKS:
             self.look.addItem(say(f"reader.looks.{name}"), name)
         self.look.setCurrentIndex(max(0, self.look.findData(self.vm.look)))
@@ -141,6 +149,9 @@ class ReaderPage(QWidget):
         self.page.setPrefix(say("reader.page"))
         self.find = QLineEdit(placeholderText=say("reader.find"))
         self.find.setMaximumWidth(210)
+        self.find.setAccessibleName(say("reader.find"))
+        self.find.setToolTip(say("reader.find_tip"))
+        self.page.setAccessibleName(say("reader.page").strip())
         self.find.returnPressed.connect(self.find_next)
         self.hits = QLabel()
         self.sum_button = button(
@@ -195,7 +206,7 @@ class ReaderPage(QWidget):
             return False
         self.title.setText(paper["title"])
         self.find.clear()
-        self.nothing.hide()
+        self.lobby.hide()
         self.whole.show()
         self.pictures = {}
         self._write_book()
@@ -312,6 +323,11 @@ class ReaderPage(QWidget):
         )
         window.exec()
 
+    @property
+    def is_open(self):
+        """Return True if there is a paper to read."""
+        return self.lobby.isHidden()
+
     def refresh(self):
         """Bring the page up to date before it is shown."""
 
@@ -334,10 +350,10 @@ class ReaderPage(QWidget):
         self.book.document().setDefaultStyleSheet(
             f"p {{line-height:150%; margin:0 0 {size}px 0; "
             f"text-align:justify}}"
-            f"h1 {{font-size:{round(size * 1.7)}pt; margin:0 0 {size}px 0}}"
-            f"h2 {{font-size:{round(size * 1.3)}pt; "
+            f"h1 {{font-size:{round(size * 1.35)}pt; margin:0 0 {size}px 0}}"
+            f"h2 {{font-size:{round(size * 1.2)}pt; "
             f"margin:{size * 2}px 0 {size // 2}px 0}}"
-            f"h3 {{font-size:{round(size * 1.1)}pt; "
+            f"h3 {{font-size:{round(size * 1.05)}pt; "
             f"margin:{size}px 0 {size // 2}px 0}}"
             f".small, .caption {{font-size:{max(8, size - 2)}pt}}"
             f".caption {{font-weight:600; margin-bottom:{size * 2}px}}"
@@ -449,7 +465,9 @@ class ReaderPage(QWidget):
             return
         if self.stack.currentIndex() == 0:
             here = self.book.find(words) or self._find_from_start(words)
-            self.hits.setText("" if here else say("reader.not_found"))
+            text = self.book.toPlainText().lower()
+            n = text.count(words.lower()) if here else 0
+            self._show_hits(n)
         else:
             self.view.find(words)
 
@@ -548,6 +566,11 @@ class ReaderPage(QWidget):
             self.split.setSizes([room * part // 100 for part in SHARES])
         key = "reader.hide" if show else "reader.summarise"
         self.sum_button.setText(say(key))
+        set_role(self.sum_button, "" if show else "main")
+        # The icon has the colour that belongs to the role.
+        sign = ("summary", "accent" if show else "on_accent")
+        self.sum_button.setProperty("sign", sign)
+        self.sum_button.setIcon(theme.icon(*sign))
         self.refs_button.setVisible(not show)  # the panel has it too
         if show:
             self.panel.start()

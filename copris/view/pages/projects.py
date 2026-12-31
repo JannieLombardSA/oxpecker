@@ -15,7 +15,6 @@ from PyQt6.QtWidgets import (
     QInputDialog,
     QLineEdit,
     QMenu,
-    QPushButton,
     QVBoxLayout,
 )
 
@@ -28,6 +27,7 @@ from ..widgets import (
     Cards,
     Chips,
     Flow,
+    MenuButton,
     Page,
     badge,
     button,
@@ -83,19 +83,27 @@ class ProjectsPage(Page):
         self.head.addWidget(label(say("project.text"), "soft"))
         self.name = QLineEdit(placeholderText=say("project.name_hint"))
         self.name.returnPressed.connect(self._create)
-        self.head.addLayout(
-            row(self.name, button(say("project.start"), self._create, "main"))
+        start = button(say("project.start"), self._create, "main", "add")
+        line = row(self.name, start)
+        self.name.setAccessibleName(say("project.name"))
+        self.head.addWidget(
+            Card(
+                label(say("project.new_title"), "heading"),
+                label(say("project.name"), "strong"),
+                line,
+            )
         )
         cards = [
             Card(
                 button(name, lambda i=number: self.open(i), "title"),
-                label(question, "soft"),
+                *([label(question)] if question else []),
                 label(about, "soft"),
                 label(when, "soft"),
             )
             for number, name, question, about, when in self.vm.overview()
         ]
         if cards:
+            self.body.addWidget(label(say("project.yours"), "heading"))
             self.body.addWidget(Cards(cards))
         else:
             self.body.addWidget(
@@ -151,6 +159,7 @@ class ProjectsPage(Page):
         )
         self.head.addWidget(label(data["name"], "title"))
         question = QLineEdit(data["question"])
+        question.setAccessibleName(say("project.question_hint"))
         question.setPlaceholderText(say("project.question_hint"))
         question.editingFinished.connect(
             lambda: self.vm.save(question=question.text().strip())
@@ -453,7 +462,7 @@ class ProjectsPage(Page):
         Arguments:
         s -- the statement
         """
-        out = QPushButton(say("project.from_quotes"))
+        out = MenuButton(say("project.from_quotes"))
         menu = QMenu(out)
         for n in self.vm.quotes(s):
             short = n["text"][:70].replace("&", "&&")

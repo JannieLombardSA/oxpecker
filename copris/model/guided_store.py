@@ -39,7 +39,34 @@ class GuidedStore:
             "CREATE TABLE IF NOT EXISTS guided_log "
             "(review INTEGER, at TEXT, what TEXT, detail TEXT)"
         )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS guided_tried "
+            "(review INTEGER PRIMARY KEY, papers TEXT)"
+        )
         db.commit()
+
+    def keep_tried(self, review, papers):
+        """Keep what the last search found, until it is used.
+
+        Arguments:
+        review -- its number
+        papers -- the paper dictionaries; an empty list forgets them
+        """
+        self.db.execute(
+            "INSERT OR REPLACE INTO guided_tried VALUES(?, ?)",
+            (review, json.dumps(papers)),
+        )
+        self.db.commit()
+
+    def tried(self, review):
+        """Return the papers of the last search that is not used yet.
+
+        Arguments:
+        review -- its number
+        """
+        q = "SELECT papers FROM guided_tried WHERE review = ?"
+        found = self.db.execute(q, (review,)).fetchone()
+        return json.loads(found[0]) if found else []
 
     def create(self, name, kind=guided.SYSTEMATIC):
         """Start a review.

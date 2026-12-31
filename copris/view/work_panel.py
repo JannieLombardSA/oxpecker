@@ -25,7 +25,9 @@ class WorkPanel(QFrame):
         self.meter = Meter(0, 1, 0)
         stop = button(say("word.stop"), jobs.stop, "", "out")
         self.clock.setWordWrap(False)
-        box = column(row(self.text, None, self.clock, stop), self.meter)
+        line = row(self.text, self.clock, stop)
+        line.setStretch(0, 1)
+        box = column(line, self.meter)
         box.setContentsMargins(24, 10, 24, 10)
         self.setLayout(box)
         self.began = 0.0

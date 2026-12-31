@@ -4,13 +4,12 @@ from PyQt6.QtWidgets import (
     QInputDialog,
     QLineEdit,
     QMenu,
-    QPushButton,
     QVBoxLayout,
 )
 
 from ...model.words import say
 from ...viewmodel.sections_vm import NONE
-from ..widgets import button, clear, row
+from ..widgets import MenuButton, button, clear, row
 from .record_form import Form
 
 
@@ -106,7 +105,7 @@ def section_menu(page, vm, words, action, now=(), several=False):
     Returns:
     A QPushButton with a menu, in which a new section can be made too.
     """
-    out = QPushButton(words.replace("&", "&&"))
+    out = MenuButton(words.replace("&", "&&"))
     menu = QMenu(out)
     for one, name in vm.places:
         if several and one == NONE:

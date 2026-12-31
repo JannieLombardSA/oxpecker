@@ -17,12 +17,14 @@ from ..widgets import (
     Card,
     Chips,
     Flow,
+    Fold,
     Page,
     button,
     clear,
     column,
     label,
     more_button,
+    named,
     row,
 )
 from .rules_panel import NameList, RulesList
@@ -58,14 +60,23 @@ class SourceList(Page):
         self.style.chosen.connect(vm.set_style)
         self.box.setContentsMargins(14, 6, 12, 14)
         self.box.setSpacing(8)
+        self.find.setAccessibleName(say("write.find"))
+        self.at.setAccessibleName(say("write.at"))
+        name = say("write.style_fold")
+        # Above the list: below it, nobody would find it.
+        self.box.addWidget(
+            Fold(
+                name,
+                name,
+                self.style,
+                label(say("write.style_help"), "soft"),
+            )
+        )
         self.box.addWidget(self.find)
         self.box.addLayout(row(label(say("write.at")), self.at, None))
         self.box.addWidget(self.by_name)
         self.box.addLayout(Flow(self.together))
         self.box.addLayout(self.list)
-        self.box.addWidget(label(say("refs.style"), "strong"))
-        self.box.addWidget(self.style)
-        self.box.addWidget(label(say("write.style_help"), "soft"))
         self.box.addStretch(1)
 
     def refresh(self):
@@ -116,9 +127,9 @@ class SourceList(Page):
             buttons.append(
                 button(say("card.read"), lambda: self.read(paper), "link")
             )
-        head = row(tick, label(about))
+        head = row(tick, label(about, "names"))
         head.setStretch(1, 1)
-        card = Card(head, label(title, "soft"), Flow(*buttons))
+        card = Card(head, label(title, "aside"), Flow(*buttons))
         card.box.setSpacing(4)
         return card
 
@@ -178,8 +189,7 @@ class NoteList(Page):
         self.list = QVBoxLayout()
         self.list.setSpacing(8)
         self.box.setContentsMargins(14, 6, 12, 14)
-        self.box.addWidget(label(say("write.project"), "strong"))
-        self.box.addWidget(self.project)
+        self.box.addLayout(named(say("write.project"), self.project))
         self.box.addLayout(self.list)
         self.box.addStretch(1)
 

@@ -2,29 +2,34 @@
 
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import QCheckBox, QFileDialog, QLineEdit
+from PyQt6.QtWidgets import QCheckBox, QFileDialog, QLineEdit, QWidget
 
 from ...model.words import raw, say
 from ...viewmodel.settings_vm import SettingsViewModel
 from ..widgets import (
+    FORM,
     Card,
     Chips,
     Flow,
     Note,
     Page,
     button,
+    column,
     label,
+    named,
     open_folder,
+    points,
     row,
 )
 from .filing_form import FilingForm
 from .link_card import LinkCard
 
 KEY_PAGE = "https://openalex.org/settings/api"
+KEY_WIDTH = 130  # pixels for the names of the keys
 
 
 class SettingsPage(Page):
-    """Every setting with one line that says what it is for."""
+    """The settings in five parts, one of which is shown at a time."""
 
     def __init__(self, app, nav):
         """Make the page.
@@ -33,56 +38,162 @@ class SettingsPage(Page):
         app -- the AppViewModel
         nav -- the main window
         """
-        super().__init__(780)
+        super().__init__(FORM)
         self.nav, self.vm = nav, SettingsViewModel(app)
-        s = self.vm.values
-        looks = [(n, say(f"settings.looks.{n}")) for n in ("light", "dark")]
-        self.look = Chips(looks, s["look"])
-        self.look.changed.connect(nav.set_look)
-        self.cited = QCheckBox(say("settings.cited"))
-        self.cited.setChecked(s["look_up_cited"])
-        self.cited.toggled.connect(self.vm.set_cited)
-        self.folder = QLineEdit(
-            s["folder"], placeholderText=str(self.vm.folder)
+        self.link = LinkCard(nav.link, nav)
+        makers = {
+            "general": self._general,
+            "files": self._files,
+            "search": self._searching,
+            "assistant": lambda: [self.link],
+            "about": self._about,
+        }
+        self.parts = {}
+        self.tabs = Chips(
+            [(n, say(f"settings.part.{n}")) for n in makers], "general"
         )
+        self.tabs.changed.connect(self.open)
+        self.box.addWidget(label(say("settings.title"), "title"))
+        self.box.addWidget(self.tabs)
+        for name, make in makers.items():
+            part = QWidget()
+            part.setLayout(column(*make()))
+            part.layout().setContentsMargins(0, 0, 0, 0)
+            part.layout().setSpacing(14)
+            self.parts[name] = part
+            self.box.addWidget(part)
+        self.box.addStretch(1)
+        self.open("general")
+
+    def open(self, name):
+        """Show one part of the settings.
+
+        Arguments:
+        name -- "general", "files", "search", "assistant" or "about"
+        """
+        self.tabs.show_chosen(name)
+        for one, part in self.parts.items():
+            part.setVisible(one == name)
+        self.top()
+
+    # ---- general ----
+    def _general(self):
+        """Return the cards about the version, the look and the keyboard."""
+        looks = [(n, say(f"settings.looks.{n}")) for n in ("light", "dark")]
+        self.look = Chips(looks, self.vm.values["look"])
+        self.look.changed.connect(self.nav.set_look)
+        keys = Card(label(say("settings.keys"), "heading"))
+        for combination, what in raw("settings.keys_list"):
+            name = label(combination, "strong")
+            name.setFixedWidth(KEY_WIDTH)
+            line = row(name, label(what))
+            line.setStretch(1, 1)
+            keys.box.addLayout(line)
+        return [
+            self._updates(),
+            Card(
+                label(say("settings.look"), "heading"),
+                label(say("settings.look_help"), "soft"),
+                self.look,
+            ),
+            keys,
+        ]
+
+    # ---- files ----
+    def _files(self):
+        """Return the cards about where files are."""
+        self.folder = QLineEdit(
+            self.vm.values["folder"], placeholderText=str(self.vm.folder)
+        )
+        self.folder.setAccessibleName(say("settings.folder"))
+        self.folder.editingFinished.connect(self._save_folder)
+        choose = button(say("settings.choose"), self._choose, "", "library")
+        return [
+            Card(
+                label(say("settings.folder"), "heading"),
+                label(say("settings.folder_help"), "soft"),
+                row(self.folder, choose),
+            ),
+            self._filing(),
+            self._places(),
+        ]
+
+    # ---- searching ----
+    def _searching(self):
+        """Return the cards about the services and the websites."""
+        s = self.vm.values
         self.email, self.key = QLineEdit(s["email"]), QLineEdit()
         self.key.setText(s["openalex_key"])
         self.key.setEchoMode(QLineEdit.EchoMode.PasswordEchoOnEdit)
-        self.watch = Note(s["watch"])
-        self.trusted = Note(s["trusted"])
-        choose = button(say("settings.choose"), self._choose)
+        self.watch, self.trusted = Note(s["watch"]), Note(s["trusted"])
+        self.cited = QCheckBox(say("settings.cited"))
+        self.cited.setChecked(s["look_up_cited"])
+        self.cited.toggled.connect(self.vm.set_cited)
         get_key = button(
             say("settings.key_link"),
             lambda: QDesktopServices.openUrl(QUrl(KEY_PAGE)),
             "link",
             "web",
         )
-        self.box.addWidget(label(say("settings.title"), "title"))
-        self.box.addWidget(self._updates())
-        self._part("look", self.look)
-        self._part("folder", row(self.folder, choose))
-        self.box.addWidget(self._filing())
-        self.box.addWidget(self._places())
-        self.link = LinkCard(nav.link, nav)
-        self.box.addWidget(self.link)
-        self._part("email", self.email, help_text=True)
-        self._part("key", row(self.key, get_key), help_text=True)
-        self.box.addWidget(self.cited)
-        self._part("watch", self.watch, help_text=True)
-        self._part("trusted", self.trusted, help_text=True)
-        save = button(say("word.save"), self._save, "main", "save")
-        self.box.addLayout(row(save, None))
-        self.box.addWidget(
+        return [
+            Card(
+                label(say("settings.services"), "heading"),
+                self._field("email", self.email),
+                self._field("key", self.key),
+                Flow(get_key),
+            ),
+            Card(
+                label(say("settings.lists"), "heading"),
+                self._field("trusted", self.trusted),
+                self._field("watch", self.watch),
+            ),
+            row(button(say("word.save"), self._save, "main", "save"), None),
+            Card(
+                label(say("settings.cited_title"), "heading"),
+                self.cited,
+                label(say("settings.cited_help"), "soft"),
+            ),
+        ]
+
+    @staticmethod
+    def _field(name, field):
+        """Return a field with its name and one line of help.
+
+        Arguments:
+        name -- its entry in the language file
+        field -- the widget to fill in
+        """
+        words, text = say(f"settings.{name}"), say(f"settings.{name}_help")
+        return named(words, field, text)
+
+    # ---- about ----
+    def _about(self):
+        """Return the cards about privacy, the sources and the makers."""
+        return [
             Card(
                 label(say("settings.privacy_title"), "heading"),
                 label(say("settings.privacy")),
+            ),
+            Card(
                 label(say("settings.sources_title"), "heading"),
                 label(say("settings.sources")),
-                label(say("settings.version", n=self.vm.version), "soft"),
-            )
+            ),
+            self._credits(),
+            self._faults(),
+        ]
+
+    def _faults(self):
+        """Return the card about what went wrong in the app."""
+        self.record = button(
+            say("fault.open"), lambda: open_folder(self.vm.faults), "", "file"
         )
-        self.box.addWidget(self._credits())
-        self.box.addStretch(1)
+        self.none = label(say("fault.none"), "soft")
+        return Card(
+            label(say("fault.title"), "heading"),
+            label(say("fault.text"), "soft"),
+            self.none,
+            Flow(self.record),
+        )
 
     def _credits(self):
         """Return the card that names whose work is in the app."""
@@ -90,8 +201,7 @@ class SettingsPage(Page):
             label(say("credits.title"), "heading"),
             label(say("credits.text")),
         )
-        for line in raw("credits.list"):
-            card.box.addWidget(label(f"\u2022  {line}"))
+        card.box.addLayout(points(raw("credits.list")))
         card.box.addWidget(label(say("credits.ours")))
         folder = self.vm.licences
         card.box.addLayout(
@@ -141,7 +251,7 @@ class SettingsPage(Page):
                 say("places.open"),
                 lambda f=folder: open_folder(f),
                 "",
-                "library",
+                "project",
             )
             line = row(label(title, "strong"), go)
             line.setStretch(0, 1)
@@ -156,7 +266,7 @@ class SettingsPage(Page):
         self.news = label("", "heading")
         self.notes = label("", "soft", wide=True)
         self.notes.setTextFormat(Qt.TextFormat.MarkdownText)
-        self.look_now = button(say("update.look"), vm.look, "main")
+        self.look_now = button(say("update.look"), vm.look, "", "find")
         self.get = button(say("update.get"), vm.get, "main", "download")
         self.again = button(vm.restart_words, self.nav.restart, "main")
         self.auto = QCheckBox(say("update.auto"))
@@ -182,27 +292,12 @@ class SettingsPage(Page):
         self.look_now.setEnabled(not vm.busy)
         self.get.setEnabled(not vm.busy)
 
-    def _part(self, name, field, help_text=False):
-        """Add one setting to the page.
-
-        Arguments:
-        name -- its entry in the language file
-        field -- the widget or layout to fill in
-        help_text -- True if the entry has a line of help
-        """
-        self.box.addWidget(label(say(f"settings.{name}"), "strong"))
-        if hasattr(field, "addLayout"):
-            self.box.addLayout(field)
-        else:
-            self.box.addWidget(field)
-        if help_text:
-            text = say(f"settings.{name}_help")
-            self.box.addWidget(label(text, "soft"))
-
     def refresh(self):
         """Show what can change on other pages."""
         self.cited.setChecked(self.vm.values["look_up_cited"])
         self.link.refresh()
+        self.record.setVisible(bool(self.vm.faults))
+        self.none.setVisible(not self.vm.faults)
 
     def _choose(self):
         """Choose the folder for PDFs."""
@@ -211,11 +306,17 @@ class SettingsPage(Page):
         )
         if path:
             self.folder.setText(path)
+            self._save_folder()
+
+    def _save_folder(self):
+        """Use another folder for PDFs, if it was changed."""
+        folder = self.folder.text().strip()
+        if folder != self.vm.values["folder"]:
+            self.vm.save(folder=folder)
 
     def _save(self):
-        """Save the settings."""
+        """Save what was typed about the services and the websites."""
         self.vm.save(
-            folder=self.folder.text().strip(),
             email=self.email.text().strip(),
             openalex_key=self.key.text().strip(),
             watch=self.watch.toPlainText(),

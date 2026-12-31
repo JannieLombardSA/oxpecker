@@ -29,6 +29,8 @@ class StylePicker(QWidget):
         self.list.setMinimumContentsLength(8)
         self.search = QLineEdit(placeholderText=say("refs.search_style"))
         self.search.setClearButtonEnabled(True)
+        self.list.setAccessibleName(say("refs.style"))
+        self.search.setAccessibleName(say("refs.search_style"))
         self.search.textChanged.connect(self._fill)
         self.list.activated.connect(self._choose)
         box = column(self.list, self.search)

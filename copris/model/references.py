@@ -124,8 +124,8 @@ def from_paper(paper):
         "title": paper["title"],
         "author": [split_name(n) for n in paper["authors"]],
         "container-title": paper.get("journal", ""),
-        "volume": paper.get("volume", ""),
-        "issue": paper.get("issue", ""),
+        "volume": (paper.get("volume") or "").lstrip("0"),
+        "issue": (paper.get("issue") or "").lstrip("0"),
         "page": pages,
         "DOI": paper.get("doi", ""),
     }
@@ -171,8 +171,9 @@ def from_crossref(record):
             if a.get("family")
         ],
         "container-title": first("container-title"),
-        "volume": record.get("volume", ""),
-        "issue": record.get("issue", ""),
+        # Some publishers register volume 9 as "09".
+        "volume": (record.get("volume") or "").lstrip("0"),
+        "issue": (record.get("issue") or "").lstrip("0"),
         "page": record.get("page", ""),
         "DOI": (record.get("DOI") or "").lower(),
         "publisher": record.get("publisher", ""),

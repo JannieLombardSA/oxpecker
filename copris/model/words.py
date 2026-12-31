@@ -66,6 +66,16 @@ def say(key, **parts):
     return text.format(**parts) if parts else text
 
 
+def tip(words):
+    """Return the explanation of a button, or an empty text.
+
+    Arguments:
+    words -- the words on the button
+    """
+    # "Found (12)": the number is not part of the name
+    return raw("tips").get(re.sub(r" \(\d+\)$", "", words), "")
+
+
 def count(key, number, **parts):
     """Return words that depend on a number: one paper, two papers.
 

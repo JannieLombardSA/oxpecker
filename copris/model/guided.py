@@ -10,7 +10,7 @@ import hashlib
 import json
 import random
 
-from . import guided_chart
+from . import guided_chart, topic
 from .words import count, raw, say
 
 # The two kinds of review. A map (a scoping review) shows what has been
@@ -437,6 +437,24 @@ def known_found(known, papers):
         if (k["doi"] and k["doi"] in dois) or _bare(k) in titles
     ]
     return found, [k for k in known if k not in found]
+
+
+def on_subject(titles, must):
+    """See which titles name the subject of a search.
+
+    Arguments:
+    titles -- the titles of papers
+    must -- the words that every paper must have, as the person wrote them
+
+    Returns:
+    (near, far): titles that name every part of the subject, and the rest.
+    """
+    groups, _ = topic.from_text(must, "")
+    names = [[topic.pattern(n) for n in group] for group in groups]
+    near = [
+        t for t in titles if all(any(p.search(t) for p in g) for g in names)
+    ]
+    return near, [t for t in titles if t not in near]
 
 
 def _bare(paper):

@@ -13,7 +13,6 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QMenu,
     QMessageBox,
-    QPushButton,
     QSplitter,
     QStackedWidget,
     QVBoxLayout,
@@ -29,11 +28,13 @@ from ..second_screen import SecondScreen
 from ..widgets import (
     Card,
     Flow,
+    MenuButton,
     Page,
     button,
     clear,
     column,
     label,
+    named,
     open_folder,
     row,
 )
@@ -71,13 +72,9 @@ class NewDocument(QDialog):
         )
         whole = column(
             label(say("write.new"), "heading"),
-            label(say("write.name"), "strong"),
-            self.name,
-            label(say("write.kind"), "strong"),
-            self.kind,
-            label(say("write.kind_help"), "soft"),
-            label(say("write.project"), "strong"),
-            self.project,
+            named(say("write.name"), self.name),
+            named(say("write.kind"), self.kind, say("write.kind_help")),
+            named(say("write.project"), self.project),
             label(say("write.where", folder=str(vm.folder)), "soft"),
         )
         whole.addLayout(
@@ -126,7 +123,10 @@ class Documents(Page):
     def refresh(self):
         """Show the documents, the last one first."""
         clear(self.list)
-        for path, name, folder, when, there in self.vm.documents():
+        documents = self.vm.documents()
+        if documents:
+            self.list.addWidget(label(say("write.yours"), "heading"))
+        for path, name, folder, when, there in documents:
             card = Card(
                 label(name, "strong"),
                 label(say("write.last", when=when, folder=folder), "soft"),
@@ -137,6 +137,7 @@ class Documents(Page):
                     say("write.go_on"),
                     lambda p=path: self.page.open(p),
                     "main",
+                    "write",
                 )
             else:
                 go = label(say("write.gone"), "warn")
@@ -209,7 +210,7 @@ class WritePage(QWidget):
         self.name = label("", "strong", wide=True)
         self.state = label("", "soft", wide=True)
         self.state.setWordWrap(False)
-        self.insert, self.output = QPushButton(), QPushButton()
+        self.insert, self.output = MenuButton(), MenuButton()
         for one, name, fill in (
             (self.insert, "write.insert", self._fill_insert),
             (self.output, "write.output", self._fill_output),
@@ -218,7 +219,7 @@ class WritePage(QWidget):
             menu = QMenu(one)
             menu.aboutToShow.connect(lambda m=menu, f=fill: f(m))
             one.setMenu(menu)
-        self.beside = button(say("write.beside"), self._toggle, "main")
+        self.beside = button(say("write.beside_hide"), self._toggle)
         self.leave = button("", self._switch)
         self.shut = button(say("write.close"), self.close_document)
         self.bar = QWidget()
@@ -530,7 +531,7 @@ class WritePage(QWidget):
             self.reader.layout().setContentsMargins(0, 0, 0, 0)
             self.reader.layout().setStretch(1, 1)
             self.split.addWidget(self.reader)
-        self.panel.hide()
+        self._show_panel(False)
         self.reader.show()
         self.reader.page.open(paper, path)
         half = self.split.width() // 2
@@ -543,14 +544,23 @@ class WritePage(QWidget):
             self.reader.hide()
             self.reader.deleteLater()
             self.reader = None
-        self.panel.show()
+        self._show_panel(True)
+
+    def _show_panel(self, on):
+        """Show or hide the sources, and say on the button what it does.
+
+        Arguments:
+        on -- True to show them
+        """
+        self.panel.setVisible(on)
+        self.beside.setText(say("write.beside_hide" if on else "write.beside"))
 
     def _toggle(self):
         """Show or hide what is beside the text."""
         if self.reader:
             self._end_reader()
         else:
-            self.panel.setVisible(self.panel.isHidden())
+            self._show_panel(self.panel.isHidden())
 
     # ---- menus ----
     def _fill_insert(self, menu):

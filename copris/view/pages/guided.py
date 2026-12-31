@@ -13,6 +13,8 @@ from ...model.words import say
 from ...viewmodel.guided_vm import KINDS, LAST, MAP
 from .. import theme
 from ..widgets import (
+    EDGES,
+    FORM,
     Card,
     Chips,
     Flow,
@@ -31,6 +33,7 @@ from .steps_choose import DoubleStep, ReadStep, SortStep
 from .steps_plan import KnownStep, QuestionStep, RulesStep, SearchStep
 from .steps_use import JudgeStep, ReportStep, TogetherStep
 
+ROOMY = 1150  # pixels; from here on the text fits beside the buttons
 STEP_VIEWS = {
     "question": QuestionStep,
     "rules": RulesStep,
@@ -95,7 +98,7 @@ class StartPage(Page):
         nav -- the main window
         open_one -- opens a review by its number
         """
-        super().__init__(780)
+        super().__init__(FORM)
         self.vm, self.nav, self.open_one = vm, nav, open_one
         self.name = QLineEdit(placeholderText=say("guided.name_hint"))
         self.name.returnPressed.connect(self._create)
@@ -199,7 +202,7 @@ class ReviewPage(QWidget):
         self.list.setSpacing(4)
         self.side.setLayout(self._make_side(leave))
         self.short = label("", "soft")
-        self.page = Page(860)
+        self.page = Page(FORM - EDGES)
         self.head, self.body = QVBoxLayout(), QVBoxLayout()
         self.page.box.addWidget(self.short)
         self.page.box.addLayout(self.head)
@@ -218,8 +221,11 @@ class ReviewPage(QWidget):
         self.later.setToolTip(say("guided.keeps"))
         foot = QFrame()
         foot.setProperty("role", "bar")
-        foot.setLayout(row(self.back, self.later, self.todo, self.next))
-        foot.layout().setStretch(2, 1)
+        # In a narrow window the text stands above the buttons.
+        self.todo_low = label("", "soft", wide=True)
+        buttons = row(self.back, self.later, self.todo, None, self.next)
+        buttons.setStretch(2, 100)
+        foot.setLayout(column(self.todo_low, buttons))
         foot.layout().setContentsMargins(24, 10, 24, 10)
         right = column(self.page, foot)
         right.setSpacing(0)
@@ -286,6 +292,9 @@ class ReviewPage(QWidget):
         wide = self.width() > 820
         self.side.setVisible(wide)
         self.short.setVisible(not wide)
+        roomy = self.width() > ROOMY
+        self.todo.setVisible(roomy)
+        self.todo_low.setVisible(not roomy and bool(self.todo_low.text()))
 
     def go(self, step):
         """Show a step, if it may be opened already.
@@ -370,4 +379,7 @@ class ReviewPage(QWidget):
         self.next.setVisible(self.step != last)
         self.next.setEnabled(not left)
         text = say("guided.todo") + left if left else say("guided.ready")
-        self.todo.setText("" if self.step == last else text)
+        for one in (self.todo, self.todo_low):
+            one.setText("" if self.step == last else text)
+        roomy = self.width() > ROOMY
+        self.todo_low.setVisible(not roomy and bool(self.todo_low.text()))

@@ -39,7 +39,10 @@ class HomePage(Page):
         self.box.addWidget(self.review)
         self.entry = QLineEdit(placeholderText=say("home.check_hint"))
         self.entry.returnPressed.connect(self._check)
-        self.learn_button = button("", lambda: nav.go("learn"), "main")
+        self.entry.setAccessibleName(say("home.check_hint"))
+        self.learn_button = button(
+            "", lambda: nav.go("learn"), "main", "learn"
+        )
         self.cards = [
             self._card("find", self._to_find()),
             self._card("check", *self._to_check()),
@@ -86,7 +89,7 @@ class HomePage(Page):
 
     def _to_check(self):
         """Return the parts of the card that checks a paper."""
-        go = button(say("home.check_button"), self._check, "main")
+        go = button(say("home.check_button"), self._check, "main", "done")
         pdf = button(say("home.check_pdf"), self._pdf, "", "file")
         many = button(say("home.check_list"), self._list, "link")
         return row(self.entry, go), Flow(pdf, many)
@@ -126,7 +129,7 @@ class HomePage(Page):
             )
             self.reading.box.addWidget(label(say("home.reading"), "soft"))
             self.reading.box.addWidget(text)
-            self.reading.box.addWidget(label(paper_vm.authors(p)))
+            self.reading.box.addWidget(label(paper_vm.authors(p), "names"))
             self.reading.box.addLayout(row(go, None))
 
         self._show_review()

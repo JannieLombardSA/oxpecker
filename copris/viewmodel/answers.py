@@ -1,5 +1,7 @@
 """VIEW-MODEL: puts the sentences of an answer together for reading."""
 
+import re
+
 from ..model.summary import Point, Sentence
 from ..model.words import say
 
@@ -38,7 +40,8 @@ def as_text(points):
     for text, source, opens in runs(points):
         page = f" ({say('summary.page', n=source.page)})" if source else ""
         out += ("\n\n" if opens else " ") + text + page
-    return out.strip()
+    # Stars around words mean italics, which plain text does not have.
+    return re.sub(r"(\*{1,2})(\w[^*]*?)\1", r"\2", out.strip())
 
 
 def pack(points):

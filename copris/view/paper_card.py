@@ -14,13 +14,13 @@ from PyQt6.QtWidgets import (
     QFileDialog,
     QMenu,
     QMessageBox,
-    QPushButton,
     QSizePolicy,
 )
 
 from ..model.words import say
 from ..viewmodel import paper_vm
 from .widgets import (
+    Button,
     Card,
     Flow,
     Meter,
@@ -89,14 +89,19 @@ def action_buttons(card_owner, app, nav, paper, state):
             "main",
             "download",
         ),
-        "web": ("card.publisher", lambda: nav.browse(paper), "main", "web"),
+        "web": ("card.publisher", lambda: nav.browse(paper), "", "web"),
         "attach": (
             "card.attach",
             lambda: attach_pdf(card_owner, app, paper),
             "",
             "file",
         ),
-        "key": ("card.get_key", lambda: nav.go("settings"), "", "settings"),
+        "key": (
+            "card.get_key",
+            lambda: nav.settings("search"),
+            "",
+            "settings",
+        ),
         "saved": ("card.saved", None, "", "done"),
         "save": ("card.save", lambda: app.keep(paper), "", "save"),
     }
@@ -198,7 +203,7 @@ class PaperCard(Card):
         fill(
             self.box,
             self._title(gone),
-            label(paper_vm.authors(p)),
+            label(paper_vm.authors(p), "names"),
             label(paper_vm.byline(p), "soft"),
         )
         if "percent" in p:
@@ -280,7 +285,7 @@ class PaperStrip(PaperCard):
         self.box.setSpacing(6)
         title = label(p["title"], "gone" if gone else "strong", True)
         about = " \u00b7 ".join((paper_vm.authors(p), paper_vm.byline(p)))
-        left = column(title, label(about, "soft", True))
+        left = column(title, label(about, "aside", True))
         left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(2)
         line = row()
@@ -322,7 +327,7 @@ class PaperStrip(PaperCard):
         p = self.paper
         tags = badges(paper_vm.short_tags(p, state))
         actions = action_buttons(self, self.app, self.nav, p, state)
-        more = QPushButton("\u22ef")
+        more = Button("\u22ef")
         more.setProperty("role", "more")
         more.setAccessibleName(say("library.more"))
         more.setToolTip(say("library.more"))

@@ -178,6 +178,7 @@ class PaperViewModel(QObject):
         """
         super().__init__()
         self.app, self.projects, self.paper = app, projects, None
+        self.had_pdf = False
         app.paper_changed.connect(self._news)
 
     def open(self, paper):
@@ -187,6 +188,7 @@ class PaperViewModel(QObject):
         paper -- the paper dictionary
         """
         self.paper = paper
+        self.had_pdf = bool(self.state.pdf)
 
     def check(self, again=False):
         """Check the paper, if that was not done before.
@@ -204,6 +206,11 @@ class PaperViewModel(QObject):
         """
         if self.paper and key == paper_key(self.paper):
             self.changed.emit()
+            if self.state.pdf and not self.had_pdf:
+                # The first check only knew the summary. Now that the PDF is
+                # here, the numbers and methods can be checked as well.
+                self.had_pdf = True
+                self.check(True)
 
     @property
     def state(self):

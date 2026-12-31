@@ -1,7 +1,7 @@
 """VIEW: the summary beside the paper."""
 
 from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QMenu, QMessageBox, QPushButton, QVBoxLayout
+from PyQt6.QtWidgets import QMenu, QMessageBox, QVBoxLayout
 
 from ...model.words import say
 from ...viewmodel.summary_vm import PLAIN, QUICK
@@ -10,6 +10,7 @@ from ..widgets import (
     Card,
     Chips,
     Flow,
+    MenuButton,
     Meter,
     Page,
     button,
@@ -39,7 +40,7 @@ class SummaryPanel(Page):
         self.help = label("", "soft")
         self.parts = QVBoxLayout()
         self.parts.setSpacing(12)
-        self.to_project = QPushButton(say("project.add"))
+        self.to_project = MenuButton(say("project.add"))
         self.to_project.setMenu(QMenu(self))
         self.to_project.menu().aboutToShow.connect(self._fill_menu)
         self.box.setContentsMargins(18, 6, 12, 18)
@@ -49,14 +50,12 @@ class SummaryPanel(Page):
         self.box.addWidget(self.help)
         self.box.addLayout(self.parts)
         self.again = button(say("summary.again"), self._again)
-        self.box.addLayout(
-            Flow(
-                button(say("summary.copy"), self._copy),
-                button(say("summary.save"), vm.add_to_notes, "", "save"),
-                self.to_project,
-                self.again,
-            )
+        self.uses = (
+            button(say("summary.copy"), self._copy),
+            button(say("summary.save"), vm.add_to_notes, "", "save"),
+            self.to_project,
         )
+        self.box.addLayout(Flow(*self.uses, self.again))
         self.box.addStretch(1)
         self.kind.changed.connect(vm.set_kind)
         vm.changed.connect(self.draw)
@@ -72,9 +71,14 @@ class SummaryPanel(Page):
         if self.vm.needs_model:
             self.setup.addWidget(self._set_up())
         self.help.setText(self.vm.help())
-        for title, points in self.vm.parts():
+        parts = self.vm.parts()
+        for title, points in parts:
             self._add_part(title, points)
-        for text in self.vm.notes():
+        # Only a finished summary can be used, and has something to add.
+        ready = bool(parts) and all(p is not None for _, p in parts)
+        for one in self.uses:
+            one.setEnabled(ready)
+        for text in self.vm.notes() if ready else ():
             self.parts.addWidget(label(text, "soft"))
 
     def _add_part(self, title, points):

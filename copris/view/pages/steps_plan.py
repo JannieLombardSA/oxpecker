@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (
 from ...model.words import raw, say
 from ...viewmodel import paper_vm
 from ...viewmodel.guided_vm import DATABASES, OTHER
-from ..widgets import Card, Flow, Note, button, clear, label, row
+from ..widgets import Card, Flow, Note, button, clear, label, named, row
 from .record_form import PlaceForm, RecordForm
 from .steps_common import Step, ask_why
 from .string_form import StringForm
@@ -92,7 +92,7 @@ class RulesStep(Step):
         self.box.addWidget(label(say("guided.rules.reasons_help"), "soft"))
         self.box.addWidget(self.reasons)
         self.box.addLayout(
-            row(label(say("guided.rules.year"), "strong"), self.year, None)
+            row(named(say("guided.rules.year"), self.year), None)
         )
         self.databases = QLineEdit(d["databases"])
         self.databases.setPlaceholderText(say("guided.rules.databases_hint"))
@@ -183,9 +183,9 @@ class KnownStep(Step):
         self.how.addItems(raw("guided.known.how_choices"))
         add = button(say("guided.known.add"), self._look_up, "main", "add")
         self.entry.returnPressed.connect(self._look_up)
-        self.box.addWidget(self.entry)
-        self.box.addWidget(label(say("guided.known.how"), "strong"))
-        self.box.addLayout(row(self.how, add, None))
+        self.box.addLayout(named(say("guided.known.entry"), self.entry))
+        self.box.addLayout(named(say("guided.known.how"), self.how))
+        self.box.addLayout(row(add, None))
         self.list = QVBoxLayout()
         self.box.addLayout(self.list)
         self.box.addLayout(

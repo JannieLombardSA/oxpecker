@@ -5,6 +5,7 @@ import subprocess
 import sys
 
 from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -117,6 +118,23 @@ class MainWindow(QMainWindow):
         self.go("home")
         self.stack.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.stack.setFocus()  # not on the first button of the menu
+        self._make_shortcuts()
+
+    def _make_shortcuts(self):
+        """Let the keyboard do what the mouse can: go to a page, or leave."""
+        for i, (name, _) in enumerate(MENU):
+            QShortcut(
+                QKeySequence(f"Ctrl+{i + 1}"),
+                self,
+                activated=lambda n=name: self.go(n),
+            )
+        QShortcut(QKeySequence("Alt+Left"), self, activated=self._back_key)
+        QShortcut(QKeySequence("Ctrl+Q"), self, activated=self.close)
+
+    def _back_key(self):
+        """Go back, where the page offers it."""
+        if self.back.isVisible():
+            self.go_back()
 
     def _make_pages(self):
         """Make every page once."""
@@ -138,7 +156,6 @@ class MainWindow(QMainWindow):
             one = button(say(f"nav.{name}"), lambda n=name: self.go(n))
             one.setCheckable(True)
             one.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-            one.setToolTip(say(f"nav.{name}"))
             self.buttons[name] = one
             box.addWidget(one)
         box.addStretch(1)
@@ -167,6 +184,10 @@ class MainWindow(QMainWindow):
         self.brand.setVisible(wide)
         for name, one in self.buttons.items():
             one.setText(say(f"nav.{name}") if wide else "")
+            keys = f"Ctrl+{list(self.buttons).index(name) + 1}"
+            words = {"name": say(f"nav.{name}"), "keys": keys}
+            one.setToolTip(say("nav.tip", **words))
+            one.setAccessibleName(words["name"])
         self._place_message()
 
     # ---- going to pages ----
@@ -182,12 +203,16 @@ class MainWindow(QMainWindow):
             self.before.append(self.here)
             del self.before[:-20]  # 20 steps back are enough
         self.here = self.link.here = name
-        for n, one in self.buttons.items():
-            one.setChecked(n == name)
+        # A page that is not in the menu belongs to the one it came from.
+        if name in self.buttons:
+            for n, one in self.buttons.items():
+                one.setChecked(n == name)
         # The pages in the menu do not need a way back.
         deep = name in ("paper", "list", "reader", "browser") and bool(
             self.before
         )
+        if name == "reader" and not self.pages["reader"].is_open:
+            deep = False
         self.back.setVisible(deep)
         self.stack.setCurrentWidget(self.pages[name])
 
@@ -199,6 +224,15 @@ class MainWindow(QMainWindow):
         """
         self._show(name)
         self.pages[name].refresh()
+
+    def settings(self, part):
+        """Open a part of the settings.
+
+        Arguments:
+        part -- its name, for example "search"
+        """
+        self.go("settings")
+        self.pages["settings"].open(part)
 
     def go_back(self):
         """Go back to the page before this one."""
@@ -422,7 +456,10 @@ class MainWindow(QMainWindow):
         """
         self.removed = list(removed)
         self.said.setText(text)
-        self.said.setWordWrap(self.width() < 760)
+        room = self.width() - self.side.width() - 200
+        long = self.said.fontMetrics().horizontalAdvance(text) > room
+        self.said.setWordWrap(long)
+        self.said.setMinimumWidth(room if long else 0)
         self.undo.setVisible(bool(removed))
         self._place_message()
         self.message.show()
@@ -450,6 +487,18 @@ class MainWindow(QMainWindow):
         text -- what, in words
         """
         QMessageBox.warning(self, say("app.name"), text)
+
+    def fault(self, kind, what, trace):
+        """Go on after a fault in the app, and say that it happened.
+
+        Arguments:
+        kind, what, trace -- as Python gives them
+        """
+        if issubclass(kind, KeyboardInterrupt):
+            self.close()
+            return
+        self.app.note_fault(kind, what, trace)
+        self.tell(say("fault.told"))
 
     def set_look(self, name):
         """Change the look of the whole app.

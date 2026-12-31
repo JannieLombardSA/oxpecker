@@ -4,7 +4,6 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QMenu,
-    QPushButton,
     QVBoxLayout,
 )
 
@@ -17,6 +16,7 @@ from ..widgets import (
     Card,
     Flow,
     Fold,
+    MenuButton,
     Note,
     Page,
     badge,
@@ -80,6 +80,7 @@ class PaperPage(Page):
         super().__init__(1500)
         self.app, self.nav = app, nav
         self.vm = PaperViewModel(app, nav.projects)
+        self.unfolded = False  # True while every check is shown
         self.head, self.trust = QVBoxLayout(), QVBoxLayout()
         self.rest = QVBoxLayout()
         for part in (self.head, self.trust, self.rest):
@@ -114,6 +115,7 @@ class PaperPage(Page):
         paper -- the paper dictionary
         """
         self.vm.open(paper)
+        self.unfolded = False
         self._draw_head()
         self._draw_trust()
         self._draw_rest()
@@ -125,11 +127,11 @@ class PaperPage(Page):
         clear(self.head)
         p, state = self.vm.paper, self.vm.state
         self.head.addWidget(label(p["title"], "title"))
-        self.head.addWidget(label(paper_vm.authors(p, 12)))
+        self.head.addWidget(label(paper_vm.authors(p, 12), "names"))
         self.head.addWidget(label(self.vm.about(), "soft"))
         self.head.addLayout(Flow(*badges(paper_vm.tags(p, state))))
         buttons = action_buttons(self, self.app, self.nav, p, state)
-        add = QPushButton(say("project.add"))
+        add = MenuButton(say("project.add"))
         add.setMenu(QMenu(add))
         self.nav.project_menu(add.menu(), self.vm.add_to)
         buttons.append(add)
@@ -170,9 +172,15 @@ class PaperPage(Page):
         for f in bad:
             self.trust.addWidget(finding_view(f, self.vm, self.nav))
         findings = [finding_view(f, self.vm, self.nav) for f in rest]
-        self.trust.addWidget(
-            Fold(say("paper.details"), say("paper.no_details"), *findings)
-        )
+        checks = Fold(say("paper.details"), say("paper.no_details"), *findings)
+        if self.unfolded:  # as the person left it
+            checks.toggle()
+        checks.switch.clicked.connect(self._fold)
+        self.trust.addWidget(checks)
+
+    def _fold(self):
+        """Remember whether every check is shown."""
+        self.unfolded = not self.unfolded
 
     def _draw_rest(self):
         """Draw the summary and the person's own opinion."""
@@ -190,7 +198,9 @@ class PaperPage(Page):
         self.choice = QComboBox()
         self.choice.addItems(raw("paper.decisions"))
         self.choice.setCurrentText(decision)
+        self.choice.setAccessibleName(say("paper.opinion"))
         self.notes = Note(notes, say("paper.notes"))
+        self.notes.setAccessibleName(say("paper.notes"))
         save = button(say("word.save"), self._save_opinion, "", "save")
         self.rest.addWidget(label(say("paper.opinion"), "heading"))
         self.rest.addWidget(label(say("paper.opinion_help"), "soft"))

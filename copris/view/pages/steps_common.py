@@ -5,7 +5,7 @@ from PyQt6.QtWidgets import QInputDialog, QVBoxLayout, QWidget
 from ...model.words import say
 from ...viewmodel import paper_vm
 from ..paper_card import badges
-from ..widgets import Flow, label, page_of
+from ..widgets import Flow, label, name_fields, page_of
 
 
 class Step(QWidget):
@@ -27,6 +27,7 @@ class Step(QWidget):
         self.parts = []  # what to draw again when the review changes
         vm.changed.connect(self._changed)
         self.build()
+        name_fields(self)
 
     def build(self):
         """Put the parts of the step on the page."""
@@ -69,7 +70,7 @@ def paper_head(paper, authors=6):
     """
     return (
         label(paper["title"], "heading"),
-        label(paper_vm.authors(paper, authors)),
+        label(paper_vm.authors(paper, authors), "names"),
         label(paper_vm.byline(paper), "soft"),
     )
 

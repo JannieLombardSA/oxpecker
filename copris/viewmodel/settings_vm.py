@@ -7,7 +7,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from .. import __version__
-from ..model import websites
+from ..model import faults, websites
 from ..model.system import WINDOWS
 from ..model.words import count, say
 
@@ -124,14 +124,21 @@ class SettingsViewModel(QObject):
             return count("filing.failed", failed)
         return say("filing.undone")
 
+    @property
+    def faults(self):
+        """Return the record of what went wrong, or None if it is empty."""
+        file = faults.file_of(self.app.store.data)
+        return file if file.exists() and file.stat().st_size else None
+
     def save(self, **values):
-        """Save the settings of the page.
+        """Save some of the settings.
 
         Arguments:
         values -- the settings by name
         """
         self.app.store.save_settings(**values)
-        websites.trust(values["trusted"])
+        if "trusted" in values:
+            websites.trust(values["trusted"])
         self.app.try_again()
         self.app.told.emit(say("settings.saved"))
 

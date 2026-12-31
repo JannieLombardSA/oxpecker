@@ -466,6 +466,7 @@ class Connected(unittest.TestCase):
         self.assertEqual(picture[1:4], b"PNG")
         self.assertFalse(self.use("go_to_page", page="settings")[1])
         self.assertEqual(self.w.here, "settings")
+        self.w.settings("assistant")
         text, _ = self.use("look", picture=False)
         self.assertNotIn("top-secret-key", text)
         self.assertNotIn(say("link.on"), text)  # its own permissions
@@ -476,6 +477,10 @@ class Connected(unittest.TestCase):
             )
             self.settle(200)
             self.w.grab().save(f"{SHOTS}/60-link.png")
+        words = say("settings.part.search")
+        self.assertFalse(self.use("press", item=self.item(words))[1])
+        text, _ = self.use("look", picture=False)
+        self.assertNotIn("top-secret-key", text)
         email = next(
             i
             for i, (one, _) in enumerate(self.w.hands.items, 1)

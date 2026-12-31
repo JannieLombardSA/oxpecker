@@ -158,7 +158,7 @@ class GuidedViewModel(QObject):
         """
         self.id = number
         self.data = self.store.load(number)
-        self.tried, self.undo_keys = [], []
+        self.tried, self.undo_keys = self.store.tried(number), []
         self.reload()
 
     def reload(self):
@@ -428,6 +428,7 @@ class GuidedViewModel(QObject):
             "used": "",
         }
         self.tried = papers
+        self.store.keep_tried(self.id, papers)
         self.save(tries=self.data["tries"] + [entry])
         self.note("search tried", f"{entry['n']} | {about['query']}")
         self.searched.emit(entry)
@@ -449,13 +450,33 @@ class GuidedViewModel(QObject):
         elif not one["n"]:
             advice = say("guided.search.nothing")
         elif one["lost"]:
-            titles = "; ".join(one["lost"])
-            advice = say("guided.search.lost", titles=titles)
+            advice = self._about_lost(one)
         else:
             advice = say("guided.search.all_found") if one["known"] else ""
             good = True
         usable = one["n"] and not one["too_many"] and not one["partly"]
+        if usable and not self.tried:
+            advice += "\n" + say("guided.search.again")
         return advice, good, bool(usable and self.tried)
+
+    @staticmethod
+    def _about_lost(one):
+        """Say what to do about known papers that were not found.
+
+        Arguments:
+        one -- the search
+
+        Returns:
+        The advice. More words can only help for a paper on the subject. One
+        about something else can't be found, and that is no fault.
+        """
+        near, far = guided.on_subject(one["lost"], one["must"])
+        parts = []
+        if near:
+            parts.append(say("guided.search.lost", titles="; ".join(near)))
+        if far:
+            parts.append(say("guided.search.lost_far", titles="; ".join(far)))
+        return "\n".join(parts)
 
     @staticmethod
     def in_words(one):
@@ -491,6 +512,7 @@ class GuidedViewModel(QObject):
         )
         self.note("search used", say("guided.log.used", query=last["query"]))
         self.tried = []
+        self.store.keep_tried(self.id, [])
         self.reload()
         return True
 
@@ -706,8 +728,8 @@ class GuidedViewModel(QObject):
         key -- the paper's key
         choice -- guided.KEEP, OUT or UNSURE
         """
+        self.undo_keys.append(key)  # first, as the page looks at it
         self._decide(key, first=choice)
-        self.undo_keys.append(key)
 
     def undo(self):
         """Take back the last decision of the first sort."""

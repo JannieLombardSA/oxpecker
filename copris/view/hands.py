@@ -12,7 +12,9 @@ from PyQt6.QtCore import QBuffer, QEvent, QPoint, QPointF, Qt, QTimer
 from PyQt6.QtGui import (
     QContextMenuEvent,
     QKeyEvent,
+    QKeySequence,
     QMouseEvent,
+    QShortcut,
     QTextCursor,
     QTextDocumentFragment,
 )
@@ -137,6 +139,11 @@ class Hands:
         """
         try:
             self.actions[ticket.tool](ticket, **ticket.args)
+        except RuntimeError:  # Qt removed the item after the last list
+            ticket.refuse(
+                "The page changed after the last list. Look again and use "
+                "the new numbers."
+            )
         except Exception as e:  # an assistant must always get an answer
             ticket.refuse(f"{e}. Look again and use the new numbers.")
 
@@ -624,6 +631,8 @@ class Hands:
         target = QApplication.focusWidget()
         if not target or target.window() is not top:
             target = top.focusWidget() or top
+        if not target.isVisible():
+            target = top  # it is on a page that is not shown
         self._check(target)
         presses = code in _PRESSES
         words = ""
@@ -639,6 +648,13 @@ class Hands:
             if len(key) == 1:
                 letter = key
             QApplication.instance().setActiveWindow(top)
+            wanted = QKeySequence(key)
+            types = isinstance(target, FIELDS) and not held
+            for one in () if types else top.findChildren(QShortcut):
+                there = one.parentWidget() and one.parentWidget().isVisible()
+                if there and one.isEnabled() and one.key() == wanted:
+                    one.activated.emit()
+                    return
             self._send(target, code, letter, held)
 
         self._with_leave(ticket, words, go_on)

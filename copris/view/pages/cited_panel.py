@@ -4,7 +4,6 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QMenu,
     QMessageBox,
-    QPushButton,
     QVBoxLayout,
 )
 
@@ -17,6 +16,7 @@ from ..widgets import (
     Card,
     Chips,
     Flow,
+    MenuButton,
     Page,
     badge,
     button,
@@ -81,7 +81,7 @@ class CitedCard(Card):
         state -- its State
         """
         steps = action_buttons(self, self.vm.app, self.nav, paper, state)
-        add = QPushButton(say("cited.add"))
+        add = MenuButton(say("cited.add"))
         menu = QMenu(add)
         menu.aboutToShow.connect(lambda: self._fill(menu, paper))
         add.setMenu(menu)

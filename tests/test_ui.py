@@ -5,6 +5,7 @@ Set COPRIS_SHOTS to a folder to get a picture of every page.
 
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -27,10 +28,15 @@ from PyQt6.QtGui import QImage, QPainter
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
     QApplication,
+    QComboBox,
     QFileDialog,
     QLabel,
+    QLineEdit,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
+    QSpinBox,
+    QWidget,
 )
 
 from copris.model import (
@@ -43,6 +49,7 @@ from copris.model import (
     references,
     update,
 )
+from copris.model.guided import KEEP
 from copris.model.net import NetError
 from copris.model.review import paper_key
 from copris.model.sources import Sources
@@ -60,13 +67,14 @@ from copris.view.pages.source_form import SourceForm
 from copris.view.pages.steps_chart import ChartForm
 from copris.view.pages.string_form import StringForm
 from copris.view.paper_card import PaperCard, PaperStrip
-from copris.view.widgets import Answer, Card
+from copris.view.widgets import Answer, Card, Fold
 from copris.viewmodel import paper_vm
 from copris.viewmodel.app_vm import AppViewModel
 from copris.viewmodel.attempt_vm import BACK, GOOD
 from copris.viewmodel.guided_vm import GuidedViewModel
 from copris.viewmodel.summary_vm import SummaryViewModel
 
+CTRL = Qt.KeyboardModifier.ControlModifier
 SHOTS = os.environ.get("COPRIS_SHOTS", "")
 PAGES = [
     """<h2>Diet selection of black rhinos in a semi-arid reserve</h2>
@@ -1457,6 +1465,137 @@ class Windows(unittest.TestCase):
         self.assertEqual(roles.pop(wrong), "answer_wrong")
         self.assertEqual(roles.pop(right), "answer_right")
         self.assertEqual(set(roles.values()), {"answer"})
+
+    # Buttons of which the words say everything
+    CLEAR = {
+        *("", "Add", "Add note", "All", "All my reviews", "All projects"),
+        *("Back", "Cancel", "Choose…", "Copy the whole list", "Dark"),
+        *("Correct the details", "Go to my library", "Light", "My library"),
+        *("Next step", "Open", "Open the Academy", "Save", "Search", "Start"),
+        *("I will, after two weeks", "Someone else", "Stop"),
+        *("General", "Files", "Searching", "AI assistant", "About"),
+        *("Papers", "Notes", "Go on", "Save and continue later"),
+    }
+
+    def _nothing_unexplained(self):
+        """Check that buttons and fields say what they are for."""
+        bare = {"answer", "title", "group", "step"}
+        for one in self.w.findChildren(QPushButton):
+            words = re.sub(r" \(\d+\)$", "", one.text())
+            idea = (
+                one.property("role") in {*bare, "chip"} and words[-1:] != "…"
+            )
+            if one.isVisible() and not one.toolTip() and not idea:
+                known = words in self.CLEAR or words.startswith("Copy (")
+                self.assertTrue(known, words)
+        kinds = (QLineEdit, QComboBox, QSpinBox, QPlainTextEdit)
+        for one in self.w.findChildren(kinds):
+            if one.isVisible() and not isinstance(one.parentWidget(), kinds):
+                self.assertTrue(one.accessibleName(), one)
+
+    def _starts_at_the_left(self, page):
+        """Return where the title of a page starts, in pixels."""
+        title = next(
+            x
+            for x in page.findChildren(QLabel)
+            if x.property("role") == "title" and x.isVisible()
+        )
+        return title.mapTo(self.w, title.rect().topLeft()).x()
+
+    def test_every_page_is_alike(self):
+        """Pages start at one place, and explain what is on them."""
+        self.w.resize(1700, 900)
+        starts = set()
+        for name in self.w.buttons:
+            self.w.go(name)
+            self.settle()
+            self._nothing_unexplained()
+            starts.add(self._starts_at_the_left(self.w.pages[name]))
+        self.assertEqual(len(starts), 1, starts)
+        for part in ("general", "files", "search", "assistant", "about"):
+            self.w.settings(part)
+            self.settle()
+            self._nothing_unexplained()
+
+    def test_a_row_is_even(self):
+        """Buttons, fields and lists in a row stand on one middle."""
+        find, (shut, *_) = self.w.pages["find"], self.search()
+        find.findChildren(Fold)[0].toggle()
+        self.settle()
+        for a, b in ((find.topic, find.go), (find.year, find.depth)):
+            tops = [x.mapTo(find, x.rect().topLeft()).y() for x in (a, b)]
+            self.assertEqual((tops[0], a.height()), (tops[1], b.height()))
+        self.app.keep(shut.paper)
+        self.w.go("library")
+        self.settle()
+        library = self.w.pages["library"]
+        middles = {
+            x.geometry().center().y()
+            for x in library.sorting.findChildren(QWidget)
+            if x.parentWidget() is library.sorting
+        }
+        self.assertLessEqual(max(middles) - min(middles), 1)
+
+    def test_keys(self):
+        """The keyboard goes to the pages, and back."""
+        QTest.keyClick(self.w, Qt.Key.Key_5, CTRL)
+        self.assertEqual(self.w.here, "projects")
+        QTest.keyClick(self.w, Qt.Key.Key_2, CTRL)
+        self.assertEqual(self.w.here, "find")
+        self.w.open_paper(self.search()[0].paper)
+        self.assertTrue(self.w.buttons["find"].isChecked())
+        alt = Qt.KeyboardModifier.AltModifier
+        QTest.keyClick(self.w, Qt.Key.Key_Left, alt)
+        self.assertEqual(self.w.here, "find")
+
+    def test_a_fault_does_not_close_the_app(self):
+        """What goes wrong is written down without the words of a paper."""
+        try:
+            raise ValueError(" ".join(["the", "title", "of", "a", "paper"]))
+        except ValueError:
+            self.w.fault(*sys.exc_info())
+        self.assertIn("goes on", self.w.said.text())
+        text = (self.app.store.data / "faults.txt").read_text("utf-8")
+        self.assertIn("test_a_fault_does_not_close_the_app", text)
+        self.assertNotIn("the title of a paper", text)
+        self.w.settings("about")
+        self.assertTrue(self.w.pages["settings"].record.isVisible())
+
+    def test_full_text_is_checked_after_a_download(self):
+        """The check is done again once the PDF is there."""
+        paper = next(
+            c.paper for c in self.search() if c.paper["title"] == TITLES[0][0]
+        )
+        self.w.open_paper(paper)
+        state = self.app.state
+        self.wait(lambda: state(paper).report)
+        self.assertNotEqual(state(paper).report.text_scope, "full text")
+        page = self.w.pages["paper"]
+        page.trust.itemAt(page.trust.count() - 1).widget().switch.click()
+        self.app.download(paper)
+        self.wait(lambda: state(paper).report.text_scope == "full text")
+        checks = page.trust.itemAt(page.trust.count() - 1).widget()
+        self.assertFalse(checks.inside.isHidden())  # as it was left
+
+    def test_a_tried_search_is_kept(self):
+        """A search can be used after the app was closed, and sorted."""
+        self.zenodo = True
+        vm = self.w.guided
+        vm.create("Rhino food")
+        vm.answer({**vm.answers, "who": "black rhino"})
+        vm.save(known=[{"title": "Fire in grassland", "doi": ""}])
+        self.assertTrue(vm.try_search("black rhino, Diceros bicornis", ""))
+        self.wait(lambda: vm.data["tries"])
+        self.assertIn("step 3", vm.latest()[0])  # it is about something else
+        again = GuidedViewModel(self.app)
+        again.open(vm.id)
+        self.assertTrue(again.latest()[2])
+        self.assertTrue(again.use_search())
+        self.assertEqual(again.store.tried(vm.id), [])
+        shown = []
+        again.changed.connect(lambda: shown.append(bool(again.undo_keys)))
+        again.sort(again.records[0]["key"], KEEP)
+        self.assertEqual(shown, [True])  # Undo works from the first one
 
     def _until_laid_out(self, page):
         """Wait until every answer has its final height, at most a second."""

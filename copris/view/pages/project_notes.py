@@ -8,7 +8,6 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QInputDialog,
     QMenu,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -16,7 +15,16 @@ from PyQt6.QtWidgets import (
 from ...model.words import count, say
 from ...viewmodel.projects_vm import AI, MINE, PAPER
 from ...viewmodel.sections_vm import ALL
-from ..widgets import Card, Flow, Note, badge, button, label, rich_label
+from ..widgets import (
+    Card,
+    Flow,
+    MenuButton,
+    Note,
+    badge,
+    button,
+    label,
+    rich_label,
+)
 from .section_form import section_menu
 
 _TONES = {MINE: "", AI: "warn", PAPER: "soft"}
@@ -78,7 +86,7 @@ class NotesView(QWidget):
     # ---- all notes together ----
     def _export_button(self):
         """Return the button that saves notes as a document."""
-        out = QPushButton(say("cite.export"))
+        out = MenuButton(say("cite.export"))
         menu = QMenu(out)
         menu.addAction(say("cite.export_all"), lambda: self._export(ALL))
         if self.places.list:

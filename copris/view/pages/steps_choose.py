@@ -47,7 +47,9 @@ class SortCard(Card):
             buttons.append(button(words, lambda n=name: choose(n), role, sign))
         # The match is not shown here: a high number would pull the person
         # towards keeping the paper.
-        super().__init__(*paper_head(paper), label(text), Flow(*buttons))
+        # The buttons stand above the text: there they are at the same place
+        # for every paper, however long its summary is.
+        super().__init__(Flow(*buttons), *paper_head(paper), label(text))
 
 
 class SortStep(Step):
@@ -57,9 +59,9 @@ class SortStep(Step):
         """Put the parts of the step on the page."""
         rules = say("guided.sort.rules")
         self.box.addWidget(Fold(rules, rules, label(self.vm.data["include"])))
+        self.box.addWidget(label(say("guided.sort.keys"), "soft"))
         self.top = QVBoxLayout()
         self.box.addLayout(self.top)
-        self.box.addWidget(label(say("guided.sort.keys"), "soft"))
         self.now = self.shown = None
         for name, key, _ in CHOICES:
             QShortcut(

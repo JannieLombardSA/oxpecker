@@ -15,6 +15,7 @@ from ..model import (
     download,
     evidence,
     explain,
+    faults,
     feedback,
     filing,
     guided_report,
@@ -144,6 +145,14 @@ class AppViewModel(QObject):
         return Path(self.store.settings["folder"] or usual)
 
     # ---- one paper ----
+    def note_fault(self, kind, what, trace):
+        """Write down what went wrong in the app.
+
+        Arguments:
+        kind, what, trace -- as Python gives them
+        """
+        faults.note(kind, what, trace, self.store.data)
+
     def state(self, paper):
         """Return what a card needs to know.
 

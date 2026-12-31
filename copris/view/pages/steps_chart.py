@@ -139,10 +139,10 @@ class ChartForm(QDialog):
         page.box.addWidget(self.wrong)
         page.box.addStretch(1)
         buttons = row(
-            button(say("guided.form.save"), self._save, "main", "done"),
-            button(say("guided.form.part"), self.accept, "", "save"),
             button(say("guided.form.cancel"), self.reject),
             None,
+            button(say("guided.form.part"), self.accept, "", "save"),
+            button(say("guided.form.save"), self._save, "main", "done"),
         )
         buttons.setContentsMargins(18, 0, 18, 14)
         self.setLayout(column(page, buttons))

@@ -6,7 +6,7 @@ QLabel[role="title"] {{ font-size: {title}; font-weight: 600; }}
 QLabel[role="heading"] {{ font-size: {heading}; font-weight: 600; }}
 QLabel[role="reading"] {{ font-size: {reading}; }}
 QLabel[role="strong"] {{ font-weight: 600; }}
-QLabel[role="soft"] {{ color: {soft}; }}
+QLabel[role="soft"], QLabel[role="aside"] {{ color: {soft}; }}
 QLabel[role="warn"] {{ color: {warn}; }}
 QLabel[role="danger"] {{ color: {danger}; }}
 QLabel[role="good"] {{ color: {accent}; font-weight: 600; }}
@@ -16,7 +16,7 @@ QLabel[role="picture"] {{ background: {card}; border: 1px solid {line}; border-r
 
 #side {{ background: {side}; }}
 #side QLabel {{ color: {side_ink}; }}
-#side QPushButton {{ color: {side_ink}; background: transparent; border: none; text-align: left; padding: 12px 16px; border-radius: {radius}; }}
+#side QPushButton {{ color: {side_ink}; background: transparent; border: none; text-align: left; padding: 10px 16px; border-radius: {radius}; }}
 #side QPushButton:hover {{ background: {side_on}; }}
 #side QPushButton:checked {{ background: {side_on}; font-weight: 600; }}
 #side QPushButton:focus {{ border: 2px solid {side_ink}; }}
@@ -33,7 +33,6 @@ QPushButton[role="group"]:hover {{ color: {accent}; }}
 QPushButton[role="more"] {{ font-weight: 600; padding: 8px 12px; }}
 QPushButton[role="more"]::menu-indicator {{ image: none; width: 0; }}
 QFrame[role="mine"] {{ background: {tint}; border: none; border-radius: {radius}; }}
-QLineEdit[role="ask"] {{ padding: 11px; }}
 QFrame[role="bar"] {{ background: {card}; border-top: 1px solid {line}; }}
 QFrame[role="message"] {{ background: {side}; border: none; border-radius: {radius}; }}
 QFrame[role="message"] QLabel {{ color: {side_ink}; }}
@@ -46,18 +45,20 @@ QLabel[role="badge_warn"] {{ background: {warn_tint}; color: {warn}; border-radi
 QLabel[role="badge_danger"] {{ background: {danger}; color: {card}; border-radius: 9px; padding: 2px 10px; font-weight: 600; }}
 QLabel[role="badge_soft"] {{ background: {page}; color: {soft}; border-radius: 9px; padding: 2px 10px; }}
 
-QPushButton {{ background: {card}; color: {ink}; border: 1px solid {line}; border-radius: {radius}; padding: 8px 14px; }}
+/* Buttons, fields and lists have one height, so a row of them is even. */
+QPushButton {{ background: {card}; color: {ink}; border: 1px solid {line}; border-radius: {radius}; padding: 7px 14px; min-height: {control}; }}
 QPushButton:hover {{ border-color: {accent}; }}
-QPushButton:focus {{ border: 2px solid {accent}; padding: 7px 13px; }}
+QPushButton:focus {{ border: 2px solid {accent}; padding: 6px 13px; }}
 QPushButton:disabled {{ color: {soft}; background: {page}; }}
 QPushButton[role="main"] {{ background: {accent}; color: {on_accent}; border-color: {accent}; font-weight: 600; }}
 QPushButton[role="main"]:hover {{ background: {accent_dark}; }}
 QPushButton[role="main"]:disabled {{ background: {line}; color: {soft}; border-color: {line}; }}
-QPushButton[role="big"] {{ font-size: {heading}; padding: 14px 24px; }}
 QPushButton[role="link"] {{ background: transparent; border: none; color: {accent}; padding: 6px 4px; text-align: left; text-decoration: underline; }}
-QPushButton[role="link"]:focus {{ border: 1px solid {accent}; }}
-QPushButton[role="title"] {{ background: transparent; border: none; color: {ink}; font-size: {heading}; font-weight: 600; text-align: left; padding: 0; }}
-QPushButton[role="chip"] {{ border-radius: 15px; padding: 5px 14px; }}
+QPushButton[role="link"]:focus {{ border: 1px solid {accent}; padding: 5px 3px; }}
+QPushButton[role="link"]:disabled {{ color: {soft}; text-decoration: none; }}
+QPushButton[role="title"] {{ background: transparent; border: none; color: {ink}; font-size: {heading}; font-weight: 600; text-align: left; padding: 0; min-height: 0; }}
+QPushButton[role="chip"] {{ border-radius: 15px; padding: 4px 14px; }}
+QPushButton[role="chip"]:focus {{ padding: 3px 13px; }}
 QPushButton[role="chip"]:checked {{ background: {accent}; color: {on_accent}; border-color: {accent}; }}
 QPushButton[role="answer"], QPushButton[role="answer_right"], QPushButton[role="answer_wrong"] {{ padding: 0; text-align: left; }}
 QPushButton[role="answer_right"] {{ background: {tint}; border: 2px solid {accent}; }}
@@ -65,28 +66,43 @@ QPushButton[role="answer_wrong"] {{ background: {danger_tint}; border: 2px solid
 QPushButton[role="step"] {{ background: transparent; border: none; text-align: left; padding: 8px 10px; }}
 QPushButton[role="step"]:checked {{ background: {tint}; font-weight: 600; }}
 QPushButton[role="step"]:disabled {{ background: transparent; }}
+QPushButton[opens="menu"] {{ padding-right: 32px; }}
+QPushButton[opens="menu"]:focus {{ padding-right: 31px; }}
+QPushButton[opens="menu"]::menu-indicator {{ image: url("{pictures}/down.svg"); subcontrol-origin: border; subcontrol-position: center right; right: 11px; width: 13px; height: 13px; }}
+QMenu {{ background: {card}; color: {ink}; border: 1px solid {line}; border-radius: {radius}; padding: 6px; }}
+QMenu::item {{ padding: 8px 28px 8px 12px; border-radius: 6px; background: transparent; }}
+QMenu::item:selected {{ background: {tint}; color: {ink}; }}
+QMenu::item:disabled {{ color: {soft}; }}
+QMenu::separator {{ height: 1px; background: {line}; margin: 6px 8px; }}
 
-QLineEdit, QPlainTextEdit, QTextEdit[role="writing"], QSpinBox, QComboBox {{ background: {card}; color: {ink}; border: 1px solid {line}; border-radius: {radius}; padding: 8px; selection-background-color: {accent}; selection-color: {on_accent}; }}
-QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus {{ border: 2px solid {accent}; padding: 7px; }}
-QLineEdit[role="big"] {{ font-size: {heading}; padding: 12px; }}
+QLineEdit, QPlainTextEdit, QTextEdit[role="writing"], QSpinBox, QComboBox {{ background: {card}; color: {ink}; border: 1px solid {line}; border-radius: {radius}; padding: 7px 10px; selection-background-color: {accent}; selection-color: {on_accent}; }}
+QLineEdit, QSpinBox, QComboBox {{ min-height: {control}; }}
+QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus {{ border: 2px solid {accent}; padding: 6px 9px; }}
+QSpinBox {{ max-height: {control}; }}
+QSpinBox QLineEdit, QSpinBox QLineEdit:focus {{ border: none; padding: 0; min-height: 0; background: transparent; }}
+QLineEdit:disabled, QPlainTextEdit:disabled, QSpinBox:disabled, QComboBox:disabled {{ color: {soft}; background: {page}; }}
 QComboBox QAbstractItemView {{ background: {card}; color: {ink}; selection-background-color: {tint}; selection-color: {ink}; }}
 QProgressBar {{ background: {line}; border: none; border-radius: 4px; max-height: 8px; min-height: 8px; }}
 QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
+/* In every dialog the main button is the last one, at the right. */
+QDialogButtonBox {{ button-layout: 3; }}
+QDialogButtonBox QPushButton:default {{ background: {accent}; color: {on_accent}; border-color: {accent}; font-weight: 600; }}
 QScrollArea, QSplitter {{ border: none; }}
 PrintedPages {{ background: {line}; border: none; }}
-QToolTip {{ background: {side}; color: {side_ink}; border: none; padding: 6px; }}
+QToolTip {{ background: {side}; color: {side_ink}; border: 1px solid {side_on}; padding: 8px 10px; }}
 QCheckBox {{ spacing: 8px; }}
 QCheckBox::indicator, QRadioButton::indicator {{ width: 18px; height: 18px; background: {card}; border: 2px solid {soft}; border-radius: 4px; }}
 QRadioButton::indicator {{ border-radius: 11px; }}
 QCheckBox::indicator:hover, QRadioButton::indicator:hover {{ border-color: {accent}; }}
 QCheckBox::indicator:checked {{ background: {accent}; border-color: {accent}; image: url("{pictures}/tick.svg"); }}
 QRadioButton::indicator:checked {{ background: {accent}; border-color: {accent}; }}
+QCheckBox:disabled, QRadioButton:disabled {{ color: {soft}; }}
 QCheckBox:focus, QRadioButton:focus {{ text-decoration: underline; }}
 
-QComboBox {{ padding-right: 28px; min-height: 20px; }}
+QComboBox, QComboBox:focus {{ padding-right: 28px; }}
 QComboBox::drop-down {{ border: none; width: 26px; }}
 QComboBox::down-arrow {{ image: url("{pictures}/down.svg"); width: 14px; height: 14px; }}
-QSpinBox {{ padding-right: 28px; min-height: 20px; min-width: 60px; }}
+QSpinBox, QSpinBox:focus {{ padding-right: 28px; min-width: 60px; }}
 QSpinBox::up-button, QSpinBox::down-button {{ border: none; background: transparent; width: 24px; }}
 QSpinBox::up-arrow {{ image: url("{pictures}/up.svg"); width: 12px; height: 12px; }}
 QSpinBox::down-arrow {{ image: url("{pictures}/down.svg"); width: 12px; height: 12px; }}

@@ -7,7 +7,6 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QMenu,
     QMessageBox,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -17,6 +16,7 @@ from ..prose import prose
 from ..widgets import (
     Card,
     Flow,
+    MenuButton,
     Meter,
     Page,
     button,
@@ -47,7 +47,7 @@ class TalkPanel(QWidget):
         self.page.box.addLayout(self.list)
         self.page.box.addStretch(1)
         self.question = QLineEdit(placeholderText=say("talk.hint"))
-        self.question.setProperty("role", "ask")
+        self.question.setAccessibleName(say("talk.hint"))
         self.send = button(say("talk.send"), self._send, "main")
         self.question.returnPressed.connect(self._send)
         bar = QFrame()
@@ -142,7 +142,7 @@ class TalkPanel(QWidget):
         for small in entry.get("small", []):
             card.box.addWidget(label(small, "soft"))
         if points or entry.get("said") or entry.get("terms"):
-            add = QPushButton(say("project.add"))
+            add = MenuButton(say("project.add"))
             add.setMenu(QMenu(add))
             add.menu().aboutToShow.connect(
                 lambda: self._fill_menu(add.menu(), entry)
@@ -183,7 +183,9 @@ class TalkPanel(QWidget):
     def _replied(self):
         """Show the answer, and be ready for the next question."""
         self._show_latest()
-        self.question.setFocus()
+        # An answer can come while the person is busy on another page.
+        if self.question.isVisible():
+            self.question.setFocus()
 
     # ---- keeping it ----
     def _copy(self, entry):

@@ -13,6 +13,7 @@ from ...viewmodel.find_vm import FILTERS, FindViewModel
 from ..paper_card import PaperCard
 from ..widgets import (
     SHOW,
+    Card,
     Cards,
     Chips,
     Flow,
@@ -23,6 +24,7 @@ from ..widgets import (
     empty,
     label,
     more_button,
+    named,
     row,
 )
 from .string_form import StringForm
@@ -43,7 +45,7 @@ class FindPage(Page):
         self.vm, self.shown = FindViewModel(app), SHOW
         self.own_words = False  # True once the person changed the words
         self.topic = QLineEdit(placeholderText=say("find.hint"))
-        self.topic.setProperty("role", "big")
+        self.topic.setAccessibleName(say("find.title"))
         self.topic.setClearButtonEnabled(True)
         self.go = button(say("find.button"), self.search, "main", "find")
         self.filters = Chips([(n, say(f"find.{n}")) for n in FILTERS], "all")
@@ -81,17 +83,17 @@ class FindPage(Page):
         return Fold(
             say("find.options"),
             say("find.options"),
-            label(say("find.author"), "strong"),
-            self.by,
-            label(say("find.must"), "strong"),
-            self.must,
-            label(say("find.must_help"), "soft"),
-            label(say("find.side"), "strong"),
-            self.side,
-            label(say("find.side_help"), "soft"),
-            row(button(say("string.button"), self._string, "", "file"), None),
-            row(label(say("find.year")), self.year, None),
-            row(label(say("find.many")), self.depth, None),
+            Card(
+                named(say("find.author"), self.by),
+                named(say("find.must"), self.must, say("find.must_help")),
+                named(say("find.side"), self.side, say("find.side_help")),
+                row(
+                    named(say("find.year"), self.year),
+                    named(say("find.many"), self.depth),
+                    None,
+                ),
+                Flow(button(say("string.button"), self._string, "", "file")),
+            ),
         )
 
     def _start(self):

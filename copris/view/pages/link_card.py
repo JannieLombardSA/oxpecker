@@ -98,7 +98,11 @@ class LinkCard(Card):
     def refresh(self):
         """Show how things stand."""
         shown = [(self.on, self.vm.is_on), (self.full, self.vm.full_chosen)]
-        shown += [(b, self.vm.is_chosen(n)) for n, b in self.ticks.items()]
+        # Full control includes the others, so they are shown as ticked too.
+        shown += [
+            (b, self.vm.full_chosen or self.vm.is_chosen(n))
+            for n, b in self.ticks.items()
+        ]
         for box, on in shown:
             box.blockSignals(True)  # only show it, do not change it
             box.setChecked(on)

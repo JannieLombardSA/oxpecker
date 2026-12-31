@@ -2,6 +2,37 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.12.0
+
+### Added
+
+- A record of faults. If something goes wrong in the app, it stays open, says so, and writes down where it happened (Settings, About). The record holds nothing about papers and is never sent.
+- Keyboard shortcuts for every page, for going back and for closing the app. They are listed in Settings, General.
+- An explanation on every button of which the words do not say everything, and a name on every field for screen readers.
+
+### Changed
+
+- Settings are divided into five parts: General, Files, Searching, AI assistant and About.
+- Every page starts at the same place at the left. Buttons, fields and lists have one height, and stand on one line.
+- Menus follow the light or dark look. In dialogs the main button is always the last one.
+- Projects and documents have headings, and forms are grouped in cards.
+- While papers are sorted in a review, the three buttons stand above the summary, so they stay in one place.
+- The choice of reference style on the Write page stands above the sources.
+- In a list of papers only what can be read or downloaded has a green button.
+- Headings in easy reading are smaller, and the number of places is shown when words are searched for.
+
+### Fixed
+
+- In a guided review, the button *Use this search* was gone after the app was closed. The search is now kept until it is used.
+- The advice about known papers that a search did not find now tells apart papers on the subject and papers about something else.
+- Common words such as "especially" from the question are no longer used as search words.
+- *Undo* did not work after the first decision in a review.
+- After a download, the checks are done again with the full text, and opened checks stay open.
+- An empty reader page was drawn with large gaps.
+- Species names between stars in an answer are shown in italics.
+- Volume and issue numbers no longer start with a zero in the reference list.
+- With full control, the permissions of an assistant are shown as ticked.
+
 ## 1.11.2
 
 ### Fixed

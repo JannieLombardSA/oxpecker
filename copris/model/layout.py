@@ -972,6 +972,9 @@ def _tidied(blocks):
         b.text = word.sub(lambda m: lost.get(m[0], m[0]), b.text)
         b.html = word.sub(lambda m: lost.get(m[0], m[0]), b.html)
         b.html = b.html.replace(" <sup>", "<sup>")
+        # "( <i>p</i> = 0.001) , and" -> "(<i>p</i> = 0.001), and"
+        b.html = re.sub(r"\(\s+(?=\S)", "(", b.html)
+        b.html = re.sub(r"(?<=\S)\s+(?=[,;)])", "", b.html)
         # "m<sup>2</sup>": without marks this must be "m2", not "m 2"
         for m in re.finditer(r"(\w+)<sup>([^<]+)</sup>", b.html):
             b.text = b.text.replace(f"{m[1]} {m[2]}", m[1] + m[2])

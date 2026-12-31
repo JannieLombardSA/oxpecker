@@ -9,7 +9,6 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QMenu,
     QMessageBox,
-    QPushButton,
     QVBoxLayout,
     QWidget,
 )
@@ -23,6 +22,7 @@ from ..widgets import (
     Card,
     Chips,
     Flow,
+    MenuButton,
     Page,
     button,
     clear,
@@ -53,6 +53,7 @@ class LibraryPage(QWidget):
         self.stale = True
         self.search = QLineEdit(placeholderText=say("library.hint"))
         self.search.setClearButtonEnabled(True)
+        self.search.setAccessibleName(say("library.hint"))
         names = ("all", "pdf", "no_pdf", "warned")
         self.filters = Chips([(n, say(f"library.{n}")) for n in names], "all")
         self.tools = Flow(
@@ -63,7 +64,7 @@ class LibraryPage(QWidget):
                 say("places.open_pdfs"),
                 lambda: open_folder(app.folder),
                 "",
-                "library",
+                "project",
             ),
         )
         self.ways = QComboBox()
@@ -118,12 +119,12 @@ class LibraryPage(QWidget):
         )
         self.bar = QFrame()
         self.bar.setProperty("role", "bar")
-        self.move = QPushButton(say("library.move"))
+        self.move = MenuButton(say("library.move"))
         self.move.setMenu(QMenu(self))
         self.move.menu().aboutToShow.connect(
             lambda: self._fill_moves(self.move.menu())
         )
-        self.project = QPushButton(say("project.add"))
+        self.project = MenuButton(say("project.add"))
         self.project.setMenu(QMenu(self))
         self.project.menu().aboutToShow.connect(self._fill_menu)
         self.bar.setLayout(

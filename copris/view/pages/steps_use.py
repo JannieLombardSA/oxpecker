@@ -144,10 +144,12 @@ class JudgeForm(QDialog):
         save = button(say("guided.form.save"), self._save, "main", "done")
         part = button(say("guided.form.part"), self.accept, "", "save")
         leave = button(say("guided.form.cancel"), self.reject)
-        page.box.addLayout(row(save, part, leave, None))
+        buttons = row(leave, None, part, save)
+        buttons.setContentsMargins(18, 0, 18, 14)
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
         box.addWidget(page)
+        box.addLayout(buttons)  # always in sight, also in a long form
 
     def _item(self, item, old):
         """Return one of the seven questions.
