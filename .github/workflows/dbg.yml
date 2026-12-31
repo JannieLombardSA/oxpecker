@@ -1,0 +1,15 @@
+name: dbg
+on: {push: {branches: ["try/**"]}}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    env: {LANG: C.UTF-8, DEBIAN_FRONTEND: noninteractive}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          apt-get update -q >/dev/null; apt-get install -yq --no-install-recommends python3 python3-pyqt6 python3-pyqt6.qtpdf python3-pyqt6.qtwebengine python3-pyqt6.qtwebchannel python3-pyqt6.qtqml citation-style-language-styles citation-style-language-locales poppler-utils qt6-svg-plugins fonts-noto-core >/dev/null
+          df -h /dev/shm; echo "=== plain"; python3 dbg.py 2>&1 | tail -40
+          echo "=== copied elsewhere"; cp -r . /opt/c; cd /opt/c; python3 dbg.py 2>&1 | tail -40
+          echo "=== noshm"; QTWEBENGINE_CHROMIUM_FLAGS="--disable-dev-shm-usage" python3 dbg.py 2>&1 | tail -30
+          echo "=== nogpu"; QTWEBENGINE_CHROMIUM_FLAGS="--disable-gpu" python3 dbg.py 2>&1 | tail -30
