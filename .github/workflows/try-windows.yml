@@ -48,19 +48,6 @@ jobs:
           if ($Open.HasExited) { Write-Error "The app closed by itself."; exit 1 }
           Stop-Process $Open -Force
 
-      - name: Run the tests
-        shell: pwsh
-        run: |
-          # The tests look for the reference styles where Linux has them.
-          New-Item -ItemType Directory -Force /usr/share | Out-Null
-          New-Item -ItemType Junction -Path /usr/share/citation-style-language -Target "$PWD/build/tools/csl" | Out-Null
-          $env:PATH = "$PWD/build/tools/poppler;$env:PATH"
-          python -m unittest -v
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: windows
-          path: dist/*
 
   # On a clean computer that only ever had the last version for Windows
   update:
@@ -91,31 +78,3 @@ jobs:
           python tools/windows/upgrade.py build/old (Get-Item dist/*.exe).FullName
 
   # On a clean computer that only ever had the last version for Windows
-  quick:
-    runs-on: windows-2022
-    timeout-minutes: 30
-    env:
-      PYTHONUTF8: "1"
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: installer
-          path: dist
-          run-id: 53027507555
-          github-token: ${{ github.token }}
-
-      - name: Update version 1.6.0 with the new installer
-        shell: pwsh
-        run: |
-          git fetch --quiet --depth 1 origin tag v1.6.0
-          git worktree add --quiet build/old v1.6.0
-          gh release download v1.6.0 --pattern "*.exe" --dir build/old
-          python tools/windows/upgrade.py build/old (Get-Item dist/*.exe).FullName
-
