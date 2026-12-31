@@ -163,6 +163,10 @@ class Lookup(unittest.TestCase):
         self.assertEqual(cited.verdict(one, paper), cited.CERTAIN)
         late = {**paper, "year": 1971}
         self.assertEqual(cited.verdict(one, late), cited.LIKELY)
+        exact = {**late, "title": GODDARD["title"][0]}
+        self.assertEqual(cited.verdict(one, exact), cited.CERTAIN)
+        old = {**exact, "year": 1965}
+        self.assertEqual(cited.verdict(one, old), cited.LIKELY)
         other = {**paper, "title": "The social life of elephants in Tsavo"}
         self.assertEqual(cited.verdict(one, other), cited.MISSING)
         short = {**paper, "title": "Food"}

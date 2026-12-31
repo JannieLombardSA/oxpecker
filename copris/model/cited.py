@@ -218,7 +218,8 @@ def _agrees(title, text):
         return 1
     pairs = SequenceMatcher(None, title, text, False).get_matching_blocks()
     # Pieces of one to three letters agree by chance.
-    return sum(p.size for p in pairs if p.size > 3) / len(title)
+    # Only a title that is there in one piece counts as the whole title.
+    return min(0.99, sum(p.size for p in pairs if p.size > 3) / len(title))
 
 
 def verdict(one, paper):
@@ -243,10 +244,14 @@ def verdict(one, paper):
     author = any(n and n in _letters(one.text) for n in names)
     # A very short title, such as "Ecology", is in many references.
     long_ = len(_letters(paper["title"])) > 14
-    if same >= SAME_TITLE and year in years and author and long_:
-        return CERTAIN
     near = any(abs(y - year) <= 1 for y in years)
-    if same >= NEAR_TITLE and (near or author):
+    if author and long_:
+        if same >= SAME_TITLE and year in years:
+            return CERTAIN
+        # Many papers are online a year before they are printed.
+        if same == 1 and near:
+            return CERTAIN
+    if same >= NEAR_TITLE and near or same >= SAME_TITLE and author:
         return LIKELY
     return MISSING
 
