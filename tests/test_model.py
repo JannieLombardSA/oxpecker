@@ -10,6 +10,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 from copris.model import (
+    ai_log,
     author,
     checker,
     course,
@@ -1254,6 +1255,46 @@ class Safe(unittest.TestCase):
             self.assertFalse(review.accepted(w), w)
 
 
+class AiRecord(unittest.TestCase):
+    """The record of what AI was used for."""
+
+    def test_older_library(self):
+        """What was kept before there was a record is taken over once."""
+        with tempfile.TemporaryDirectory() as folder:
+            s = Store(folder)
+            s.db.execute("DROP TABLE ai_uses")
+            s.save_summary("a", {"parts": {"about": []}, "when": "2026-12-30"})
+            s.save_talk(
+                "a",
+                [
+                    {"question": "By the model?", "said": "Yes"},
+                    {"question": "From the paper?", "points": [1], "near": 1},
+                    {"question": "Only a term", "terms": [1], "text": "x"},
+                ],
+            )
+            s.db.close()
+            for _ in range(2):  # opened again, nothing is added
+                s = Store(folder)
+                uses = s.ai.uses({"a": "A title"})
+                self.assertEqual(len(uses), 2)
+                s.db.close()
+        self.assertEqual({u[1] for u in uses}, {"A title"})
+        self.assertIn("By the model?", uses[0][4])
+
+    def test_only_these_papers(self):
+        """A review shows only the uses for its own papers."""
+        with tempfile.TemporaryDirectory() as folder:
+            s = Store(folder)
+            s.ai.add("a", "A title", ai_log.QUESTION, "qwen", "One\nline?")
+            s.ai.add("b", "Another", ai_log.COPIED, "qwen")
+            self.assertEqual(len(s.ai.uses()), 2)
+            (use,) = s.ai.uses({"a": ""})
+            self.assertEqual(
+                use[1:], ("A title", "Question answered", "qwen", "One line?")
+            )
+            s.db.close()
+
+
 class Library(unittest.TestCase):
     """What the app remembers."""
 
@@ -1697,11 +1738,20 @@ class Guided(unittest.TestCase):
         self.assertEqual((n["included"], n["why"]), (3, {"Wrong place": 6}))
         page = guided_report.report(d, records, s.read_log(self.id))
         self.assertIn("not a full systematic review", page)
+        self.assertIn("no AI was used for the papers", page)
+        log = [("2026", "assistant", "Claude | 10.1/a | first")] * 2
+        use = ("2026", "A title", "Question answered", "qwen3:4b", "Why <x>?")
+        page = guided_report.report(d, records, log, [use])
+        self.assertIn("(Claude) worked in this review", page)
+        self.assertIn("changed it 2 times", page)
+        self.assertIn("Why &lt;x&gt;?", page)
+        self.assertNotIn("no AI was used for the papers", page)
+        page = guided_report.report(d, records, s.read_log(self.id))
         self.assertIn("does not replace a second reviewer", page)
         self.assertIn("Bush &lt;clearing&gt;", page)
         with tempfile.TemporaryDirectory() as folder:
             guided_report.write_tables(folder, d, records, s.read_log(self.id))
-            self.assertEqual(len(list(Path(folder).iterdir())), 5)
+            self.assertEqual(len(list(Path(folder).iterdir())), 6)
             self.assertIn(
                 "'=40 %",
                 (Path(folder) / "papers-in-the-review.csv").read_text(

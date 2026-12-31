@@ -2,6 +2,7 @@
 
 import hashlib
 import random
+import time
 from pathlib import Path
 
 from PyQt6.QtCore import QObject, pyqtSignal
@@ -24,6 +25,7 @@ from ..model.store import now
 from ..model.words import say
 
 LAST = guided.STEPS[-1]
+HAND = 1.5  # seconds in which a change is the work of an assistant
 KINDS, MAP = guided.KINDS, guided.MAP
 DATABASES, OTHER = guided.DATABASES, guided.OTHER
 DOCUMENTS = review.DOCUMENTS
@@ -174,6 +176,19 @@ class GuidedViewModel(QObject):
         """
         self.data.update(values)
         self.store.save(self.id, self.data)
+        parts = [name for name in values if name not in ("where", "draft")]
+        if parts:
+            self._by_assistant(", ".join(parts))
+
+    def _by_assistant(self, what):
+        """Record that an assistant from outside did something, if it did.
+
+        Arguments:
+        what -- the parts of the review, or the paper, that it changed
+        """
+        who, when = self.app.hand
+        if who and time.monotonic() - when < HAND:
+            self.note(guided_report.ASSISTANT, f"{who} | {what}")
 
     def note(self, what, detail=""):
         """Write a line in the record of the review.
@@ -759,6 +774,7 @@ class GuidedViewModel(QObject):
         values -- the columns to set
         """
         self.store.decide(self.id, key, **values)
+        self._by_assistant(f"{key} | {', '.join(values)}")
         for r in self.records:
             if r["key"] == key:
                 self._update(r, values)
@@ -899,8 +915,13 @@ class GuidedViewModel(QObject):
 
     def report_html(self):
         """Return the whole report as HTML."""
-        log = self.store.read_log(self.id)
-        return guided_report.report(self.data, self.records, log)
+        log, uses = self.store.read_log(self.id), self.ai_uses()
+        return guided_report.report(self.data, self.records, log, uses)
+
+    def ai_uses(self):
+        """Return what the AI in the app was used for with these papers."""
+        titles = {r["key"]: r["paper"]["title"] for r in self.records}
+        return self.app.store.ai.uses(titles)
 
     def report_place(self):
         """Return the folder where the reports of this review belong."""
@@ -917,8 +938,10 @@ class GuidedViewModel(QObject):
         The Path of the new folder inside it, with the date and a version.
         """
         target = filing.dated(folder, [self.data["name"]])
-        log = self.store.read_log(self.id)
-        return guided_report.write_tables(target, self.data, self.records, log)
+        log, uses = self.store.read_log(self.id), self.ai_uses()
+        return guided_report.write_tables(
+            target, self.data, self.records, log, uses
+        )
 
 
 def zenodo_or_openalex(where):

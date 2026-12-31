@@ -4,7 +4,7 @@ import time
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..model import explain, projects
+from ..model import ai_log, explain, projects
 from ..model.review import paper_key
 from ..model.words import count, say
 from .answers import as_text, pack, unpack
@@ -119,6 +119,10 @@ class TalkViewModel(QObject):
         if not entry or entry.get("sent"):
             return
         entry["sent"] = True
+        if helper:
+            entry["by"] = helper.name
+            what = ai_log.EXPLAIN if "text" in entry else ai_log.QUESTION
+            self._record(what, entry, entry["question"])
         if "text" not in entry:
             before = [
                 (e["question"], self.as_text(e, False))
@@ -231,6 +235,41 @@ class TalkViewModel(QObject):
         parts.append(entry.get("said", ""))
         return "\n\n".join(p for p in parts if p)
 
+    def _record(self, what, entry, detail):
+        """Record that the model was used, or that its words were taken.
+
+        Arguments:
+        what -- a name from ai_log.py
+        entry -- the question
+        detail -- what was asked, or where the words went
+        """
+        title, by = self.summary.paper["title"], entry.get("by", "")
+        self.app.store.ai.add(self.key, title, what, by, detail)
+
+    @staticmethod
+    def _by_model(entry):
+        """Return True if the model wrote something in an answer.
+
+        Sentences of the paper and the app's own list of terms are not its
+        work.
+
+        Arguments:
+        entry -- the question with its answer
+        """
+        own = entry.get("points") and not entry.get("near")
+        return bool(own or entry.get("said"))
+
+    def copied(self, entry):
+        """Record a copy, and return what to tell the person.
+
+        Arguments:
+        entry -- the question with its answer
+        """
+        if not self._by_model(entry):
+            return say("summary.copied")
+        self._record(ai_log.COPIED, entry, entry["question"])
+        return say("ai.copied")
+
     def add_to(self, number, entry, section=""):
         """Put an answer in a project.
 
@@ -242,4 +281,7 @@ class TalkViewModel(QObject):
         kind = projects.PAPER if entry.get("near") else projects.AI
         text, paper = self.as_text(entry), self.summary.paper
         self.projects.add_note(kind, text, paper, 0, number, section)
+        if self._by_model(entry):
+            where = f"{entry['question']} ({say('ai.in_project')})"
+            self._record(ai_log.KEPT, entry, where)
         self.app.told.emit(say("talk.added"))

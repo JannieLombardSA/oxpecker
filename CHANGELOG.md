@@ -2,6 +2,19 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.14.0
+
+### Added
+
+- A record of the use of AI. The app records when its language model writes a summary, answers a question or explains words, for which paper and what was asked, and when its text is copied, put in a project or put in the notes on a paper.
+- The report of a review has a part *Use of artificial intelligence* with this record, also as a table (`use-of-ai.csv`). It says so if no AI was used.
+- If an assistant from outside the app, such as Claude or ChatGPT, changes a review, this is recorded and written in the report.
+- The record can be saved as a table in Settings, AI assistant, for work that has no review.
+
+### Changed
+
+- The panel beside a paper says that the use of AI is recorded, and so does the message after a copy.
+
 ## 1.13.0
 
 ### Added

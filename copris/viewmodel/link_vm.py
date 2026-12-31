@@ -6,6 +6,7 @@ what the person allows, then it is carried out, and it is always recorded.
 """
 
 import threading
+import time
 from dataclasses import dataclass, field
 
 from PyQt6.QtCore import QObject, pyqtSignal
@@ -247,6 +248,9 @@ class LinkViewModel(QObject):
             ticket.refuse(REFUSED.format(name=name))
             return
         self.used.emit(ticket.who)
+        if need in ("write", "use"):
+            # What changes now is the work of the assistant.
+            self.app.hand = (ticket.who, time.monotonic())
         self.record(ticket, "allowed")
         try:
             if ticket.tool == "copris_status":

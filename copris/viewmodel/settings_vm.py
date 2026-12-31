@@ -7,7 +7,7 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from .. import __version__
-from ..model import faults, websites
+from ..model import faults, guided_report, websites
 from ..model.system import WINDOWS
 from ..model.words import count, say
 
@@ -73,6 +73,35 @@ class SettingsViewModel(QObject):
             (say(f"places.{name}"), say(f"places.{name}_text"), str(folder))
             for name, folder in out
         ]
+
+    # ---- the use of AI ----
+    @property
+    def has_ai_record(self):
+        """Return True if AI was used for anything."""
+        return bool(self.app.store.ai.uses())
+
+    def ai_summary(self):
+        """Return how much is in the record of the use of AI, in words."""
+        n = len(self.app.store.ai.uses())
+        return count("ai.count", n) if n else say("ai.none")
+
+    def ai_place(self):
+        """Return where the record is saved unless the person says else."""
+        folder = self.app.export_place(["04_Exports"], [], "")
+        return str(Path(folder).parent / say("ai.file"))
+
+    def save_ai(self, path):
+        """Save the record of the use of AI as a table.
+
+        Arguments:
+        path -- the file
+
+        Returns:
+        A sentence that says where it is.
+        """
+        path = path if path.lower().endswith(".csv") else f"{path}.csv"
+        guided_report.write_uses(path, self.app.store.ai.uses())
+        return say("ai.saved", file=path)
 
     # ---- filing ----
     @property

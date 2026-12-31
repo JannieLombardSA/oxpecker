@@ -9,6 +9,9 @@ from .checker import short_authors
 from .evidence import PAGE, rich
 from .words import count, raw, say
 
+# What a line of the record is called if an assistant from outside did it
+ASSISTANT = "assistant"
+
 # The coloured cells are light, so their text is dark in every look.
 INK = "style='color:#2b2520'"
 
@@ -329,13 +332,65 @@ def checklist_html():
     )
 
 
-def report(data, records, log):
+def by_assistants(log):
+    """Say what assistants from outside, such as Claude, did in a review.
+
+    Arguments:
+    log -- its record, from GuidedStore.read_log()
+
+    Returns:
+    A list of sentences, one for each assistant. It is empty if a person did
+    everything.
+    """
+    # "Claude | 10.1234/ab | first" -> "Claude"
+    names = [
+        text.split(" | ")[0] for _, what, text in log if what == ASSISTANT
+    ]
+    return [
+        count("report.assistant", names.count(name), name=name)
+        for name in dict.fromkeys(names)
+    ]
+
+
+def ai_html(log, uses):
+    """Write for what artificial intelligence was used.
+
+    Arguments:
+    log -- the record of the review
+    uses -- the uses for its papers, from AiLog.uses()
+
+    Returns:
+    HTML. It also says so if there was none.
+    """
+    lines = by_assistants(log)
+    if uses:
+        lines.append(count("report.ai_uses", len(uses)))
+    if not lines:
+        lines.append(say("report.ai_none"))
+    lines.append(say("report.ai_limit"))
+    out = "".join(f"<p>{rich(line)}</p>" for line in lines)
+    if uses:
+        head = "".join(_cell(x) for x in raw("report.ai_columns"))
+        rows = "".join(
+            "<tr>" + "".join(f"<td>{rich(x)}</td>" for x in use) + "</tr>"
+            for use in uses
+        )
+        out += (
+            "<br><table width='100%' cellpadding='5' cellspacing='0' "
+            "border='1' "
+            f"style='border-collapse:collapse'><tr>{head}</tr>{rows}</table>"
+        )
+    return out
+
+
+def report(data, records, log, uses=()):
     """Write the whole review as one page.
 
     Arguments:
     data -- the content of the review
     records -- its records
     log -- its record, from GuidedStore.read_log()
+    uses -- what AI was used for, from AiLog.uses()
 
     Returns:
     HTML, ready to be printed to a PDF.
@@ -373,8 +428,12 @@ def report(data, records, log):
         ("rules", rich(data["include"])),
         (
             "methods",
-            "".join(f"<p>{rich(x)}</p>" for x in methods(data, records)),
+            "".join(
+                f"<p>{rich(x)}</p>"
+                for x in methods(data, records) + by_assistants(log)
+            ),
         ),
+        ("ai", ai_html(log, uses)),
         ("changes", rich("\n".join(changes)) or say("word.none")),
         ("flow", flow_html(guided.flow(data, records))),
         ("papers", _included(data, records)),
@@ -511,7 +570,17 @@ def _chart_table(data, records):
     return heading, rows
 
 
-def write_tables(folder, data, records, log):
+def write_uses(path, uses):
+    """Write for what artificial intelligence was used as a table.
+
+    Arguments:
+    path -- the .csv file
+    uses -- from AiLog.uses()
+    """
+    write_table(path, raw("report.ai_columns"), uses)
+
+
+def write_tables(folder, data, records, log, uses=()):
     """Write everything behind the report as separate files.
 
     Arguments:
@@ -519,6 +588,7 @@ def write_tables(folder, data, records, log):
     data -- the content of the review
     records -- its records
     log -- its record
+    uses -- what AI was used for, from AiLog.uses()
 
     Returns:
     The Path of the folder.
@@ -554,6 +624,7 @@ def write_tables(folder, data, records, log):
     make = _chart_table if guided.is_map(data) else _judge_table
     write_table(folder / names["papers"], *make(data, records))
     write_table(folder / names["log"], raw("report.log_columns"), log)
+    write_uses(folder / names["ai"], uses)
     papers = [r["paper"] for r in guided.included(records)]
     (folder / names["references"]).write_text(
         review.ris(papers), "utf-8", newline=""

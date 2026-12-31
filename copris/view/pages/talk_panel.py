@@ -195,7 +195,7 @@ class TalkPanel(QWidget):
         entry -- the question with its answer
         """
         QGuiApplication.clipboard().setText(self.vm.as_text(entry))
-        self.nav.tell(say("summary.copied"))
+        self.nav.tell(self.vm.copied(entry))
 
     def _fill_menu(self, menu, entry):
         """Offer the projects to put an answer in.

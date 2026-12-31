@@ -1,6 +1,7 @@
 {
 "app": {"name": "Copris", "tagline": "Find, check, read and review research papers"},
 "tips": {
+  "Save the record…": "Saves for which papers the AI in the app was used, and what for, as a table.",
   "Check": "Looks the paper up and shows whether it was retracted or has other problems.",
   "Choose a PDF…": "Checks a paper from the PDF that you have on this computer.",
   "Check a whole reference list…": "Checks every reference in a document, a PDF or a reference list.",
@@ -834,6 +835,23 @@
   "tip": "Tip: highlight anything you do not understand, right-click it, and choose Explain this.",
   "close": "Close the explanation"
 },
+"ai": {
+  "told": "What you use the AI for is recorded, and what you copy from it. The report of a review shows it.",
+  "copied": "Copied. This was written by AI, and the copy is recorded.",
+  "the_summary": "The summary",
+  "in_project": "put in a project",
+  "in_notes": "put in the notes on the paper",
+  "before": "from before the record began",
+  "what": {"summary": "Summary written", "question": "Question answered", "explain": "Words explained", "copied": "Text of the AI copied", "kept": "Text of the AI kept"},
+  "title": "Record of the use of AI",
+  "text": "Copris records when the language model in the app is used, for which paper, what was asked, and when its text is copied or kept. The record stays on this computer. It is part of the report of every review, and you can save it here for a supervisor or journal that asks how AI was used.",
+  "none": "No AI has been used yet.",
+  "count": {"one": "Used once.", "many": "{n} lines in the record."},
+  "save": "Save the record…",
+  "file": "use-of-ai.csv",
+  "table": "Tables (*.csv)",
+  "saved": "Saved in {file}."
+},
 "settings": {
   "title": "Settings",
   "part": {"general": "General", "files": "Files", "search": "Searching", "assistant": "AI assistant", "about": "About"},
@@ -869,7 +887,7 @@
 },
 "link": {
   "title": "Connect an AI assistant",
-  "text": "Claude or ChatGPT can look at Copris, read your library and work in the app for you. You decide what it may do, and you can stop it at any time. The app works fully without it.",
+  "text": "Claude or ChatGPT can look at Copris, read your library and work in the app for you. You decide what it may do, and you can stop it at any time. What it changes in a review is recorded and written in the report. The app works fully without it.",
   "warning": "What an assistant reads or sees in Copris is sent to its maker: Anthropic for Claude, OpenAI for ChatGPT. Do not allow it to read work that must stay confidential. Many journals and universities want to know when AI was used.",
   "on": "Let an assistant connect to Copris",
   "step_assistant": "1. Choose your assistant",
@@ -1163,6 +1181,12 @@
 },
 "report": {
   "made": "Made with Copris {version} from the record of this review.",
+  "ai": "Use of artificial intelligence",
+  "ai_columns": ["When", "Paper", "What", "Model", "Detail"],
+  "ai_none": "According to the record of the app, no AI was used for the papers in this review.",
+  "ai_uses": {"one": "The language model in the app was used once for a paper in this review. It chose no papers and judged none.", "many": "The language model in the app was used {n} times for papers in this review. It chose no papers and judged none."},
+  "ai_limit": "This record only holds what was done inside Copris. AI that was used outside the app must be added by hand.",
+  "assistant": {"one": "An AI assistant from outside the app ({name}) worked in this review, and changed it once. The full record shows where.", "many": "An AI assistant from outside the app ({name}) worked in this review, and changed it {n} times. The full record shows where."},
   "question": "Question",
   "rules": "Which papers were used",
   "methods": "How it was done",
@@ -1178,7 +1202,7 @@
   "standards": "Standards",
   "standards_text": "The steps follow the CEE Guidelines and Standards for Evidence Synthesis in Environmental Management, version 5.1. https://environmentalevidence.org/information-for-authors/\nThe flow diagram is adapted from PRISMA 2020 (Page et al. 2021, BMJ 372: n71), licence CC BY 4.0. https://www.prisma-statement.org/prisma-2020-flow-diagram\nTo publish the review, also fill in the ROSES form. https://environmentalevidence.org/roses/",
   "file": "review-report.pdf",
-  "files": {"searches": "searches.csv", "decisions": "every-decision.csv", "papers": "papers-in-the-review.csv", "log": "full-record.csv", "references": "references.ris"},
+  "files": {"searches": "searches.csv", "decisions": "every-decision.csv", "papers": "papers-in-the-review.csv", "log": "full-record.csv", "ai": "use-of-ai.csv", "references": "references.ris"},
   "search_columns": ["When", "Where", "Source", "Search words, file or method", "Papers", "Known papers found", "Used"],
   "decision_columns": ["Title", "Authors", "Year", "DOI", "Kind of document", "Found through", "First sort", "Reason in the first sort", "Second look", "After reading", "Reason after reading"],
   "log_columns": ["When", "What", "Detail"],

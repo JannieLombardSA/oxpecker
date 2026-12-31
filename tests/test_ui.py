@@ -709,9 +709,14 @@ class Windows(unittest.TestCase):
         review.go("judge")
         self.shot("31-judge")
         points = {i["key"]: "good" for i in raw("judge.items")}
+        self.app.hand = ("Claude", time.monotonic())
         first = guided.included(vm.records)[0]["key"]
         vm.judge(first, {"overall": "strong"}, {"result": "more browsing"})
         self.assertFalse(guided.judged(guided.included(vm.records)[0]))
+        self.app.hand = ("Claude", time.monotonic() - 60)  # a person again
+        vm.judge(first, {"overall": "strong"}, {"result": "more browsing"})
+        self.assertIn("(Claude) worked in this review", vm.report_html())
+        self.assertIn("changed it once", vm.report_html())
         for r in guided.included(vm.records):
             vm.judge(
                 r["key"],
@@ -876,6 +881,18 @@ class Windows(unittest.TestCase):
         self.assertIn("qwen3:4b", self.words(talk))
         talk.vm.ask("And why is that?")
         self.wait(lambda: len(talk.vm.entries) == 2)
+        # It is all recorded, and the person was told so.
+        self.assertTrue(reader.panel.told.isVisible())
+        talk._copy(talk.vm.entries[0])
+        reader.panel.summary._copy()
+        what = [u[2] for u in self.app.store.ai.uses()]
+        self.assertEqual(what.count(say("ai.what.summary")), 1)
+        self.assertEqual(what.count(say("ai.what.question")), 2)
+        self.assertEqual(what.count(say("ai.what.copied")), 2)
+        self.assertEqual(self.w.said.text(), say("ai.copied"))
+        self.assertEqual(
+            {u[3] for u in self.app.store.ai.uses()}, {"qwen3:4b"}
+        )
         self.assertIn("Can I use this or not?", Handler.asked[-1])
         self.shot("34-ask-answers")
         self.w.resize(640, 800)

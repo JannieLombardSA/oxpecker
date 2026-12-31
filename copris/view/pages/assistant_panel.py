@@ -3,7 +3,7 @@
 from PyQt6.QtWidgets import QStackedWidget, QWidget
 
 from ...model.words import say
-from ..widgets import Chips, column, row
+from ..widgets import Chips, column, label, row
 from .cited_panel import CitedPanel
 from .summary_panel import SummaryPanel
 from .talk_panel import TalkPanel
@@ -37,9 +37,12 @@ class AssistantPanel(QWidget):
         self.stack.addWidget(self.cited)
         top = row(self.tabs, None)
         top.setContentsMargins(18, 0, 12, 0)
-        whole = column(top, self.stack)
+        # Always in sight, so nobody can use the AI without knowing this.
+        self.told = label(say("ai.told"), "aside")
+        self.told.setContentsMargins(18, 0, 12, 0)
+        whole = column(top, self.told, self.stack)
         whole.setContentsMargins(0, 0, 0, 0)
-        whole.setStretch(1, 1)
+        whole.setStretch(2, 1)
         self.setLayout(whole)
         self.tabs.changed.connect(self._show)
 
@@ -50,6 +53,7 @@ class AssistantPanel(QWidget):
         name -- SUMMARY, ASK or CITED
         """
         self.stack.setCurrentIndex((SUMMARY, ASK, CITED).index(name))
+        self.told.setVisible(name != CITED)  # references need no AI
         if name == ASK:
             self.talk.question.setFocus()
         self.start()

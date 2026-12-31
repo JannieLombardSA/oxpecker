@@ -147,7 +147,7 @@ class SummaryPanel(Page):
     def _copy(self):
         """Copy the summary, to paste it elsewhere."""
         QGuiApplication.clipboard().setText(self.vm.as_text())
-        self.nav.tell(say("summary.copied"))
+        self.nav.tell(self.vm.copied())
 
     def _fill_menu(self):
         """Offer the projects to put this summary in."""

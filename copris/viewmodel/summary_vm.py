@@ -8,7 +8,7 @@ from datetime import date
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from ..model import projects, summary
+from ..model import ai_log, projects, summary
 from ..model.review import paper_key
 from ..model.system import WINDOWS
 from ..model.words import count, say
@@ -134,6 +134,7 @@ class SummaryViewModel(QObject):
             self.begun = True
             self.by = self.helper.name
             self.when = date.today().isoformat()
+            self._record(ai_log.SUMMARY)
             self.app.summarise(
                 self.path, self.helper, self.found, self._left, self.afresh
             )
@@ -293,6 +294,23 @@ class SummaryViewModel(QObject):
                 lines.append(as_text(parts[part]))
         return "\n".join(lines)
 
+    def _record(self, what, detail=""):
+        """Record that the model was used, or that its words were taken.
+
+        Arguments:
+        what -- a name from ai_log.py
+        detail -- where the words went, or an empty text
+        """
+        key, title = paper_key(self.paper), self.paper["title"]
+        self.app.store.ai.add(key, title, what, self.by, detail)
+
+    def copied(self):
+        """Record a copy, and return what to tell the person."""
+        if not self._is_plain:
+            return say("summary.copied")
+        self._record(ai_log.COPIED, say("ai.the_summary"))
+        return say("ai.copied")
+
     def add_to(self, number, section=""):
         """Put the summary in a project.
 
@@ -304,6 +322,8 @@ class SummaryViewModel(QObject):
         self.projects.add_note(
             kind, self.as_text(), self.paper, 0, number, section
         )
+        if self._is_plain:
+            self._record(ai_log.KEPT, say("ai.in_project"))
         self.app.told.emit(say("project.summary_saved"))
 
     def add_to_notes(self):
@@ -313,4 +333,6 @@ class SummaryViewModel(QObject):
         own = dict(entry.judgement) if entry else {}
         own["notes"] = f"{own.get('notes', '')}\n\n{self.as_text()}".strip()
         self.app.store.save_judgement(key, own)
+        if self._is_plain:
+            self._record(ai_log.KEPT, say("ai.in_notes"))
         self.app.told.emit(say("summary.saved"))

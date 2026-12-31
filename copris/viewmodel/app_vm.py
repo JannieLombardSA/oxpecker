@@ -120,6 +120,7 @@ class AppViewModel(QObject):
         websites.trust(self.store.settings["trusted"])
         self.models = self.store.data / "models"
         self.link_folder = None  # the usual place (tests replace it)
+        self.hand = ("", 0.0)  # the assistant that used the app, and when
         self.engine = None  # the app's own model, once it was needed
         self.package = None  # an update that was downloaded
         self.theirs = None  # a model in Ollama; False if there is none

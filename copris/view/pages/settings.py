@@ -2,7 +2,13 @@
 
 from PyQt6.QtCore import Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import QCheckBox, QFileDialog, QLineEdit, QWidget
+from PyQt6.QtWidgets import (
+    QCheckBox,
+    QFileDialog,
+    QLineEdit,
+    QMessageBox,
+    QWidget,
+)
 
 from ...model.words import raw, say
 from ...viewmodel.settings_vm import SettingsViewModel
@@ -45,7 +51,7 @@ class SettingsPage(Page):
             "general": self._general,
             "files": self._files,
             "search": self._searching,
-            "assistant": lambda: [self.link],
+            "assistant": lambda: [self._ai_record(), self.link],
             "about": self._about,
         }
         self.parts = {}
@@ -209,6 +215,31 @@ class SettingsPage(Page):
         )
         return card
 
+    def _ai_record(self):
+        """Return the card about the record of the use of AI."""
+        self.ai_count = label(self.vm.ai_summary(), "strong")
+        self.ai_saved = label("", "good")
+        self.ai_save = button(say("ai.save"), self._save_ai, "", "download")
+        return Card(
+            label(say("ai.title"), "heading"),
+            label(say("ai.text")),
+            self.ai_count,
+            Flow(self.ai_save),
+            self.ai_saved,
+        )
+
+    def _save_ai(self):
+        """Save the record of the use of AI as a table."""
+        path, _ = QFileDialog.getSaveFileName(
+            self, say("ai.title"), self.vm.ai_place(), say("ai.table")
+        )
+        if not path:
+            return
+        try:
+            self.ai_saved.setText(self.vm.save_ai(path))
+        except OSError as e:
+            QMessageBox.warning(self, say("app.name"), str(e))
+
     def _filing(self):
         """Return the card about how files are named and where they stand."""
         self.filed = label("", "good")
@@ -296,6 +327,8 @@ class SettingsPage(Page):
         """Show what can change on other pages."""
         self.cited.setChecked(self.vm.values["look_up_cited"])
         self.link.refresh()
+        self.ai_count.setText(self.vm.ai_summary())
+        self.ai_save.setEnabled(self.vm.has_ai_record)
         self.record.setVisible(bool(self.vm.faults))
         self.none.setVisible(not self.vm.faults)
 

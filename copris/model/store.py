@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
+from .ai_log import AiLog
 from .findings import Finding, Level, Report
 from .review import paper_key
 from .system import home_folder
@@ -78,6 +79,7 @@ class Store:
         self.settings_file = config / "settings.json"
         self.db = sqlite3.connect(data / "library.db")
         self._prepare()
+        self.ai = AiLog(self.db)
         self.settings = dict(DEFAULTS)
         try:
             text = self.settings_file.read_text("utf-8")
