@@ -14,12 +14,13 @@ from PyQt6.QtWidgets import (
 from ...model.words import say
 from ...viewmodel import paper_vm
 from ...viewmodel.course_vm import CourseViewModel
+from ..place import Place
 from ..widgets import Card, Flow, Page, button, clear, label, row
 
 DOCUMENTS = "*.docx *.odt *.pdf *.bib *.ris *.txt"
 
 
-class HomePage(Page):
+class HomePage(Place, Page):
     """Four cards. Each one says what it is for in one sentence."""
 
     def __init__(self, app, nav):

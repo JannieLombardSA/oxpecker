@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import QVBoxLayout, QWidget
 
 from ...model.words import say
 from ...viewmodel.browser_vm import BrowserViewModel
+from ..place import Place
 from ..widgets import Flow, Meter, button, label, set_role
 
 
@@ -61,7 +62,7 @@ def _guarded(kind, vm, blocked):
     return Guarded
 
 
-class BrowserPage(QWidget):
+class BrowserPage(Place, QWidget):
     """One web page, with a line that says what to do."""
 
     def __init__(self, app, nav):
@@ -88,19 +89,48 @@ class BrowserPage(QWidget):
             "read",
         )
         self.site = label("", "soft")
-        self.back = button(say("browser.back"), self._back, "", "back")
         self.again = button(say("browser.again"), self._again)
         self.mine = button(say("browser.mine"), self._mine, "link", "web")
         self.box = QVBoxLayout(self)
         self.box.setContentsMargins(20, 10, 20, 14)
         self.box.addWidget(self.title)
         self.box.addWidget(self.help)
-        self.box.addLayout(
-            Flow(self.read, self.back, self.again, self.mine, self.site)
-        )
+        self.box.addLayout(Flow(self.read, self.again, self.mine, self.site))
         self.box.addWidget(self.message)
         self.box.addWidget(self.meter)
         app.in_browser.connect(self._result)
+
+    # ---- for the bars at the top ----
+    def spot(self):
+        """Return the web page that was opened."""
+        paper = self.vm.paper
+        return (self.vm.start_of(paper), paper) if paper else (None, None)
+
+    def go_to(self, load):
+        """Open a web page again.
+
+        Arguments:
+        load -- the paper dictionary it belongs to
+
+        Returns:
+        False if it can't be opened.
+        """
+        return bool(load) and (load is self.vm.paper or not self.open(load))
+
+    def path(self):
+        """Return what the web page is about."""
+        return [(self.vm.paper["title"], None)] if self.vm.paper else []
+
+    def can(self):
+        """Return the ways back and forward between web pages."""
+        if not self.web:
+            return {}
+        past, out = self.web.history(), {}
+        if past.canGoBack():
+            out["in_back"] = self.web.back
+        if past.canGoForward():
+            out["in_forward"] = self.web.forward
+        return out
 
     # ---- opening ----
     def _load(self):
@@ -205,10 +235,6 @@ class BrowserPage(QWidget):
             self.web.page().deleteLater()  # before its profile
             self.web.deleteLater()
             self.web = None
-
-    def _back(self):
-        """Go back to the web page before this one."""
-        self.web.back()
 
     def _again(self):
         """Go to the page of the paper again."""

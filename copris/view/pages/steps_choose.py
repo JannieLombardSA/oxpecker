@@ -76,6 +76,10 @@ class SortStep(Step):
         """Return the bar above the paper: every paper starts at its top."""
         return self.shown, False
 
+    def can(self):
+        """Return Undo, for the toolbar, if there is a choice to undo."""
+        return {"undo": self.vm.undo} if self.vm.undo_keys else {}
+
     def _choose(self, choice):
         """Save the decision about the paper that is shown.
 

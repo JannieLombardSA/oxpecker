@@ -667,6 +667,16 @@ class Docs(unittest.TestCase):
         self.assertEqual(got.version, "99.0.0")
         self.assertEqual(got.notes, "### Added\n\n- A.")
         self.assertEqual(len(got.checksum), 64)
+        self.assertEqual(got.size, len(b"package"))
+
+    def test_update_far(self):
+        """What apt says about its progress is understood."""
+        for line, percent in (
+            ("pmstatus:copris:40.0000:Installing copris", 40),
+            ("pmstatus:libc6:amd64:66.6667:Preparing", 66),
+            ("Reading package lists...", 0),
+        ):
+            self.assertEqual(update._percent(line), percent)
 
     def test_ollama_choice(self):
         """A good model of a fitting size is chosen, tiny ones never."""

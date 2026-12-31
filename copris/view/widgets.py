@@ -148,6 +148,21 @@ def label(text, role="", wide=False):
     return out
 
 
+def notes_label():
+    """Make a text for notes with headings and lists, written as Markdown.
+
+    Returns:
+    A QLabel. Lists have real dots, and are not stretched to both sides.
+    """
+    out = Text()
+    out.setProperty("role", "notes")
+    out.setTextFormat(Qt.TextFormat.MarkdownText)
+    out.setWordWrap(True)
+    out.setMaximumWidth(theme.LINE + 160)
+    out.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    return out
+
+
 def rich_label(html):
     """Make a piece of text with bold words and links.
 

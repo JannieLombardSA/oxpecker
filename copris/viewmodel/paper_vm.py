@@ -289,6 +289,16 @@ class PaperViewModel(QObject):
         return self.app.evidence_html(self.state.report)
 
     # ---- the person's own ----
+    @property
+    def key(self):
+        """Return the key of the paper that is shown."""
+        return paper_key(self.paper)
+
+    @property
+    def is_known(self):
+        """Return True if the app keeps something about the paper."""
+        return self.app.store.entry(self.key) is not None
+
     def opinion(self):
         """Return the person's own decision and notes."""
         entry = self.app.store.entry(paper_key(self.paper))

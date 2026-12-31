@@ -14,7 +14,6 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QMenu,
     QMessageBox,
-    QSplitter,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -25,8 +24,10 @@ from ...viewmodel import light_vm
 from ...viewmodel.write_vm import WriteViewModel, office
 from ..editor_view import EditorView
 from ..light_view import LightView
-from ..removing import delete
+from ..place import Place
+from ..removing import DeleteForm, carry_out, delete
 from ..second_screen import SecondScreen
+from ..split import Split
 from ..widgets import (
     Card,
     Flow,
@@ -42,6 +43,7 @@ from ..widgets import (
 )
 from .write_panel import WritePanel
 
+SETTLE = 120  # milliseconds for the last letters to reach the editor
 LAST_SAVE = 20000  # milliseconds to wait for the editor when the app closes
 SHARES = (68, 32)  # percent of the room for the text and for the panel
 
@@ -177,7 +179,7 @@ class Documents(Page):
         delete(self, self.vm.removal(path))
 
 
-class WritePage(QWidget):
+class WritePage(Place, QWidget):
     """Either the list of documents, or the one that is open."""
 
     def __init__(self, app, nav):
@@ -201,11 +203,8 @@ class WritePage(QWidget):
         self.editors.addWidget(self.light)
         self.panel = WritePanel(self.vm)
         self._make_bar()
-        self.split = QSplitter(Qt.Orientation.Horizontal)
-        self.split.addWidget(self.editors)
-        self.split.addWidget(self.panel)
+        self.split = Split(self.editors, self.panel)
         self.split.setStretchFactor(0, 1)
-        self.split.setCollapsible(0, False)
         self.desk = QWidget()  # everything that goes to a second screen
         self.desk.setObjectName("page")
         self.desk.setLayout(column(self.bar, self.split))
@@ -250,29 +249,40 @@ class WritePage(QWidget):
             one.setMenu(menu)
         self.beside = button(say("write.beside_hide"), self._toggle)
         self.leave = button("", self._switch)
-        self.shut = button(say("write.close"), self.close_document)
+        self.find = QLineEdit(placeholderText=say("write.find_text"))
+        self.find.setAccessibleName(say("write.find_text"))
+        self.find.setMaximumWidth(220)
+        self.find.returnPressed.connect(
+            lambda: self.editor.find(self.find.text())
+        )
+        self.titles = QWidget()  # only on another screen: there is no path
+        self.titles.setLayout(row(self.name, self.state))
+        self.titles.layout().setContentsMargins(0, 0, 0, 0)
         self.bar = QWidget()
         self.bar.setLayout(
             column(
-                row(self.name, self.state),
+                self.titles,
                 Flow(
                     self.beside,
                     self.insert,
                     self.output,
                     self.leave,
-                    self.shut,
+                    self.find,
                 ),
             )
         )
         self.bar.layout().setContentsMargins(0, 0, 0, 0)
         self.bar.layout().setSpacing(6)
+        self.keys = []  # for another screen, where the toolbar is not
         for keys, action in (
             (QKeySequence.StandardKey.Save, self.vm.save),
             (QKeySequence.StandardKey.Print, self.save_pdf),
+            (QKeySequence.StandardKey.Find, self.find.setFocus),
         ):
-            short = QShortcut(keys, self.bar.parentWidget() or self.bar)
+            short = QShortcut(keys, self.bar)
             short.setContext(Qt.ShortcutContext.WindowShortcut)
             short.activated.connect(action)
+            self.keys.append(short)
 
     def _connect(self):
         """Connect the editor, the panel and the view-model."""
@@ -326,6 +336,84 @@ class WritePage(QWidget):
         if self._saved():
             self._choose_editor(to_light)
             self._show(self.vm.data)
+
+    # ---- for the bars at the top ----
+    def spot(self):
+        """Return the document that is open."""
+        path = str(self.vm.path) if self.vm.is_open else None
+        return path, path
+
+    def go_to(self, load):
+        """Open a document again, or the list.
+
+        Arguments:
+        load -- its path, or None for the list
+
+        Returns:
+        False if the file is gone.
+        """
+        if self.spot()[0] == load:
+            return True
+        if load and not Path(load).is_file():
+            return False
+        if self.vm.is_open:
+            self.close_document()
+        if load and not self.vm.is_open:
+            self.open(load)
+        return True
+
+    def path(self):
+        """Return the name of the document."""
+        return [(self.vm.name, None)] if self.vm.is_open else []
+
+    def can(self):
+        """Return what can be done with the document."""
+        if not self.vm.is_open:
+            return {}
+        return {
+            "undo": lambda: self.editor.edit("undo"),
+            "redo": lambda: self.editor.edit("redo"),
+            "edit": self.editor.edit,
+            "print": self.save_pdf,
+            "delete": self._delete,
+            "find": self.find.setFocus,
+        }
+
+    def _delete(self):
+        """Delete the open document, if the person agrees."""
+        path = self.vm.path
+        if self._saved() and DeleteForm.agrees(self, self.vm.removal(path)):
+            self.close_document()
+            carry_out(self, self.vm.removal(path))
+
+    def saved_state(self):
+        """Return whether it is saved, with the words and pages."""
+        return self.vm.state() if self.vm.is_open else ""
+
+    def keep(self):
+        """Save the document."""
+        if self.vm.is_open:
+            self.vm.save()
+
+    def start_new(self):
+        """Start another document, for the menu."""
+        if self._put_away():
+            self.new()
+
+    def choose_other(self):
+        """Open another document, for the menu."""
+        if self._put_away():
+            self.choose()
+
+    def _put_away(self):
+        """Close the open document.
+
+        Returns:
+        False if the person wants to stay in it.
+        """
+        if self.vm.is_open:
+            self.close_document()
+        return not self.vm.is_open
 
     # ---- the list of documents ----
     def refresh(self):
@@ -419,8 +507,10 @@ class WritePage(QWidget):
         self.loop = QEventLoop()
         QTimer.singleShot(LAST_SAVE, self.loop.quit)
         self.answered = False
-        self.editor.has_changes(self._typed)
-        self.loop.exec()  # the last letters may not be reported yet
+        # Keys and questions reach the editor by different ways. On a busy
+        # computer a question at once can overtake the last letters.
+        QTimer.singleShot(SETTLE, lambda: self.editor.has_changes(self._typed))
+        self.loop.exec()
         if not (vm.dirty or vm.saving):
             self.loop = None
             return self.answered
@@ -776,6 +866,9 @@ class WritePage(QWidget):
         """Offer what is possible with the screens there are."""
         out = self.screens.is_out
         self.away.setVisible(out)
+        self.titles.setVisible(out)
+        for short in self.keys:
+            short.setEnabled(out)
         self.leave.setVisible(out or bool(self.screens.other()))
         self.leave.setText(
             say("write.screen_back" if out else "write.screen_out")

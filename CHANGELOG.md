@@ -2,6 +2,42 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.17.0
+
+### In short
+
+- The same menu and toolbar on every page, with Back, Forward, Save, Undo, Print and Delete always in the same place.
+- The dark look is lighter, and scroll bars are wide and easy to see.
+- An update shows its size and how far it is, and says at which step something went wrong.
+- Only one copy of Copris runs at a time.
+
+### Added
+
+- A menu bar with *File*, *Edit*, *View*, *Go*, *Tools* and *Help*. Every command of the toolbar is also in a menu, with its key.
+- One toolbar for all pages. A command that cannot be used on a page turns grey and keeps its place. In a narrow window the toolbar shows icons only.
+- The path under the toolbar shows where you are, for example *Academy, The scoping review, Lesson 3*. Each part of it can be clicked.
+- *Forward*, next to *Back*. Both also remember what was open in a page, such as a project, a step of a review or a document.
+- *Save* works on every page, and the line under the toolbar says whether everything is saved.
+- *Undo* and *Redo* for text fields, documents, papers that were taken out of the library and choices in a guided review.
+- *Help* (F1) explains the page that is open and lists the keys.
+- The search box *Find in the text* on the Write page.
+- The size of an update, a bar that shows the progress of the download and of the installation, and *Show all changes*.
+
+### Changed
+
+- The dark look is much less dark. Texts in both looks have a contrast of at least 4.5 to 1, and scroll bars of at least 3 to 1.
+- Release notes start with a short summary and are shown as formatted text.
+- The border of a side panel follows the mouse at once. The panel and the paper beside it get their new size when the mouse is let go, so that a long paper no longer holds the border back.
+- The separate *Back*, *Close* and *Save* buttons on the pages were removed, because the toolbar has them.
+- What is typed in *Settings*, and your own opinion of a paper, is saved when you leave the page.
+
+### Fixed
+
+- Copris could be started more than once, so that two copies used the same library. A second start now shows the window that is already open. After a crash, Copris starts normally.
+- On a very busy computer, letters typed in the last moment before a document was closed could be missed.
+- An update that failed did not say whether the download, the password or the installation was the cause.
+- Release notes were shown with the signs of their markup.
+
 ## 1.16.0
 
 ### Added

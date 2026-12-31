@@ -208,6 +208,25 @@ class LightView(QWidget):
             lambda: self.refused.emit(say("light.only_full"))
         )
 
+    def edit(self, what):
+        """Undo, redo, cut, copy, paste, or choose everything.
+
+        Arguments:
+        what -- "undo", "redo", "cut", "copy", "paste" or "all"
+        """
+        self.box.setFocus()
+        getattr(self.box, "selectAll" if what == "all" else what)()
+
+    def find(self, text):
+        """Show the next place with some words, from the top after the last.
+
+        Arguments:
+        text -- the words
+        """
+        if text and not self.box.find(text):
+            self.box.moveCursor(QTextCursor.MoveOperation.Start)
+            self.box.find(text)
+
     @property
     def web(self):
         """Return the text box, as the other editor returns its page."""

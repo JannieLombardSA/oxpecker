@@ -13,9 +13,11 @@ def _open_window():
     from PyQt6.QtWidgets import QApplication
 
     from .model import faults, moving
+    from .model.system import home_folder
     from .model.words import say
     from .view import theme
     from .view.main_window import MainWindow
+    from .view.single import Single
     from .viewmodel.app_vm import (
         AppViewModel,
         documents_folder,
@@ -33,6 +35,9 @@ def _open_window():
     app.setDesktopFileName("copris")
     picture = theme.ROOT / "resources" / "copris.svg"
     app.setWindowIcon(QIcon(str(picture)))
+    single = Single(home_folder("XDG_CONFIG_HOME", ".config"))
+    if not single.may_start():
+        return  # the window that is open came to the front
     moving.bring_over(documents_folder())
     if TEST in sys.argv or NEW_TEST in sys.argv:
         logic = open_test_library(NEW_TEST in sys.argv)
@@ -40,11 +45,14 @@ def _open_window():
         logic = AppViewModel()
     theme.apply(app, logic.store.settings["look"])
     window = MainWindow(logic)
+    window.leaving.connect(single.give_up)
+    single.called.connect(window.come_forward)
     record = faults.watch(logic.store.data)
     sys.excepthook = window.fault  # or Qt would close the app at once
     window.showMaximized()
     code = app.exec()
     record.close()
+    single.give_up()
     sys.exit(code)
 
 

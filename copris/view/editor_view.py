@@ -9,8 +9,17 @@ import base64
 import json
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, Qt, QTimer, QUrl, pyqtSignal, pyqtSlot
-from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from PyQt6.QtCore import (
+    QEvent,
+    QObject,
+    Qt,
+    QTimer,
+    QUrl,
+    pyqtSignal,
+    pyqtSlot,
+)
+from PyQt6.QtGui import QKeyEvent
+from PyQt6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
 from ..model.words import say
 from . import theme
@@ -403,6 +412,41 @@ class EditorView(QWidget):
             done(well)
 
         self._call("prepare", answer=ready)
+
+    def edit(self, what):
+        """Undo, redo, cut, copy, paste, or choose everything.
+
+        Arguments:
+        what -- "undo", "redo", "cut", "copy", "paste" or "all"
+        """
+        page = self.web.focusProxy() if self.web else None
+        if not page:
+            return
+        self.web.setFocus()
+        keys = Qt.Key
+        key, shift = {
+            "undo": (keys.Key_Z, False),
+            "redo": (keys.Key_Z, True),
+            "cut": (keys.Key_X, False),
+            "copy": (keys.Key_C, False),
+            "paste": (keys.Key_V, False),
+            "all": (keys.Key_A, False),
+        }[what]
+        # The editor keeps its own list of changes, and only listens to keys.
+        with_keys = Qt.KeyboardModifier.ControlModifier
+        if shift:
+            with_keys |= Qt.KeyboardModifier.ShiftModifier
+        for kind in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+            QApplication.postEvent(page, QKeyEvent(kind, key, with_keys))
+
+    def find(self, text):
+        """Show the next place with some words.
+
+        Arguments:
+        text -- the words, or an empty text to stop
+        """
+        if self.web:
+            self.web.page().findText(text)
 
     def show_look(self):
         """Use the colours of the app."""

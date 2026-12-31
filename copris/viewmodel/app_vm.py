@@ -99,6 +99,7 @@ class AppViewModel(QObject):
     laid_out = pyqtSignal(str, list, object)  # PDF, blocks, folder
     words_read = pyqtSignal(str, list)  # PDF, the words of each page
     update_found = pyqtSignal(object, bool)  # a Release or None, was asked
+    update_step = pyqtSignal(str, int, int)  # step, done, of how much
     update_ready = pyqtSignal()  # installed; the app can start again
     update_problem = pyqtSignal()  # looking or installing did not work
     judged = pyqtSignal(object, object, str)  # ticket, Feedback, problem
@@ -969,18 +970,34 @@ class AppViewModel(QObject):
         release -- the Release
         """
 
-        def work(_job):
+        def work(job):
             """Do it, and yield when it is done.
 
             Arguments:
-            _job -- the running Job, which is not needed
+            job -- the running Job, which passes on how far it is
 
             Returns:
-            A generator of True.
+            A generator of (step, done, of).
             """
-            self.package = update.fetch(release)
-            update.install(self.package)
-            yield True
+
+            def tell(step, done=0, of=0):
+                """Say how far it is.
+
+                Arguments:
+                step -- one of the names in "update.steps"
+                done, of -- how much of how much
+                """
+                job.step.emit((step, done, of))
+
+            tell("download", 0, release.size)
+            self.package = update.fetch(
+                release, lambda done, of: tell("download", done, of)
+            )
+            tell("password")
+            update.install(
+                self.package, lambda percent: tell("install", percent, 100)
+            )
+            yield "ready", 1, 1
 
         def over(well):
             """Let the page say so if it did not work.
@@ -991,9 +1008,18 @@ class AppViewModel(QObject):
             if not well:
                 self.update_problem.emit()
 
-        self.jobs.start(
-            "update", work, lambda _: self.update_ready.emit(), over
-        )
+        def show(step):
+            """Pass on how far it is.
+
+            Arguments:
+            step -- (step, done, of)
+            """
+            if step[0] == "ready":
+                self.update_ready.emit()
+            else:
+                self.update_step.emit(*step)
+
+        self.jobs.start("update", work, show, over)
 
     def replace(self):
         """Let the new version take over once the app has closed.

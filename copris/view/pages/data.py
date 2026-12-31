@@ -25,6 +25,7 @@ from ...viewmodel.data_vm import (
     UNUSED,
     DataViewModel,
 )
+from ..place import Place
 from ..removing import delete
 from ..widgets import (
     Card,
@@ -142,6 +143,11 @@ class FilesView(QWidget):
         self.erase.setVisible(removal is not None)
         self.card.show()
 
+    def can(self):
+        """Return what can be done with the chosen file."""
+        shown = not self.card.isHidden() and not self.erase.isHidden()
+        return {"delete": self._delete} if shown else {}
+
     def _open(self, only_files=False):
         """Open the file in the program that the computer uses for it.
 
@@ -239,6 +245,15 @@ class DatabaseView(QWidget):
         self.undo.setVisible(self.vm.can_undo)
         self._chosen()
 
+    def can(self):
+        """Return what can be done in the table."""
+        out = {"find": self.search.setFocus}
+        if self.row is not None:
+            out["delete"] = self._delete
+        if self.vm.can_undo:
+            out["undo"] = self.vm.undo
+        return out
+
     @property
     def row(self):
         """Return the number of the row that is chosen, or None."""
@@ -321,7 +336,7 @@ class DatabaseView(QWidget):
             self.nav.start_again()
 
 
-class DataPage(QWidget):
+class DataPage(Place, QWidget):
     """My data: the files, and the database."""
 
     def __init__(self, app, nav):
@@ -358,6 +373,43 @@ class DataPage(QWidget):
         whole.setStretch(3, 1)
         whole.setContentsMargins(28, 24, 28, 20)
         self.setLayout(whole)
+
+    # ---- for the bars at the top ----
+    def _inside(self):
+        """Return the folder or the table that is shown."""
+        files = self.tabs.value == FILES
+        return self.parts[FILES].places.value if files else self.vm.table
+
+    def spot(self):
+        """Return the tab, with the folder or the table."""
+        here = (self.tabs.value, self._inside())
+        return here, here
+
+    def go_to(self, load):
+        """Show a folder or a table again.
+
+        Arguments:
+        load -- (tab, folder or table), or None for the start
+
+        Returns:
+        True.
+        """
+        tab, inside = load or (FILES, FILES)
+        self.tabs.show_chosen(tab)
+        if tab == FILES:
+            self.parts[FILES].places.show_chosen(inside)
+        else:
+            self.vm.table = inside
+        self.refresh()
+        return True
+
+    def path(self):
+        """Return the name of the tab."""
+        return [(say(f"data.tab.{self.tabs.value}"), None)]
+
+    def can(self):
+        """Return what can be done with the chosen file or row."""
+        return self.parts[self.tabs.value].can()
 
     def refresh(self, *_):
         """Show the part that is chosen."""

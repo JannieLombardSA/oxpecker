@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (
 from ...model.words import raw, say
 from ...viewmodel.find_vm import FILTERS, FindViewModel
 from ..paper_card import PaperCard
+from ..place import Place
 from ..widgets import (
     SHOW,
     Card,
@@ -30,7 +31,7 @@ from ..widgets import (
 from .string_form import StringForm
 
 
-class FindPage(Page):
+class FindPage(Place, Page):
     """One search box, and the results as cards."""
 
     def __init__(self, app, nav):
@@ -130,6 +131,10 @@ class FindPage(Page):
         self.topic.setText(topic)
         self._suggest(topic)
         self.search()
+
+    def can(self):
+        """Return the way to the words of the search."""
+        return {"find": self.must.setFocus}
 
     def refresh(self):
         """Bring the page up to date before it is shown."""

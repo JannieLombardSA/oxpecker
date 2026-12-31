@@ -4,8 +4,7 @@ import os
 import subprocess
 import sys
 
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QApplication,
     QFrame,
@@ -19,11 +18,14 @@ from PyQt6.QtWidgets import (
 
 from ..model.words import count, say
 from ..viewmodel.guided_vm import GuidedViewModel
+from ..viewmodel.history import History, Spot
 from ..viewmodel.library_vm import LibraryViewModel
 from ..viewmodel.link_vm import LinkViewModel
 from ..viewmodel.projects_vm import ProjectsViewModel
 from . import theme
+from .commands import Commands
 from .hands import Hands
+from .help_form import HelpForm
 from .link_bar import LinkBar
 from .pages.browser import BrowserPage
 from .pages.data import DataPage
@@ -66,6 +68,8 @@ SAID_FOR = 6000  # how long a message stays, in milliseconds
 class MainWindow(QMainWindow):
     """The window. Pages use it to go to other pages."""
 
+    leaving = pyqtSignal()  # the app starts again right after this
+
     def __init__(self, app):
         """Make the window.
 
@@ -83,23 +87,27 @@ class MainWindow(QMainWindow):
         self.guided = GuidedViewModel(app)
         self.link = LinkViewModel(app, self.projects, app.link_folder)
         self.link.changed.connect(self._link_changed)
-        self.here, self.before = "", []
+        self.here, self.root = "", "home"  # the page, and its menu page
+        self.history = History()
+        self.moving = False  # True while Back or Forward is at work
         self.stack = QStackedWidget()
-        self.back = button(say("nav.back"), self.go_back, "link", "back")
         self._make_pages()
-        head = QWidget()
-        head.setObjectName("page")
-        head.setLayout(row(self.back, None))
-        head.layout().setContentsMargins(24, 6, 24, 0)
-        self.head = head
+        side = self._make_side()
+        self.removed = []  # papers that Undo puts back
+        self.commands = Commands(self)
+        self.addToolBar(self.commands.bar)
+        self._draw_icons()
         right = column(
-            LinkBar(self.link), WorkPanel(app.jobs), head, self.stack
+            self.commands.path,
+            LinkBar(self.link),
+            WorkPanel(app.jobs),
+            self.stack,
         )
         right.setSpacing(0)
         right.setStretch(3, 1)
         whole = QWidget()
         whole.setObjectName("page")
-        whole.setLayout(row(self._make_side(), right))
+        whole.setLayout(row(side, right))
         whole.layout().setSpacing(0)
         whole.layout().setContentsMargins(0, 0, 0, 0)
         whole.layout().setStretch(1, 1)
@@ -120,23 +128,7 @@ class MainWindow(QMainWindow):
         self.go("home")
         self.stack.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.stack.setFocus()  # not on the first button of the menu
-        self._make_shortcuts()
-
-    def _make_shortcuts(self):
-        """Let the keyboard do what the mouse can: go to a page, or leave."""
-        for i, (name, _) in enumerate(MENU):
-            QShortcut(
-                QKeySequence(f"Ctrl+{(i + 1) % 10}"),  # the tenth is Ctrl+0
-                self,
-                activated=lambda n=name: self.go(n),
-            )
-        QShortcut(QKeySequence("Alt+Left"), self, activated=self._back_key)
-        QShortcut(QKeySequence("Ctrl+Q"), self, activated=self.close)
-
-    def _back_key(self):
-        """Go back, where the page offers it."""
-        if self.back.isVisible():
-            self.go_back()
+        self.commands.refresh()
 
     def _make_pages(self):
         """Make every page once."""
@@ -164,7 +156,6 @@ class MainWindow(QMainWindow):
         box.setSpacing(4)
         box.setContentsMargins(12, 20, 12, 16)
         self.side.setLayout(box)
-        self._draw_icons()
         return self.side
 
     def _draw_icons(self):
@@ -173,6 +164,7 @@ class MainWindow(QMainWindow):
             sign = _ICONS.get(name, name)
             one.setIcon(theme.icon(sign, "side_ink"))
             one.setIconSize(theme.ICON_SIZE)
+        self.commands.draw_icons()
 
     def resizeEvent(self, event):
         """Show only the icons of the menu in a narrow window.
@@ -181,6 +173,7 @@ class MainWindow(QMainWindow):
         event -- the new size
         """
         super().resizeEvent(event)
+        self.commands.fit(self.width())
         wide = self.width() > 860
         self.side.setFixedWidth(200 if wide else 68)
         self.brand.setVisible(wide)
@@ -202,20 +195,14 @@ class MainWindow(QMainWindow):
         if self.here == "reader":
             self.pages["reader"].remember()
         if self.here and self.here != name:
-            self.before.append(self.here)
-            del self.before[:-20]  # 20 steps back are enough
+            self.note_spot()
+            self.pages[self.here].keep()
         self.here = self.link.here = name
         # A page that is not in the menu belongs to the one it came from.
         if name in self.buttons:
+            self.root = name
             for n, one in self.buttons.items():
                 one.setChecked(n == name)
-        # The pages in the menu do not need a way back.
-        deep = name in ("paper", "list", "reader", "browser") and bool(
-            self.before
-        )
-        if name == "reader" and not self.pages["reader"].is_open:
-            deep = False
-        self.back.setVisible(deep)
         self.stack.setCurrentWidget(self.pages[name])
 
     def go(self, name):
@@ -226,6 +213,121 @@ class MainWindow(QMainWindow):
         """
         self._show(name)
         self.pages[name].refresh()
+        self.commands.refresh()
+
+    def note_spot(self):
+        """Remember where the person is now, for Back."""
+        if self.here and not self.moving:
+            key, load = self.pages[self.here].spot()
+            self.history.see(Spot(self.here, key, load))
+
+    def travel(self, by):
+        """Go back or forward through the places the person has been.
+
+        Arguments:
+        by -- -1 for back and 1 for forward
+        """
+        self.note_spot()
+        spot = self.history.step(by)
+        self.moving = True  # the way there is not a new place
+        try:
+            while spot:
+                self._show(spot.page)
+                if self.pages[spot.page].go_to(spot.load):
+                    break
+                self.history.drop()  # it was deleted in the meantime
+                spot = self.history.step(1) if by > 0 else None
+                spot = spot or self.history.now
+        finally:
+            self.moving = False
+        if spot:
+            # A page can end up somewhere near, for example at another step.
+            key, load = self.pages[spot.page].spot()
+            self.history.spots[self.history.at] = Spot(spot.page, key, load)
+        self.commands.refresh()
+
+    def go_back(self):
+        """Go back to the place before this one."""
+        self.travel(-1)
+
+    def levels(self):
+        """Return the path to where the person is, as (words, load)."""
+        inside = self.pages[self.here].path()
+        if self.here in self.buttons:
+            return [(say(f"nav.{self.here}"), None), *inside]
+        # A paper or a web page, opened from one of the pages in the menu
+        return [(say(f"nav.{self.root}"), self.root), *inside]
+
+    def go_up(self, load):
+        """Go to a level of the path.
+
+        Arguments:
+        load -- the second value of that level
+        """
+        if self.here not in self.buttons:
+            self._show(self.root)
+            self.pages[self.root].refresh()
+        else:
+            self.pages[self.here].go_to(load)
+        self.commands.refresh()
+
+    # ---- commands that are the same everywhere ----
+    def do_close(self):
+        """Go one level up: close what is open on this page."""
+        self.go_up(self.levels()[-2][1])
+
+    def do_help(self):
+        """Explain the page that is open."""
+        HelpForm(self, self.here, lambda: self.go("learn")).exec()
+
+    def do_quit(self):
+        """Close the app."""
+        self.close()
+
+    def do_full(self):
+        """Use the whole screen, or go back to a window."""
+        if self.isFullScreen():
+            self.showMaximized()
+        else:
+            self.showFullScreen()
+
+    def do_look(self):
+        """Change between the light and the dark look."""
+        dark = self.app.look_name == "dark"
+        self.set_look("light" if dark else "dark")
+
+    def do_new_document(self):
+        """Start a document."""
+        self.go("write")
+        self.pages["write"].start_new()
+
+    def do_open(self):
+        """Open a Word document from this computer."""
+        self.go("write")
+        self.pages["write"].choose_other()
+
+    def do_new_project(self):
+        """Start a project."""
+        self._new_project(lambda number, _: self.open_project(number))
+
+    def do_import(self):
+        """Bring papers from another program in the library."""
+        self.go("library")
+        self.pages["library"].bring_in()
+
+    def do_backup(self):
+        """Make a backup of the library."""
+        self.pages["data"].vm.backup()
+
+    def do_order(self):
+        """Put every file in its fixed place."""
+        self.settings("files")
+        self.pages["settings"].put_in_order()
+
+    def do_recheck(self):
+        """Look whether papers were retracted since the last time."""
+        self.go("library")
+        self.app.recheck_library()
 
     def settings(self, part):
         """Open a part of the settings.
@@ -235,17 +337,25 @@ class MainWindow(QMainWindow):
         """
         self.go("settings")
         self.pages["settings"].open(part)
+        self.commands.refresh()
 
-    def go_back(self):
-        """Go back to the page before this one."""
-        if self.here == "reader":
-            self.pages["reader"].remember()
-        while self.before:
-            name = self.before.pop()
-            if name != self.here:
-                self.here = ""  # going back is not a new step
-                self._show(name)
-                return
+    def do_settings(self):
+        """Open the settings."""
+        self.go("settings")
+
+    def do_updates(self):
+        """Look for a newer version."""
+        self.settings("general")
+        self.pages["settings"].vm.look()
+
+    def do_words(self):
+        """Show every term that the app explains."""
+        self.go("learn")
+        self.pages["learn"].show_words()
+
+    def do_about(self):
+        """Show who made the app, and what it is built on."""
+        self.settings("about")
 
     def open_paper(self, paper):
         """Show everything about a paper.
@@ -373,7 +483,9 @@ class MainWindow(QMainWindow):
     def restart(self):
         """Close the app and start the new version."""
         starts_itself = self.app.replace()
-        self.close()
+        if not self.close():
+            return  # the person wants to save the document first
+        self.leaving.emit()
         if starts_itself:
             return
         if os.access(INSTALLED, os.X_OK):
@@ -402,12 +514,24 @@ class MainWindow(QMainWindow):
         """
         given = [a for a in sys.orig_argv[1:] if a not in TEST_WORDS]
         given += words
-        self.close()
+        if not self.close():
+            return  # the person wants to save the document first
+        self.leaving.emit()
         if sys.platform == "win32":
             subprocess.Popen([sys.executable, *given])
             QApplication.quit()
         else:
             os.execv(sys.executable, [sys.executable, *given])
+
+    def come_forward(self):
+        """Show the window, because somebody started the app again."""
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        QApplication.alert(self)  # where a window may not come by itself
+        self.tell(say("single.open"))
 
     def _link_changed(self):
         """Use dialogs that an assistant can see while one may connect."""
@@ -421,7 +545,6 @@ class MainWindow(QMainWindow):
         key -- its name, for example "scoping/chart"
         """
         self._show("learn")
-        self.back.show()  # it was opened from a step of the review
         self.pages["learn"].open(key)
 
     def show_list(self, name):
@@ -440,7 +563,7 @@ class MainWindow(QMainWindow):
         It is not part of the page, so the page does not move for it.
         """
         self.said = label("", wide=True)
-        self.undo = button(say("word.undo"), self._undo, "link")
+        self.undo = button(say("word.undo"), self.put_back, "link")
         self.message = QFrame(self)
         self.message.setProperty("role", "message")
         self.message.setLayout(row(self.said, self.undo))
@@ -448,7 +571,6 @@ class MainWindow(QMainWindow):
         self.message.hide()
         self.quiet = QTimer(self, singleShot=True)
         self.quiet.timeout.connect(self.message.hide)
-        self.removed = []  # what Undo puts back
 
     def _place_message(self):
         """Put the message at the bottom, in the middle of the page."""
@@ -467,7 +589,8 @@ class MainWindow(QMainWindow):
         text -- the message
         removed -- papers that were just taken out, to offer Undo
         """
-        self.removed = list(removed)
+        if removed:
+            self.removed = list(removed)
         self.said.setText(text)
         room = self.width() - self.side.width() - 200
         long = self.said.fontMetrics().horizontalAdvance(text) > room
@@ -487,10 +610,11 @@ class MainWindow(QMainWindow):
         """
         self.tell(count("library.removed", len(papers)), papers)
 
-    def _undo(self):
+    def put_back(self):
         """Put back what was just taken out."""
         self.message.hide()
-        self.app.put_back(self.removed)
+        papers, self.removed = self.removed, []
+        self.app.put_back(papers)
         self.pages["library"].restored()
 
     def _failed(self, text):
@@ -537,6 +661,8 @@ class MainWindow(QMainWindow):
         if not self.pages["write"].close_down():
             event.ignore()  # the person wants to save the document first
             return
+        self.pages[self.here].keep()
+        self.commands.timer.stop()
         self.first_look.stop()
         self.link.close()
         self.pages["reader"].remember()

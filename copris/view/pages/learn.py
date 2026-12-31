@@ -4,6 +4,7 @@ from PyQt6.QtWidgets import QApplication, QLineEdit, QVBoxLayout
 
 from ...model.words import count, say
 from ...viewmodel.course_vm import CourseViewModel
+from ..place import Place
 from ..widgets import (
     Card,
     Cards,
@@ -24,7 +25,7 @@ from .mark import MarkView
 FORM, LIST, LESSON = 860, 1300, 1200
 
 
-class LearnPage(Page):
+class LearnPage(Place, Page):
     """The list of courses, or what was opened from it."""
 
     def __init__(self, app, nav):
@@ -37,32 +38,70 @@ class LearnPage(Page):
         super().__init__(LIST)
         self.nav, self.vm = nav, CourseViewModel(app)
         self.lesson = None  # the lesson that is open
+        self.open_part = None  # (kind, name) of what is shown
         self.content = QVBoxLayout()
         self.content.setSpacing(14)
         self.box.addLayout(self.content)
         self.box.addStretch(1)
 
-    def _start(self, back=True, action=None, words="learn.all", width=FORM):
+    def _start(self, part=None, width=FORM):
         """Empty the page.
 
         Arguments:
+        part -- (kind, name) of what comes on it, or None for the list
         width -- how wide the content may be, in pixels
-        back -- True to put a way back at the top
-        action -- where it goes, or None for the list of courses
-        words -- the words on it
         """
+        self.open_part = part
         clear(self.content)
         self.lesson = None
         self.widen(width)
-        if back:
-            go = button(say(words), action or self.refresh, "link", "back")
-            self.content.addLayout(row(go, None))
         self.top()
+
+    # ---- for the bars at the top ----
+    def spot(self):
+        """Return what is open: a course, a lesson or another part."""
+        return self.open_part, self.open_part
+
+    def go_to(self, load):
+        """Open a part again.
+
+        Arguments:
+        load -- (kind, name), or None for the list of courses
+
+        Returns:
+        True: nothing here can be deleted.
+        """
+        kind, name = load or ("all", "")
+        if kind in ("course", "lesson"):
+            {"course": self.show_course, "lesson": self.open}[kind](name)
+        else:
+            {
+                "all": self.refresh,
+                "words": self.show_words,
+                "mine": self.show_mine,
+                "mark": self.show_mark,
+                "practise": self.practise,
+            }[kind]()
+        return True
+
+    def path(self):
+        """Return the course and the lesson, or the other part."""
+        if not self.open_part:
+            return []
+        kind, name = self.open_part
+        if kind not in ("course", "lesson"):
+            return [(say(f"bar.learn.{kind}"), None)]
+        key = name.split("/", maxsplit=1)[0]
+        one = next(c for c in self.vm.courses if c["key"] == key)
+        out = [(one["title"], ("course", key))]
+        if kind == "lesson":
+            out.append((dict(self.vm.lessons(one))[name]["title"], None))
+        return out
 
     # ---- the list ----
     def refresh(self):
         """Show the courses, and what there is to practise."""
-        self._start(back=False, width=LIST)
+        self._start(width=LIST)
         self.content.addWidget(label(say("learn.title"), "title"))
         self.content.addWidget(label(say("learn.text")))
         self.content.addLayout(
@@ -176,7 +215,7 @@ class LearnPage(Page):
         Arguments:
         key -- the name of the course
         """
-        self._start(width=LIST)
+        self._start(("course", key), LIST)
         one = next(c for c in self.vm.courses if c["key"] == key)
         first = self.vm.how_far(one)[3]
         self.content.addWidget(label(one["title"], "title"))
@@ -218,7 +257,7 @@ class LearnPage(Page):
             """Go back to the course of this lesson."""
             self.show_course(course)
 
-        self._start(action=back, words="learn.to_course", width=LESSON)
+        self._start(("lesson", key), LESSON)
         after = self.vm.after(key)
         go_on = (lambda: self.open(after)) if after else back
         self.lesson = Lesson(self.vm, key, go_on, lambda: self.open(key))
@@ -227,7 +266,7 @@ class LearnPage(Page):
     # ---- practice ----
     def practise(self):
         """Ask the next question that is ready."""
-        self._start()
+        self._start(("practise", ""))
         self.content.addWidget(label(say("learn.practise_title"), "title"))
         ready = self.vm.due()
         if not ready:
@@ -257,7 +296,7 @@ class LearnPage(Page):
     # ---- words, own answers, marks ----
     def show_words(self):
         """Show every term that the app explains."""
-        self._start(width=LIST)
+        self._start(("words", ""), LIST)
         self.content.addWidget(label(say("learn.words"), "title"))
         self.content.addWidget(label(say("learn.words_text")))
         entry = QLineEdit(placeholderText=say("learn.words_find"))
@@ -286,7 +325,7 @@ class LearnPage(Page):
 
     def show_mine(self):
         """Show everything the person wrote about an own project."""
-        self._start()
+        self._start(("mine", ""))
         self.content.addWidget(label(say("learn.mine"), "title"))
         self.content.addWidget(label(say("learn.mine_text")))
         mine = self.vm.mine()
@@ -308,5 +347,5 @@ class LearnPage(Page):
 
     def show_mark(self):
         """Let the person mark a draft."""
-        self._start()
+        self._start(("mark", ""))
         self.content.addWidget(MarkView(self.vm))

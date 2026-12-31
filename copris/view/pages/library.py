@@ -17,6 +17,7 @@ from ...model.words import count, say
 from ...viewmodel import paper_vm
 from ...viewmodel.library_vm import WAYS
 from ..paper_card import PaperStrip
+from ..place import Place
 from ..removing import delete
 from ..widgets import (
     SHOW,
@@ -38,7 +39,7 @@ from ..widgets import (
 BAR_WIDTH = 900  # pixels; in a narrower window the bar only has buttons
 
 
-class LibraryPage(QWidget):
+class LibraryPage(Place, QWidget):
     """The library in groups, and a bar to do something with many at once."""
 
     def __init__(self, app, nav):
@@ -158,6 +159,18 @@ class LibraryPage(QWidget):
         self.project.setText(say(f"library.bar.{size}.project"))
         self.remove.setText(say(f"library.bar.{size}.take_out"))
         self.bar.layout().setStretch(1, int(wide))
+
+    # ---- for the bars at the top ----
+    def can(self):
+        """Return what can be done with the ticked papers."""
+        out = {"find": self.search.setFocus}
+        if self.vm.ticked:
+            out["delete"] = self._delete
+        return out
+
+    def bring_in(self):
+        """Bring papers from another program."""
+        self._import()
 
     # ---- choosing many ----
     def _tick(self, key, on):
@@ -490,7 +503,7 @@ class LibraryGroup(QWidget):
             self.list.addLayout(row(more_button(left, self._more), None))
 
 
-class ListPage(Page):
+class ListPage(Place, Page):
     """The result of checking a whole reference list."""
 
     def __init__(self, app, nav):
@@ -510,6 +523,10 @@ class ListPage(Page):
         self.box.addLayout(self.list)
         self.box.addStretch(1)
         app.list_checked.connect(self._show)
+
+    def path(self):
+        """Return the name of the document."""
+        return [(self.name.text() or say("home.list_title"), None)]
 
     def start(self, name):
         """Clear the page for a new document.

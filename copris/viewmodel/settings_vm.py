@@ -15,6 +15,31 @@ from ..model.words import count, say
 ON = "_windows" if WINDOWS else ""
 
 
+def _megabytes(size):
+    """Return a number of bytes in megabytes, such as "5.2".
+
+    Arguments:
+    size -- in bytes
+    """
+    return f"{size / 1_000_000:.1f}"
+
+
+def _split(notes):
+    """Divide the notes about a version in a summary and the rest.
+
+    Arguments:
+    notes -- a part of the changelog, which can start with "### In short"
+
+    Returns:
+    (summary, everything else), both as Markdown. Without a summary the
+    first of them is the whole text.
+    """
+    m = re.match(r"\s*### In short\s*\n(.*?)(?=^### |\Z)", notes, re.S | re.M)
+    if not m:
+        return notes.strip(), ""
+    return m[1].strip(), notes[m.end() :].strip()
+
+
 class SettingsViewModel(QObject):
     """What a person can set, and whether there is a newer version."""
 
@@ -33,8 +58,11 @@ class SettingsViewModel(QObject):
         self.busy = self.installed = False
         self.title = say("update.version", n=__version__)
         self.text = say("update.help")
+        self.all_notes = ""  # every change of the newer version, as Markdown
+        self.far = None  # (done, of) while something is downloaded
         self.restart_words = say(f"update.restart{ON}")
         app.update_found.connect(self._found)
+        app.update_step.connect(self._step)
         app.update_ready.connect(self._ready)
         app.update_problem.connect(self._problem)
         app.jobs.busy.connect(self._busy)
@@ -204,27 +232,55 @@ class SettingsViewModel(QObject):
         self.release = release
         if release:
             self.title = say("update.new", n=release.version)
-            # "### Added" -> "**Added**": a headline is too large here
-            notes = re.sub(r"(?m)^#+ +(.+?)\s*$", r"**\1**", release.notes)
-            self.text = notes or say("update.no_notes")
+            self.text, self.all_notes = _split(release.notes)
+            self.text = self.text or say("update.no_notes")
         elif asked:
             self.text = say("update.newest")
         self.changed.emit()
 
     def get(self):
         """Download and install it."""
-        self.text = say(f"update.getting{ON}")
-        self.changed.emit()
+        self.title = say("update.busy", n=self.release.version)
         self.app.update(self.release)
+
+    @property
+    def get_words(self):
+        """Return the words on the button that gets the new version."""
+        size = self.release.size if self.release else 0
+        if not size:
+            return say("update.get")
+        return say("update.get_size", mb=_megabytes(size))
+
+    def _step(self, step, done, of):
+        """Show how far the update is.
+
+        Arguments:
+        step -- "download", "password" or "install"
+        done, of -- how much of how much; for the download in bytes
+        """
+        words = {"mb": _megabytes(done), "of": _megabytes(of), "n": done}
+        if step == "download" and not of:
+            step = "download_unknown"
+        elif step == "download" and done >= of:
+            step = "check"
+        self.text = say(f"update.steps.{step}", **words)
+        # Without an end the bar only shows that something is going on.
+        self.far = (done, of) if of else (0, 0)
+        self.changed.emit()
 
     def _problem(self):
         """Say that it did not work, in place of "Looking"."""
-        self.text = say("update.problem")
+        self.far = None
+        if self.release:
+            self.title = say("update.new", n=self.release.version)
+            self.text = say("update.again")
+        else:
+            self.text = say("update.problem")
         self.changed.emit()
 
     def _ready(self):
         """Say that it is installed."""
-        self.installed = True
+        self.installed, self.far = True, None
         self.title = say(f"update.ready{ON}", n=self.release.version)
         self.text = say(f"update.ready_help{ON}")
         self.changed.emit()

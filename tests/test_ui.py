@@ -505,7 +505,7 @@ class Windows(unittest.TestCase):
         self.assertEqual(before, after)
         self.assertEqual(len(self.app.store.library()), 5)
         self.shot("17-library-one-out")
-        self.w._undo()
+        self.w.put_back()
         self.assertEqual(len(self.app.store.library()), 6)
         for c in list(cards().values())[:2]:
             c.tick.click()
@@ -518,7 +518,7 @@ class Windows(unittest.TestCase):
         page.all.click()
         page.remove.click()
         self.assertEqual(self.app.store.library(), [])
-        self.w._undo()
+        self.w.put_back()
         self.settle()
         self.assertEqual((len(cards()), len(page.vm.ticked)), (4, 0))
         self.w.resize(600, 800)
@@ -736,7 +736,7 @@ class Windows(unittest.TestCase):
         self.assertIn("1 paper found less", vm.together_html())
         review.view.fields["agree"].setPlainText("Both used thicket.")
         self.assertFalse(vm.reachable("report"))
-        review.later.click()
+        self.w.commands.do("close")
         self.w.go("home")
         self.shot("31c-home")
         again = GuidedViewModel(self.app)
@@ -1817,9 +1817,38 @@ class Windows(unittest.TestCase):
         page = self.w.pages["settings"]
         page.vm._found(None, True)
         self.assertEqual(page.notes.text(), say("update.newest"))
+        self.assertTrue(page.far.isHidden())
         page.vm._found(
-            update.Release("9.0.0", "### Added\n\n- A map.\n", "", ""), True
+            update.Release(
+                "9.0.0",
+                "### In short\n\n- See your papers on a map.\n\n"
+                "### Added\n\n- A *map*.\n",
+                "",
+                "",
+                5_236_314,
+            ),
+            True,
         )
+        self.assertEqual(page.get.text(), "Update now (5.2 MB)")
+        self.assertTrue(page.get.toolTip())
+        self.assertNotIn("In short", page.notes.text())
+        self.assertIn("### Added", page.all.text())
+        page.vm._busy("update", True)
+        for step, done, of in (
+            ("download", 0, 0),
+            ("download", 3_100_000, 5_236_314),
+            ("download", 5_236_314, 5_236_314),
+            ("password", 0, 0),
+            ("install", 40, 100),
+        ):
+            page.vm._step(step, done, of)
+            self.assertFalse(page.far.isHidden())
+            self.assertNotIn("{", page.notes.text())
+            if done == 3_100_000:
+                self.assertIn("3.1 of 5.2", page.notes.text())
+                self.shot("50b-update-download")
+        page.vm._busy("update", False)
+        page.vm._problem()
         self.assertFalse(page.get.isHidden())
         self.shot("50-update")
 

@@ -2,6 +2,7 @@
 
 from PyQt6.QtCore import QEvent, QPoint, Qt, QTimer, QUrl
 from PyQt6.QtGui import (
+    QDesktopServices,
     QImage,
     QKeySequence,
     QPixmap,
@@ -18,7 +19,6 @@ from PyQt6.QtWidgets import (
     QMenu,
     QScrollArea,
     QSpinBox,
-    QSplitter,
     QStackedWidget,
     QTextBrowser,
     QWidget,
@@ -30,6 +30,8 @@ from ...viewmodel.reader_vm import ReaderViewModel
 from ...viewmodel.summary_vm import SummaryViewModel
 from ...viewmodel.talk_vm import TalkViewModel
 from .. import theme
+from ..place import Place
+from ..split import Split
 from ..widgets import Chips, Flow, button, column, empty, label, set_role
 from .assistant_panel import AssistantPanel
 
@@ -50,7 +52,7 @@ SHARES = [62, 38]  # percent of the room for the paper and the summary
 NARROW = 760  # pixels; below this the summary goes under the text
 
 
-class ReaderPage(QWidget):
+class ReaderPage(Place, QWidget):
     """The paper as a book or as printed pages, with a summary beside it."""
 
     def __init__(self, app, nav):
@@ -99,10 +101,8 @@ class ReaderPage(QWidget):
             summary, talk, cited, nav, self.show_sentence
         )
         self.panel.hide()
-        self.split = QSplitter(Qt.Orientation.Horizontal)
+        self.split = Split(self.stack, self.panel)
         self.split.splitterMoved.connect(lambda *_: self.refit.start())
-        self.split.addWidget(self.stack)
-        self.split.addWidget(self.panel)
         self.split.setStretchFactor(0, 3)
         self.split.setStretchFactor(1, 2)
         self.nothing = empty(
@@ -189,6 +189,41 @@ class ReaderPage(QWidget):
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._pages_menu)
         self.stack.addWidget(self.view)
+
+    # ---- for the bars at the top ----
+    def spot(self):
+        """Return the paper that is open."""
+        paper = self.vm.paper if self.is_open else None
+        return (self.vm.path, paper) if paper else (None, None)
+
+    def go_to(self, load):
+        """Open a paper again.
+
+        Arguments:
+        load -- the paper dictionary, or None if none was open
+
+        Returns:
+        False if its PDF is gone.
+        """
+        if not load or (self.is_open and load is self.vm.paper):
+            return True
+        path = self.nav.app.pdf_of(load)
+        return bool(path) and self.open(load, path)
+
+    def path(self):
+        """Return the title of the paper."""
+        return [(self.vm.paper["title"], None)] if self.is_open else []
+
+    def can(self):
+        """Return what can be done with the paper."""
+        if not self.is_open:
+            return {}
+        file = QUrl.fromLocalFile(str(self.vm.path))
+        return {
+            "find": self.find.setFocus,
+            # The program of the computer for PDFs prints it.
+            "print": lambda: QDesktopServices.openUrl(file),
+        }
 
     # ---- opening ----
     def open(self, paper, path):

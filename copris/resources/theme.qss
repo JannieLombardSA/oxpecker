@@ -81,6 +81,16 @@ QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QComboBox:focus {{ border
 QSpinBox QLineEdit, QSpinBox QLineEdit:focus {{ border: none; padding: 0; min-height: 0; background: transparent; }}
 QLineEdit:disabled, QPlainTextEdit:disabled, QSpinBox:disabled, QComboBox:disabled {{ color: {soft}; background: {page}; }}
 QComboBox QAbstractItemView {{ background: {card}; color: {ink}; selection-background-color: {tint}; selection-color: {ink}; }}
+/* The menu bar, the toolbar and the path at the top of the window */
+QMenuBar {{ background: {side}; color: {side_ink}; padding: 2px 8px; border: none; }}
+QMenuBar::item {{ background: transparent; padding: 6px 12px; border-radius: 4px; }}
+QMenuBar::item:selected, QMenuBar::item:pressed {{ background: {side_on}; }}
+QToolBar#commands {{ background: {card}; border: none; border-bottom: 1px solid {line}; padding: 4px 10px; spacing: 2px; }}
+QToolBar#commands::separator {{ background: {line}; width: 1px; margin: 6px 8px; }}
+QToolBar#commands QToolButton {{ background: transparent; color: {ink}; border: 1px solid transparent; border-radius: {radius}; padding: 6px 9px; }}
+QToolBar#commands QToolButton:hover, QToolBar#commands QToolButton:focus {{ background: {tint}; border-color: {accent}; }}
+QToolBar#commands QToolButton:disabled {{ color: {soft}; }}
+QFrame#path {{ background: {page}; border-bottom: 1px solid {line}; }}
 QTableView, QTreeView, QListWidget {{ background: {card}; alternate-background-color: {page}; color: {ink}; border: 1px solid {line}; border-radius: {radius}; selection-background-color: {tint}; selection-color: {ink}; outline: none; }}
 QTableView::item, QListWidget::item {{ padding: 4px 8px; }}
 QTreeView::item {{ padding: 4px 0; }}
@@ -113,12 +123,12 @@ QSpinBox, QSpinBox:focus {{ padding-right: 28px; min-width: 60px; }}
 QSpinBox::up-button, QSpinBox::down-button {{ border: none; background: transparent; width: 24px; }}
 QSpinBox::up-arrow {{ image: url("{pictures}/up.svg"); width: 12px; height: 12px; }}
 QSpinBox::down-arrow {{ image: url("{pictures}/down.svg"); width: 12px; height: 12px; }}
-QScrollBar:vertical {{ background: transparent; width: 12px; margin: 0; }}
-QScrollBar:horizontal {{ background: transparent; height: 12px; margin: 0; }}
-QScrollBar::handle {{ background: {line}; border-radius: 4px; margin: 2px; }}
+QScrollBar:vertical {{ background: transparent; width: 16px; margin: 0; }}
+QScrollBar:horizontal {{ background: transparent; height: 16px; margin: 0; }}
+QScrollBar::handle {{ background: {scroll}; border-radius: 5px; margin: 3px; }}
 QScrollBar::handle:vertical {{ min-height: 40px; }}
 QScrollBar::handle:horizontal {{ min-width: 40px; }}
-QScrollBar::handle:hover {{ background: {soft}; }}
+QScrollBar::handle:hover {{ background: {accent}; }}
 PrintedPages QScrollBar::handle {{ background: {soft}; }}
 PrintedPages QScrollBar::handle:hover {{ background: {ink}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}

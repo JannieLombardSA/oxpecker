@@ -812,6 +812,41 @@ class Page(unittest.TestCase):
         self.page.close_document()
         self.assertIn("Last letters", text_of(path.read_bytes()))
 
+    def test_toolbar(self):
+        """Undo, Redo, Find and Close work on a document."""
+        self.start("free")
+        web = self.click(235)
+        do = self.w.commands.do
+        QTest.keyClicks(web, "Kudu eat leaves")
+
+        def has(words):
+            self.page.vm.save()
+            self.rest(400)
+            path = self.page.vm.path
+            return words in text_of(path.read_bytes())
+
+        self.wait(lambda: has("Kudu eat leaves"))
+        do("undo")
+        self.wait(lambda: not has("Kudu eat leaves"), 20)
+        do("redo")
+        self.wait(lambda: has("Kudu eat leaves"), 20)
+        do("find")
+        self.assertIs(self.w.focusWidget(), self.page.find)
+        found = []
+        self.page.editor.web.page().findTextFinished.connect(
+            lambda got: found.append(got.numberOfMatches())
+        )
+        QTest.keyClicks(self.page.find, "leaves")
+        QTest.keyClick(self.page.find, Qt.Key.Key_Return)
+        self.rest(500)
+        self.assertTrue(found and found[-1])
+        self.shot("b-document")
+        do("close")
+        self.assertFalse(self.page.vm.is_open)
+        do("back")
+        self.wait(lambda: self.page.vm.is_open)
+        self.rest(1500)
+
     def test_names_and_rules(self):
         """Names become italic by themselves, and the layout can be set."""
         vm, panel = self.page.vm, self.page.panel

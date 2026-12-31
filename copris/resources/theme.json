@@ -1,6 +1,6 @@
 {
 "about": "The colours and sizes of the whole app. Change them here only. Three text sizes, one more for reading, and seven colours, after the CERN guidelines for a good GUI.",
 "sizes": {"text": "11pt", "heading": "14pt", "reading": "12pt", "title": "20pt", "radius": "8px", "control": "24px", "text_width": 560},
-"light": {"page": "#f6f2ea", "card": "#ffffff", "ink": "#2b2520", "soft": "#665c52", "line": "#d9d0c1", "accent": "#2c6a4d", "accent_dark": "#205039", "on_accent": "#ffffff", "warn": "#8f5400", "danger": "#a5301c", "side": "#3a2d22", "side_ink": "#efe6d8", "side_on": "#57442f", "tint": "#e6efe8", "warn_tint": "#f7ead3", "danger_tint": "#f7e0da"},
-"dark": {"page": "#1f1b17", "card": "#2a2520", "ink": "#eee6da", "soft": "#b5a999", "line": "#453c32", "accent": "#5fae86", "accent_dark": "#7cc49f", "on_accent": "#14201a", "warn": "#e0a64e", "danger": "#ea8a76", "side": "#15110d", "side_ink": "#e6dccd", "side_on": "#3a2f24", "tint": "#26382e", "warn_tint": "#3d3019", "danger_tint": "#44261f"}
+"light": {"page": "#f6f2ea", "card": "#ffffff", "ink": "#2b2520", "soft": "#665c52", "line": "#d9d0c1", "accent": "#2c6a4d", "accent_dark": "#205039", "on_accent": "#ffffff", "warn": "#8f5400", "danger": "#a5301c", "side": "#3a2d22", "side_ink": "#efe6d8", "side_on": "#57442f", "tint": "#e6efe8", "warn_tint": "#f7ead3", "danger_tint": "#f7e0da", "scroll": "#85786a"},
+"dark": {"page": "#433d36", "card": "#4f4840", "ink": "#faf5ec", "soft": "#dcd2c3", "line": "#7d7263", "accent": "#8fd9b3", "accent_dark": "#aee6c8", "on_accent": "#14201a", "warn": "#f5cb87", "danger": "#fcc2b6", "side": "#35302a", "side_ink": "#f3ebde", "side_on": "#5c5145", "tint": "#40564b", "warn_tint": "#5e4f30", "danger_tint": "#66453d", "scroll": "#c4b5a4"}
 }

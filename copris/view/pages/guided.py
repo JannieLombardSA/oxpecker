@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 from ...model.words import say
 from ...viewmodel.guided_vm import KINDS, LAST, MAP
 from .. import theme
+from ..place import Place
 from ..removing import delete
 from ..widgets import (
     EDGES,
@@ -50,7 +51,7 @@ STEP_VIEWS = {
 }
 
 
-class GuidedPage(QStackedWidget):
+class GuidedPage(Place, QStackedWidget):
     """Shows the list of reviews, or the review that is open."""
 
     def __init__(self, app, nav):
@@ -63,7 +64,7 @@ class GuidedPage(QStackedWidget):
         super().__init__()
         self.vm = nav.guided
         self.start = StartPage(self.vm, nav, self.open)
-        self.review = ReviewPage(self.vm, app, nav, self.show_list)
+        self.review = ReviewPage(self.vm, app, nav)
         self.addWidget(self.start)
         self.addWidget(self.review)
 
@@ -86,6 +87,59 @@ class GuidedPage(QStackedWidget):
         self.vm.open(number)
         self.review.go(self.vm.data["where"])
         self.setCurrentWidget(self.review)
+
+    # ---- for the bars at the top ----
+    @property
+    def _is_open(self):
+        """Return True if a review is shown, and not the list."""
+        return self.currentWidget() is self.review and self.vm.id is not None
+
+    def spot(self):
+        """Return the review and the step that are open."""
+        here = (self.vm.id, self.review.step) if self._is_open else None
+        return here, here
+
+    def go_to(self, load):
+        """Open a review at a step, or the list.
+
+        Arguments:
+        load -- (number, step), or None for the list
+
+        Returns:
+        False if the review was deleted.
+        """
+        if not load:
+            self.show_list()
+            return True
+        number, step = load
+        if number not in {n for n, *_ in self.vm.reviews()}:
+            return False
+        if number != self.vm.id or not self._is_open:
+            self.open(number)
+        if step and step != self.review.step:
+            self.review.go(step)
+        return True
+
+    def path(self):
+        """Return the name of the review. The steps are at the left."""
+        return [(self.vm.data["name"], None)] if self._is_open else []
+
+    def can(self):
+        """Return what can be done in the open review."""
+        if not self._is_open:
+            return {}
+        out = {"delete": self._delete}
+        out.update(getattr(self.review.view, "can", dict)())
+        return out
+
+    def _delete(self):
+        """Delete the open review, if the person agrees."""
+        if delete(self, self.vm.removal(self.vm.id)):
+            self.show_list()
+
+    def saved_state(self):
+        """Return that everything is saved, once something is open."""
+        return say("bar.state") if self._is_open else ""
 
 
 class StartPage(Page):
@@ -197,14 +251,13 @@ class StartPage(Page):
 class ReviewPage(QWidget):
     """The steps at the left, the step itself at the right."""
 
-    def __init__(self, vm, app, nav, leave):
+    def __init__(self, vm, app, nav):
         """Make the page.
 
         Arguments:
         vm -- the GuidedViewModel
         app -- the AppViewModel
         nav -- the main window
-        leave -- goes back to the list of reviews
         """
         super().__init__()
         self.setObjectName("page")
@@ -218,7 +271,7 @@ class ReviewPage(QWidget):
         self.side.setFixedWidth(230)
         self.list = QVBoxLayout()
         self.list.setSpacing(4)
-        self.side.setLayout(self._make_side(leave))
+        self.side.setLayout(self._make_side())
         self.short = label("", "soft")
         self.page = Page(FORM - EDGES)
         self.head, self.body = QVBoxLayout(), QVBoxLayout()
@@ -233,16 +286,12 @@ class ReviewPage(QWidget):
         self.next = button(
             say("guided.next"), lambda: self._move(1), "main", "next"
         )
-        self.later = button(
-            say("guided.later"), lambda: self._later(leave), "", "save"
-        )
-        self.later.setToolTip(say("guided.keeps"))
         foot = QFrame()
         foot.setProperty("role", "bar")
         # In a narrow window the text stands above the buttons.
         self.todo_low = label("", "soft", wide=True)
-        buttons = row(self.back, self.later, self.todo, None, self.next)
-        buttons.setStretch(2, 100)
+        buttons = row(self.back, self.todo, None, self.next)
+        buttons.setStretch(1, 100)
         foot.setLayout(column(self.todo_low, buttons))
         foot.layout().setContentsMargins(24, 10, 24, 10)
         right = column(self.page, foot)
@@ -254,17 +303,9 @@ class ReviewPage(QWidget):
         self.setLayout(whole)
         vm.changed.connect(self.update_steps)
 
-    def _make_side(self, leave):
-        """Return the side with the name and the list of steps.
-
-        Arguments:
-        leave -- goes back to the list of reviews
-        """
-        out = column(
-            button(say("guided.all"), leave, "link", "back"),
-            self.name,
-            self.kind,
-        )
+    def _make_side(self):
+        """Return the side with the name and the list of steps."""
+        out = column(self.name, self.kind)
         out.addLayout(self.list)
         out.addStretch(1)
         out.addWidget(self.change)
@@ -358,15 +399,6 @@ class ReviewPage(QWidget):
         self.body.addWidget(self.view)
         self.page.top()
         self.update_steps()
-
-    def _later(self, leave):
-        """Stop for now. All of it was saved already while working.
-
-        Arguments:
-        leave -- goes back to the list of reviews
-        """
-        leave()
-        self.nav.tell(say("guided.saved"))
 
     def _move(self, by):
         """Go to the step before or after this one.

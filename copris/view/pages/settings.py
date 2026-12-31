@@ -1,6 +1,6 @@
 """VIEW: the few things a person can set."""
 
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -12,17 +12,22 @@ from PyQt6.QtWidgets import (
 
 from ...model.words import raw, say
 from ...viewmodel.settings_vm import SettingsViewModel
+from ..help_form import keys_table
+from ..place import Place
 from ..widgets import (
     FORM,
     Card,
     Chips,
     Flow,
+    Fold,
+    Meter,
     Note,
     Page,
     button,
     column,
     label,
     named,
+    notes_label,
     open_folder,
     points,
     row,
@@ -31,10 +36,9 @@ from .filing_form import FilingForm
 from .link_card import LinkCard
 
 KEY_PAGE = "https://openalex.org/settings/api"
-KEY_WIDTH = 130  # pixels for the names of the keys
 
 
-class SettingsPage(Page):
+class SettingsPage(Place, Page):
     """The settings in five parts, one of which is shown at a time."""
 
     def __init__(self, app, nav):
@@ -82,6 +86,54 @@ class SettingsPage(Page):
             part.setVisible(one == name)
         self.top()
 
+    # ---- for the bars at the top ----
+    def spot(self):
+        """Return the part that is shown."""
+        return self.tabs.value, self.tabs.value
+
+    def go_to(self, load):
+        """Show a part again.
+
+        Arguments:
+        load -- its name, or None for the first one
+
+        Returns:
+        True.
+        """
+        self.open(load or "general")
+        return True
+
+    def path(self):
+        """Return the name of the part."""
+        return [(say(f"settings.part.{self.tabs.value}"), None)]
+
+    def _typed(self):
+        """Return what is in the fields now, by the name of the setting."""
+        return {
+            "email": self.email.text().strip(),
+            "openalex_key": self.key.text().strip(),
+            "watch": self.watch.toPlainText(),
+            "trusted": self.trusted.toPlainText(),
+        }
+
+    def _is_kept(self):
+        """Return True if nothing was typed that is not saved."""
+        known = self.vm.values
+        return all(known[n] == v for n, v in self._typed().items())
+
+    def saved_state(self):
+        """Return whether everything is saved."""
+        return say("bar.state" if self._is_kept() else "bar.not_yet")
+
+    def keep(self):
+        """Save what was typed."""
+        if not self._is_kept():
+            self._save()
+
+    def put_in_order(self):
+        """Put every file in its fixed place, after showing a list."""
+        self._order()
+
     # ---- general ----
     def _general(self):
         """Return the cards about the version, the look and the keyboard."""
@@ -89,12 +141,7 @@ class SettingsPage(Page):
         self.look = Chips(looks, self.vm.values["look"])
         self.look.changed.connect(self.nav.set_look)
         keys = Card(label(say("settings.keys"), "heading"))
-        for combination, what in raw("settings.keys_list"):
-            name = label(combination, "strong")
-            name.setFixedWidth(KEY_WIDTH)
-            line = row(name, label(what))
-            line.setStretch(1, 1)
-            keys.box.addLayout(line)
+        keys.box.addLayout(keys_table())
         return [
             self._updates(),
             Card(
@@ -153,7 +200,6 @@ class SettingsPage(Page):
                 self._field("trusted", self.trusted),
                 self._field("watch", self.watch),
             ),
-            row(button(say("word.save"), self._save, "main", "save"), None),
             Card(
                 label(say("settings.cited_title"), "heading"),
                 self.cited,
@@ -295,8 +341,9 @@ class SettingsPage(Page):
         """Return the card for updating the app."""
         vm = self.vm
         self.news = label("", "heading")
-        self.notes = label("", "soft", wide=True)
-        self.notes.setTextFormat(Qt.TextFormat.MarkdownText)
+        self.notes, self.all = notes_label(), notes_label()
+        self.more = Fold(say("update.more"), say("update.less"), self.all)
+        self.far = Meter(0, 1, 0)
         self.look_now = button(say("update.look"), vm.look, "", "find")
         self.get = button(say("update.get"), vm.get, "main", "download")
         self.again = button(vm.restart_words, self.nav.restart, "main")
@@ -308,6 +355,8 @@ class SettingsPage(Page):
         return Card(
             self.news,
             self.notes,
+            self.far,
+            self.more,
             Flow(self.look_now, self.get, self.again),
             self.auto,
         )
@@ -317,8 +366,17 @@ class SettingsPage(Page):
         vm = self.vm
         self.news.setText(vm.title)
         self.notes.setText(vm.text)
+        self.all.setText(vm.all_notes)
+        self.more.setVisible(bool(vm.all_notes) and not vm.busy)
+        self.far.setVisible(vm.far is not None)
+        if vm.far:
+            done, of = vm.far
+            self.far.setRange(0, of)
+            self.far.setValue(done)
+        self.get.setText(vm.get_words)
         self.look_now.setVisible(not vm.release)
-        self.get.setVisible(bool(vm.release) and not vm.installed)
+        ready = bool(vm.release) and not vm.installed and not vm.busy
+        self.get.setVisible(ready)
         self.again.setVisible(vm.installed)
         self.look_now.setEnabled(not vm.busy)
         self.get.setEnabled(not vm.busy)
@@ -349,9 +407,4 @@ class SettingsPage(Page):
 
     def _save(self):
         """Save what was typed about the services and the websites."""
-        self.vm.save(
-            email=self.email.text().strip(),
-            openalex_key=self.key.text().strip(),
-            watch=self.watch.toPlainText(),
-            trusted=self.trusted.toPlainText(),
-        )
+        self.vm.save(**self._typed())

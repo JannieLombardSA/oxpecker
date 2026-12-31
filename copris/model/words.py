@@ -73,7 +73,7 @@ def tip(words):
     words -- the words on the button
     """
     # "Found (12)": the number is not part of the name
-    return raw("tips").get(re.sub(r" \(\d+\)$", "", words), "")
+    return raw("tips").get(re.sub(r" \([\d.]+(?: MB)?\)$", "", words), "")
 
 
 def count(key, number, **parts):

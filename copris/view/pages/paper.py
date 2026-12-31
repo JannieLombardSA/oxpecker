@@ -11,7 +11,9 @@ from ...model.words import raw, say
 from ...viewmodel import paper_vm
 from ...viewmodel.paper_vm import PaperViewModel
 from ..paper_card import action_buttons, badges
+from ..place import Place
 from ..printing import write_pdf
+from ..removing import delete
 from ..widgets import (
     Card,
     Flow,
@@ -67,7 +69,7 @@ def finding_view(finding, vm, nav):
     return out
 
 
-class PaperPage(Page):
+class PaperPage(Place, Page):
     """Title, buttons, "Can I trust it?", summary and own opinion."""
 
     def __init__(self, app, nav):
@@ -81,6 +83,7 @@ class PaperPage(Page):
         self.app, self.nav = app, nav
         self.vm = PaperViewModel(app, nav.projects)
         self.unfolded = False  # True while every check is shown
+        self.kept = None  # (decision, notes) as they were saved last
         self.head, self.trust = QVBoxLayout(), QVBoxLayout()
         self.rest = QVBoxLayout()
         for part in (self.head, self.trust, self.rest):
@@ -121,6 +124,59 @@ class PaperPage(Page):
         self._draw_rest()
         self.top()
         self.vm.check()
+
+    # ---- for the bars at the top ----
+    def spot(self):
+        """Return the paper that is shown."""
+        paper = self.vm.paper
+        return (self.vm.key, paper) if paper else (None, None)
+
+    def go_to(self, load):
+        """Show a paper again.
+
+        Arguments:
+        load -- the paper dictionary
+
+        Returns:
+        True: a paper can be shown even if it left the library.
+        """
+        if load:
+            self.open(load)
+        return True
+
+    def path(self):
+        """Return the title."""
+        return [(self.vm.paper["title"], None)] if self.vm.paper else []
+
+    def can(self):
+        """Return what can be done with the paper."""
+        out = {}
+        if self.vm.paper and self.vm.is_known:
+            out["delete"] = self._delete
+        if self.vm.paper and self.vm.state.report:
+            out["print"] = self._save_report
+        return out
+
+    def _delete(self):
+        """Delete the paper with its PDF and notes, if the person agrees."""
+        if delete(self, self.app.removal([self.vm.paper])):
+            self.nav.go_back()
+
+    def _typed(self):
+        """Return (decision, notes) as they are on the page now."""
+        return self.choice.currentText(), self.notes.toPlainText()
+
+    def saved_state(self):
+        """Return whether the person's opinion is saved."""
+        if not self.kept:
+            return ""
+        same = self._typed() == self.kept
+        return say("bar.state" if same else "bar.not_yet")
+
+    def keep(self):
+        """Save the person's opinion, if it was changed."""
+        if self.kept and self._typed() != self.kept:
+            self._save_opinion()
 
     def _draw_head(self):
         """Draw the title and the buttons."""
@@ -201,18 +257,16 @@ class PaperPage(Page):
         self.choice.setAccessibleName(say("paper.opinion"))
         self.notes = Note(notes, say("paper.notes"))
         self.notes.setAccessibleName(say("paper.notes"))
-        save = button(say("word.save"), self._save_opinion, "", "save")
+        self.kept = self._typed()
         self.rest.addWidget(label(say("paper.opinion"), "heading"))
         self.rest.addWidget(label(say("paper.opinion_help"), "soft"))
         self.rest.addLayout(row(self.choice, None))
         self.rest.addWidget(self.notes)
-        self.rest.addLayout(row(save, None))
 
     def _save_opinion(self):
         """Save the person's own opinion."""
-        self.vm.save_opinion(
-            self.choice.currentText(), self.notes.toPlainText()
-        )
+        self.kept = self._typed()
+        self.vm.save_opinion(*self.kept)
 
     def _pubpeer(self):
         """Open the comments of other scientists in the web browser."""

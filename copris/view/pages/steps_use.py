@@ -245,6 +245,10 @@ class ReportStep(Step):
         self.box.addWidget(label(say("guided.report.flow"), "heading"))
         self.box.addWidget(flow)
 
+    def can(self):
+        """Return the way to save the report, to print it."""
+        return {"print": self._save}
+
     def _save(self):
         """Write the report and the tables behind it."""
         folder = QFileDialog.getExistingDirectory(

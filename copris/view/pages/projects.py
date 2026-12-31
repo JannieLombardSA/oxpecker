@@ -2,7 +2,7 @@
 
 from html import escape
 
-from PyQt6.QtCore import QMimeData, Qt
+from PyQt6.QtCore import QMimeData
 from PyQt6.QtGui import (
     QFont,
     QGuiApplication,
@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (
 from ...model.words import count, say
 from ...viewmodel.projects_vm import AGAINST, FOR
 from ...viewmodel.sections_vm import ALL
+from ..place import Place
 from ..removing import delete
 from ..style_picker import StylePicker
 from ..widgets import (
@@ -45,7 +46,7 @@ from .source_form import SourceForm
 PAPERS, NOTES, STATEMENTS, REFERENCES = "papers", "notes", "statements", "refs"
 
 
-class ProjectsPage(Page):
+class ProjectsPage(Place, Page):
     """The list of projects, or one open project."""
 
     def __init__(self, app, nav):
@@ -146,6 +147,46 @@ class ProjectsPage(Page):
         self.vm.open(number)
         self.top()
 
+    # ---- for the bars at the top ----
+    def spot(self):
+        """Return the project and the tab that are open."""
+        here = (self.vm.id, self.tabs.value) if self.vm.id else None
+        return here, here
+
+    def go_to(self, load):
+        """Open a project again, or the list.
+
+        Arguments:
+        load -- (number, tab), or None for the list
+
+        Returns:
+        False if the project was deleted.
+        """
+        if not load:
+            self.refresh()
+            return True
+        number, tab = load
+        if number not in dict(self.vm.names()):
+            return False
+        self.tabs.show_chosen(tab)
+        self.open(number)
+        return True
+
+    def path(self):
+        """Return the name of the project."""
+        return [(self.vm.data["name"], None)] if self.vm.id else []
+
+    def can(self):
+        """Return what can be done with the open project."""
+        if not self.vm.id:
+            return {}
+        number = self.vm.id
+        return {"delete": lambda: self._delete(number)}
+
+    def saved_state(self):
+        """Return that everything is saved, once something is open."""
+        return say("bar.state") if self.vm.id else ""
+
     # ---- one project ----
     def _draw(self, *_):
         """Draw the open project again, without the page jumping.
@@ -170,11 +211,6 @@ class ProjectsPage(Page):
         }
         for name, n in numbers.items():
             self.tabs.words(name, f"{say(f'project.tab.{name}')} ({n})")
-        self.head.addWidget(
-            button(say("project.all"), self.refresh, "link", "back"),
-            0,
-            Qt.AlignmentFlag.AlignLeft,
-        )
         self.head.addWidget(label(data["name"], "title"))
         question = QLineEdit(data["question"])
         question.setAccessibleName(say("project.question_hint"))

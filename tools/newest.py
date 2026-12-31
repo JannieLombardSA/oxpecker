@@ -46,6 +46,7 @@ def describe(package, system, version, log):
         "address": f"{RELEASES}/v{version}/{package.name}",
         "sha256": hashlib.sha256(package.read_bytes()).hexdigest(),
         "notes": notes(version, log),
+        "size": package.stat().st_size,
     }
 
 

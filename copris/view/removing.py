@@ -46,6 +46,20 @@ class DeleteForm(QDialog):
         self.setLayout(column(page, row(None, keep, self.go)))
         self.resize(620, 420)
 
+    @staticmethod
+    def agrees(parent, what):
+        """Ask the person.
+
+        Arguments:
+        parent -- the part of the window that asks
+        what -- the Removal
+
+        Returns:
+        True if it may be deleted.
+        """
+        answer = DeleteForm(parent, what).exec()
+        return answer == QDialog.DialogCode.Accepted
+
 
 def delete(parent, what):
     """Delete something, if the person agrees.
@@ -57,8 +71,19 @@ def delete(parent, what):
     Returns:
     True if it is gone.
     """
-    if DeleteForm(parent, what).exec() != QDialog.DialogCode.Accepted:
-        return False
+    return DeleteForm.agrees(parent, what) and carry_out(parent, what)
+
+
+def carry_out(parent, what):
+    """Delete something to which the person agreed.
+
+    Arguments:
+    parent -- the part of the window that asked
+    what -- the Removal
+
+    Returns:
+    True if it is gone.
+    """
     left = removal.carry_out(what)
     if not left:
         parent.window().app.told.emit(say("remove.gone", name=what.name))
