@@ -346,7 +346,8 @@ class Docs(unittest.TestCase):
         got = textscan.scan(
             "p \ue09b 0.03 n \ue09b 5 " * 5 + "p = 0.04 n = 4", True
         )
-        self.assertEqual([f.title for f in got], [say("found.garbled.title")])
+        self.assertEqual(got[0].title, say("found.garbled.title"))
+        self.assertEqual(got[1].name, "read")
 
     def test_title_match(self):
         t = "Wildlife Research\nState-shifts of lion prey selec-\ntion in the Kruger National Park\nAbstract"
@@ -1383,7 +1384,7 @@ class Writer:
         """
         self.text, self.read = text, []
 
-    def ask(self, rules, task, afresh=False):
+    def ask(self, rules, task, afresh=False, told=None, stopped=None):
         """Remember the task and answer."""
         self.read.append(task)
         return self.text
@@ -2067,13 +2068,13 @@ class Standard(unittest.TestCase):
 
             name = "test"
 
-            def ask(self, rules, task, afresh=False):
+            def ask(self, rules, task, afresh=False, told=None, stopped=None):
                 """Keep the task, and say yes to everything."""
                 self.task = task
                 return "1. YES - a\n2. YES - b"
 
         one = Teacher()
-        got = feedback.judge(one, "Q?", "S", ["A?", "B?"], "Mine {x}")
+        got = feedback.judge(one, ("Q?", "S", ["A?", "B?"], "Mine {x}"))
         self.assertEqual((got.verdict, got.by), (feedback.GOOD, "test"))
         self.assertIn("ANSWER START\nMine {x}\nANSWER END", one.task)
         self.assertIn("2. B?", one.task)

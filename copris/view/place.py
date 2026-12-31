@@ -1,13 +1,20 @@
-"""VIEW: what every page tells the bars at the top about itself.
+"""VIEW: what every page tells the top of the window about itself.
 
-The menu, the toolbar and the path are the same on every page. A page only
-says where it is and what can be done there; it has no Back, Save or Undo of
-its own.
+Where someone works in a document or reads a paper, the window has a menu, a
+toolbar and a path. Every other page only has Back at the top. A page says
+where it is and what can be done there; it has no Back of its own.
 """
 
 
 class Place:
     """The answers of a page with nothing inside it. Pages replace them."""
+
+    keeps_itself = False  # True if it saves a moment after someone typed
+
+    @property
+    def has_tools(self):
+        """Return True while the menu and the toolbar are of use here."""
+        return False
 
     def spot(self):
         """Return (what is open here, what is needed to open it again).

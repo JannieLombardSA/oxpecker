@@ -10,6 +10,8 @@ The engine only listens to this computer and only runs while the app needs
 it. Nothing about a paper leaves the computer.
 """
 
+from __future__ import annotations
+
 import atexit
 import hashlib
 import http.client
@@ -22,78 +24,99 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
+from threading import Lock
+from typing import Any
 
 from .net import NetError
-from .ollama import AFRESH, after_thinking
+from .ollama import AFRESH, CONTEXT, LONGEST_ANSWER, Asked, Told, listen
 from .system import QUIET, WINDOWS, program
 from .words import say
 
 ENGINE = "llama-server"
 # The packages with the engine, and with its support for graphics cards
 PACKAGES = ("llama.cpp-tools", "libggml0-backend-vulkan")
-# Qwen 3.5 with 4 billion parameters. Licence: Apache 2.0. The address names
-# one fixed version, and the checksum proves that the file is that version.
-NAME = "Qwen3.5-4B-Q4_K_M.gguf"
+# Gemma 4 E2B, made for telephones and small graphics cards. Licence: Apache
+# 2.0. The address names one fixed version, and the checksum proves that the
+# file is that version. In a trial with the tasks of this app it was both the
+# quickest and the best of five models of this size.
+NAME = "gemma-4-E2B-it-Q4_K_M.gguf"
 ADDRESS = (
-    "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/"
-    "e87f176479d0855a907a41277aca2f8ee7a09523/" + NAME
+    "https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/"
+    "0314792d7f1f7e229411f620751375812bb9faf2/" + NAME
 )
-SIZE = 2_740_937_888  # bytes
-CHECKSUM = "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4"
+SIZE = 3_106_738_272  # bytes
+CHECKSUM = "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8"
+# The models that this app can use: file -> (size, name for the person). The
+# second one was fetched by version 1.17.0 and older, and still does well.
+KNOWN = {
+    NAME: (SIZE, "Gemma 4 E2B"),
+    "Qwen3.5-4B-Q4_K_M.gguf": (2_740_937_888, "Qwen 3.5 4B"),
+}
 SPARE = 1_000_000_000  # bytes to leave free on the disk
 CHUNK = 1 << 20  # bytes read at a time
-# Room for the question and the answer, in tokens (about 3/4 of a word)
-CONTEXT = 6144
-LONGEST_ANSWER = 1200  # tokens; stops a model that repeats itself
+INSTALL_WAIT = 900  # seconds, with time to type the password
 START_WAIT = 180  # seconds; an old disk needs a while for 3 GB
-ANSWER_WAIT = 900  # seconds; without a graphics card it can take minutes
+ANSWER_WAIT = 300  # seconds without a single new word
 
 # How the engine must work. An empty text is an option without a value.
 OPTIONS = {
     "--ctx-size": str(CONTEXT),
     "--parallel": "1",
-    # As much as fits goes to the graphics card, with 512 MB to spare.
-    "--fit": "on",
-    "--fit-target": "512",
+    "--ubatch-size": "256",
     # Thinking aloud would take minutes and use up the room.
     "--reasoning": "off",
     "--no-webui": "",
     "--offline": "",
 }
 
+# The whole model on the graphics card is twice as quick as a part of it. If
+# it does not fit, as much as fits goes there, with 512 MB to spare.
+WHOLE = {"--gpu-layers": "99", "--fit": "off"}
+PART = {"--fit": "on", "--fit-target": "512"}
+ALL_ELSE = {**OPTIONS, **PART}
 
-def has_engine():
+
+def has_engine() -> bool:
     """Return True if the engine is installed."""
     return program(ENGINE) is not None
 
 
-def install_engine():
+def install_engine() -> None:
     """Install the engine. The system asks the person for the password."""
     if WINDOWS:  # there it comes with the app, so something is wrong
         raise NetError(say("helper.no_engine_windows"))
     command = ["pkexec", "apt-get", "install", "-y", *PACKAGES]
     try:
-        done = subprocess.run(command, capture_output=True, check=False)
-    except OSError as e:
-        raise NetError(say("helper.no_engine", why=str(e))) from None
+        done = subprocess.run(
+            command, capture_output=True, check=False, timeout=INSTALL_WAIT
+        )
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise NetError(say("helper.no_engine", why=str(e))) from e
     if done.returncode or not has_engine():
         lines = done.stderr.decode("utf-8", "replace").strip().splitlines()
         why = lines[-1] if lines else ""
         raise NetError(say("helper.no_engine", why=why))
 
 
-def has_model(folder):
-    """Return True if the model was downloaded completely.
+def model_in(folder: Path) -> Path | None:
+    """Return the best model that was downloaded completely.
 
     Arguments:
-    folder -- where the model is kept
+    folder -- where the models are kept
+
+    Returns:
+    Its Path, or None if there is none.
     """
-    path = Path(folder) / NAME
-    return path.exists() and path.stat().st_size == SIZE
+    for name, (size, _) in KNOWN.items():
+        path = Path(folder) / name
+        if path.exists() and path.stat().st_size == size:
+            return path
+    return None
 
 
-def fetch_model(folder, stopped):
+def fetch_model(folder: Path, stopped: Asked) -> Iterator[tuple[int, int]]:
     """Download the model, or go on where the last try stopped.
 
     Arguments:
@@ -141,33 +164,49 @@ def fetch_model(folder, stopped):
     part.replace(folder / NAME)
 
 
-def _free_port():
+def _free_port() -> int:
     """Return a number for a connection that no program uses now."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]
 
 
+def _pick(line: bytes) -> str | None:
+    """Return the new words in one line of the engine, or None at the end.
+
+    Arguments:
+    line -- for example b'data: {"choices": [{"delta": ...}]}'
+    """
+    text = line.decode("utf-8").removeprefix("data:").strip()
+    if text == "[DONE]":
+        return None
+    choices = json.loads(text).get("choices") or [{}]
+    return (choices[0].get("delta") or {}).get("content") or ""
+
+
 class Helper:
     """The engine with the model. It starts when it is first asked."""
 
-    name = "Qwen 3.5 4B"  # for the person
+    is_slow = False
 
-    def __init__(self, folder):
+    def __init__(self, model: Path) -> None:
         """Note where the model is.
 
         Arguments:
-        folder -- the folder with the model; the engine's log goes there too
+        model -- the file, from model_in(); the engine's log goes there too
         """
-        self.model = Path(folder) / NAME
-        self.log = Path(folder) / "engine.log"
-        self.process, self.home = None, ""
+        self.model = Path(model)
+        self.name = KNOWN.get(self.model.name, (0, self.model.stem))[1]
+        self.log = self.model.with_name("engine.log")
+        self.process: subprocess.Popen[bytes] | None = None
+        self.home = ""
+        self.starting = Lock()
         # A new password each time, so no web page or other person on this
         # computer can use the engine.
         self.password = secrets.token_hex(16)
         atexit.register(self.stop)
 
-    def _open(self, path, body=None, timeout=5):
+    def _ask(self, path: str, body: Any = None, timeout: float = 5) -> Any:
         """Send a request to the engine.
 
         Arguments:
@@ -176,7 +215,7 @@ class Helper:
         timeout -- seconds to wait
 
         Returns:
-        The answer from its JSON.
+        The open answer. Closing it stops what the engine is doing for it.
         """
         data = json.dumps(body).encode() if body is not None else None
         kind = {
@@ -186,18 +225,31 @@ class Helper:
         asked = urllib.request.Request(self.home + path, data, kind)
         # An empty proxy list: this must stay on the computer.
         direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with direct.open(asked, timeout=timeout) as r:
-            return json.load(r)
+        return direct.open(asked, timeout=timeout)
 
-    def start(self):
+    def start(self) -> None:
         """Start the engine and wait until the model is loaded."""
-        if self.process and self.process.poll() is None:
-            return
+        with self.starting:  # two tasks can need it at the same moment
+            if self.process and self.process.poll() is None:
+                return
+            if self._run({**OPTIONS, **WHOLE}) or self._run(ALL_ELSE):
+                return
+        raise NetError(say("helper.no_start", log=str(self.log)))
+
+    def _run(self, options: dict[str, str]) -> bool:
+        """Start the engine with these options.
+
+        Arguments:
+        options -- the name and value of each; empty if it has no value
+
+        Returns:
+        True once it is ready, or False if it could not load the model.
+        """
         port = _free_port()
         self.home = f"http://127.0.0.1:{port}"
         command = [program(ENGINE) or ENGINE, "--model", str(self.model)]
         command += ["--host", "127.0.0.1", "--port", str(port)]
-        command += [x for o, v in OPTIONS.items() for x in (o, v) if x]
+        command += [x for o, v in options.items() for x in (o, v) if x]
         settings = {**os.environ, "LLAMA_API_KEY": self.password}
         try:
             with open(self.log, "wb") as log:
@@ -209,20 +261,37 @@ class Helper:
         end = time.monotonic() + START_WAIT
         while time.monotonic() < end and self.process.poll() is None:
             try:
-                if self._open("/health").get("status") == "ok":
-                    return
+                with self._ask("/health") as r:
+                    if json.load(r).get("status") == "ok":
+                        return True
             except (OSError, ValueError, http.client.HTTPException):
                 time.sleep(0.5)  # it is still loading
         self.stop()
-        raise NetError(say("helper.no_start", log=str(self.log)))
+        return False
 
-    def ask(self, rules, task, afresh=False):
+    def warm(self) -> None:
+        """Load the model, so that the first answer does not wait for it."""
+        try:
+            self.start()
+        except NetError:
+            pass  # the first question will say what is wrong
+
+    def ask(
+        self,
+        rules: str,
+        task: str,
+        afresh: bool = False,
+        told: Told | None = None,
+        stopped: Asked | None = None,
+    ) -> str:
         """Give the model a task.
 
         Arguments:
         rules -- how it must behave
         task -- what to do, with the sentences to work from
         afresh -- True for another answer than the last time
+        told -- called with what was written so far, or None
+        stopped -- tells whether the person wants to stop, or None
 
         Returns:
         The answer as text.
@@ -233,18 +302,23 @@ class Helper:
                 {"role": "system", "content": rules},
                 {"role": "user", "content": task},
             ],
+            "stream": True,
             # At 0 the same question always gets the same answer.
             "temperature": AFRESH if afresh else 0,
             "max_tokens": LONGEST_ANSWER,
         }
         try:
-            got = self._open("/v1/chat/completions", body, ANSWER_WAIT)
-            said = got["choices"][0]["message"]["content"] or ""
-            return after_thinking(said)
-        except (OSError, ValueError, http.client.HTTPException) as e:
+            with self._ask("/v1/chat/completions", body, ANSWER_WAIT) as r:
+                return listen(r, _pick, told, stopped)
+        except (
+            OSError,
+            ValueError,
+            LookupError,
+            http.client.HTTPException,
+        ) as e:
             raise NetError(say("helper.broken", why=str(e))) from None
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop the engine and free the memory of the graphics card."""
         if self.process and self.process.poll() is None:
             self.process.terminate()

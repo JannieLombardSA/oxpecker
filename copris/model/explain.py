@@ -9,9 +9,14 @@ paper, and the app says so.
 
 import re
 
+from .summary import numbers_in
 from .words import LANGUAGE, load, say
 
 LONGEST = 1500  # characters of highlighted text that are explained
+# Numbers that every researcher uses, such as the 0.05 limit
+COMMON = {"0.05", "95", "100", "1", "2", "0"}
+_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z\u201c\"(])")
+_SPELT = re.compile(r"\b(?:zero|nought|oh) point\b", re.I)
 MOST = 4  # glossary entries shown for one piece of text
 
 
@@ -59,7 +64,7 @@ def lookup(text):
     return [entry for _, entry in found[:MOST]]
 
 
-def ask(helper, text, around, title):
+def ask(helper, text, around, title, told=None, stopped=None):
     """Let the model explain a text in plain words.
 
     Arguments:
@@ -67,6 +72,8 @@ def ask(helper, text, around, title):
     text -- what the person highlighted
     around -- the paragraph it stands in, so that it is read in context
     title -- the title of the paper
+    told -- called with what was written so far, or None
+    stopped -- tells whether the person wants to stop, or None
 
     Returns:
     The explanation as text.
@@ -79,5 +86,26 @@ def ask(helper, text, around, title):
         title=title,
         known=known or say("word.none"),
     )
-    said = helper.ask(say("prompt.explain_rules"), task)
-    return " ".join(said.replace("**", "").split())
+    allowed = numbers_in(f"{text} {around} {title} {known}", True) | COMMON
+    show = (lambda so_far: told(_plain(so_far, allowed))) if told else None
+    rules = say("prompt.explain_rules")
+    return _plain(helper.ask(rules, task, False, show, stopped), allowed)
+
+
+def _plain(text, allowed):
+    """Return what the model wrote as one paragraph without marks.
+
+    Arguments:
+    text -- its words
+    allowed -- the numbers that it may use
+
+    Returns:
+    The paragraph, without the sentences that have a number of their own.
+    "Usually less than 0.5" for a p-value would teach something wrong.
+    """
+    kept = [
+        s
+        for s in _END.split(" ".join(text.replace("**", "").split()))
+        if numbers_in(s) <= allowed and not _SPELT.search(s)
+    ]
+    return " ".join(kept)

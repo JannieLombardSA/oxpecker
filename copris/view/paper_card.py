@@ -53,7 +53,7 @@ def attach_pdf(parent, app, paper):
     path, _ = QFileDialog.getOpenFileName(
         parent, say("card.attach_title"), "", say("card.pdf_files")
     )
-    problem = app.attach(paper, path) if path else ""
+    problem = app.fetcher.attach(paper, path) if path else ""
     if problem:
         QMessageBox.warning(parent, say("app.name"), problem)
 
@@ -86,7 +86,7 @@ def action_buttons(card_owner, app, nav, paper, state):
         "busy": ("card.downloading", None, "main", ""),
         "download": (
             "card.download",
-            lambda: app.download(paper),
+            lambda: app.fetcher.download(paper),
             "main",
             "download",
         ),

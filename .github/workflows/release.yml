@@ -39,10 +39,12 @@ jobs:
             python3-pyqt6.qtpdf python3-pyqt6.qtwebengine \
             python3-pyqt6.qtwebchannel python3-pyqt6.qtqml \
             citation-style-language-styles citation-style-language-locales \
-            poppler-utils qt6-svg-plugins fonts-noto-core
+            poppler-utils qt6-svg-plugins fonts-noto-core mypy
 
       - name: Check the coding standard
-        run: python3 tools/check_standard.py
+        run: |
+          python3 tools/check_standard.py
+          mypy
 
       - name: Run the tests
         run: python3 -m unittest -v

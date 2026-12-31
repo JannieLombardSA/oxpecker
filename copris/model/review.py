@@ -34,6 +34,7 @@ AUTHOR_PAGES = 5  # of 100 papers; hardly anybody has written more
 MOST_PEOPLE = 50  # OpenAlex takes no more in one question
 AUTHOR = 40  # points for the right author, if one was asked for
 NEAR = 5  # other words that may stand between the words of a topic
+TELLING = 25  # letters; two papers seldom have the same longer title
 ENOUGH = 5  # with this many good matches, loose words are left out
 
 
@@ -342,7 +343,11 @@ class Pile:
         """
         # "The Lion!" and "the lion" are the same title
         title = re.sub(r"\W+", "", paper["title"].lower())
-        names = [(title, str(paper["year"]))]
+        # Every volume has an "Editorial". Such a title says nothing, so then
+        # the DOI decides, and the first author always counts.
+        first = paper["authors"][0].split() if paper["authors"] else [""]
+        only = paper["doi"] if len(title) < TELLING else ""
+        names = [(title, str(paper["year"]), first[-1].lower(), only)]
         if paper["doi"]:
             names.insert(0, ("doi", paper["doi"]))
         key = next((self.index[n] for n in names if n in self.index), None)
@@ -583,6 +588,8 @@ class Search:
         """
         if where == "by_name":
             name = " ".join([*self.by.initials, self.by.surname])
+            # These signs divide the parts of a question to OpenAlex.
+            name = re.sub(r"[,|:&]+", " ", name)
             return f"raw_author_name.search:{name}"
         ids = [p["id"].rsplit("/", 1)[-1] for p in self._people()]
         return f"authorships.author.id:{'|'.join(ids)}" if ids else ""

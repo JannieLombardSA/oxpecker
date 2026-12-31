@@ -78,6 +78,7 @@ class MainWindow(QMainWindow):
         """
         super().__init__()
         self.app = app
+        self.is_clean = True  # False if a job still runs after closing
         self.setWindowTitle(say("app.name"))
         self.resize(1180, 820)
         self.setMinimumSize(480, 420)
@@ -119,7 +120,9 @@ class MainWindow(QMainWindow):
         app.update_found.connect(self._update_found)
         # A few seconds later, so that the window opens quickly
         self.first_look = QTimer(self, singleShot=True, interval=4000)
-        self.first_look.timeout.connect(lambda: app.look_for_update(False))
+        self.first_look.timeout.connect(
+            lambda: app.updates.look_for_update(False)
+        )
         self.first_look.start()
         app.opened.connect(self.open_paper)
         app.jobs.failed.connect(self._failed)
@@ -211,8 +214,11 @@ class MainWindow(QMainWindow):
         Arguments:
         name -- its name
         """
+        page, was_here = self.pages[name], self.here == name
         self._show(name)
-        self.pages[name].refresh()
+        if was_here and not page.has_tools:
+            page.go_to(None)  # from something inside it to its start
+        page.refresh()
         self.commands.refresh()
 
     def note_spot(self):
@@ -327,7 +333,7 @@ class MainWindow(QMainWindow):
     def do_recheck(self):
         """Look whether papers were retracted since the last time."""
         self.go("library")
-        self.app.recheck_library()
+        self.app.checks.recheck_library()
 
     def settings(self, part):
         """Open a part of the settings.
@@ -482,7 +488,7 @@ class MainWindow(QMainWindow):
 
     def restart(self):
         """Close the app and start the new version."""
-        starts_itself = self.app.replace()
+        starts_itself = self.app.updates.replace()
         if not self.close():
             return  # the person wants to save the document first
         self.leaving.emit()
@@ -667,5 +673,5 @@ class MainWindow(QMainWindow):
         self.link.close()
         self.pages["reader"].remember()
         self.pages["browser"].close_down()
-        self.app.close()
+        self.is_clean = self.app.close()
         event.accept()

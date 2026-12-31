@@ -56,6 +56,7 @@ from copris.model.sources import Sources
 from copris.model.store import Store
 from copris.model.words import raw, say
 from copris.view import printing, theme
+from copris.view.check_view import CheckView
 from copris.view.main_window import MainWindow
 from copris.view.pages.attempt import Attempt
 from copris.view.pages.filing_form import FilingForm
@@ -179,11 +180,16 @@ class Handler(BaseHTTPRequestHandler):
         if "think" in body:
             self._give(b"{}", 400)
             return
+        if not body["messages"]:  # only to load the model
+            self._give(b"{}")
+            return
         Handler.asked.append(body["messages"][-1]["content"])
         Handler.free = body["options"]["temperature"]
         text = body["messages"][-1]["content"].split("\n\n")[1]
         content = text.split(". ")[-1]
-        self._give(json.dumps({"message": {"content": content}}).encode())
+        lines = [{"message": {"content": w + " "}} for w in content.split()]
+        lines.append({"message": {"content": ""}, "done": True})
+        self._give("\n".join(map(json.dumps, lines)).encode())
 
 
 # A stand-in for the engine with the language model. It is a real program, so
@@ -210,7 +216,12 @@ class H(BaseHTTPRequestHandler):
         else:
             text = task.split("\\n\\n")[1]
             a = "<think>Hm.</think>" + text.split(". ")[-1] + " Lions killed 87 rhinos."
-        self.give({{"choices": [{{"message": {{"content": a}}}}]}})
+        self.send_response(200)
+        self.end_headers()
+        for word in a.split(" "):
+            part = {{"choices": [{{"delta": {{"content": word + " "}}}}]}}
+            self.wfile.write(b"data: " + json.dumps(part).encode() + b"\\n\\n")
+        self.wfile.write(b"data: [DONE]\\n\\n")
 HTTPServer(("127.0.0.1", port), H).serve_forever()
 """
 
@@ -423,7 +434,7 @@ class Windows(unittest.TestCase):
             c.paper for c in cards if c.paper["title"] == TITLES[1][0]
         )
         for p in (paper, blocked):
-            self.app.download(p)
+            self.app.fetcher.download(p)
         self.wait(
             lambda: self.app.state(paper).pdf
             and self.app.state(blocked).message
@@ -566,14 +577,14 @@ class Windows(unittest.TestCase):
             c.paper for c in cards if c.paper["title"] == TITLES[1][0]
         )
         other["copy"] = "https://content.openalex.org/works/W2.pdf"
-        self.app.download(other)
+        self.app.fetcher.download(other)
         self.wait(lambda: self.app.state(other).message)
         self.assertTrue(self.app.state(other).need_key)
         self.assertIn("127.0.0.1", self.app.state(other).message)
         folder = Path(tempfile.mkdtemp(dir=self.dir.name))
-        self.app.browser_folder = lambda: folder
-        self.app.wait_for(paper)
-        self.app.wait_for(other)
+        self.app.fetcher.browser_folder = lambda: folder
+        self.app.fetcher.wait_for(paper)
+        self.app.fetcher.wait_for(other)
         self.shot("33-waiting")
         (folder / "10220119.pdf").write_bytes(Handler.pdf)
         self.wait(lambda: self.app.state(paper).pdf)
@@ -622,7 +633,7 @@ class Windows(unittest.TestCase):
         paper = next(
             c.paper for c in cards if c.paper["title"] == TITLES[0][0]
         )
-        self.app.download(paper)
+        self.app.fetcher.download(paper)
         self.wait(lambda: self.app.state(paper).pdf)
         self.w.read(paper)
         reader = self.w.pages["reader"]
@@ -855,7 +866,7 @@ class Windows(unittest.TestCase):
         self.app.keep(paper)
         path = Path(self.app.folder) / "paper.pdf"
         path.write_bytes(Handler.pdf)
-        self.app.attach(paper, str(path))
+        self.app.fetcher.attach(paper, str(path))
         self.settle()
         return paper
 
@@ -906,6 +917,8 @@ class Windows(unittest.TestCase):
         """A summary is made once, unless the person wants another."""
         Handler.ollama = True
         self.addCleanup(setattr, Handler, "ollama", False)
+        # Without the quick model of the app
+        (self.app.store.data / "models" / assistant.NAME).unlink()
         paper = self.in_library()
         self.w.read(paper)
         reader = self.w.pages["reader"]
@@ -1290,8 +1303,8 @@ class Windows(unittest.TestCase):
         paper = self.in_library()
         key = paper_key(paper)
         store, page = self.app.store, self.w.pages["settings"]
-        self.app.put_in_order(self.app.out_of_place())
-        self.assertEqual(self.app.out_of_place(), [])
+        self.app.filer.put_in_order(self.app.filer.out_of_place())
+        self.assertEqual(self.app.filer.out_of_place(), [])
         self.assertTrue((self.app.folder / "00_README.txt").exists())
         now = Path(store.entry(key).pdf)
         messy = (
@@ -1319,7 +1332,7 @@ class Windows(unittest.TestCase):
         self.assertTrue(messy.exists() and page.undo.isHidden())
         # A PDF from elsewhere is copied in, and stays where it was.
         own = Path(self.dir.name) / "x.pdf"
-        self.assertEqual(self.app.attach(paper, str(own)), "")
+        self.assertEqual(self.app.fetcher.attach(paper, str(own)), "")
         self.assertIn(self.app.folder, Path(store.entry(key).pdf).parents)
         self.assertTrue(own.exists())
 
@@ -1442,7 +1455,7 @@ class Windows(unittest.TestCase):
         teacher = types.SimpleNamespace(
             name="test", ask=lambda *_: said + "NEXT: Say how you measure."
         )
-        real, self.app.helper = self.app.helper, lambda: teacher
+        real, self.app.model.helper = self.app.model.helper, lambda: teacher
         one.go.click()
         self.assertTrue(one.vm.waiting)
         self.wait(lambda: not one.vm.waiting)
@@ -1472,14 +1485,14 @@ class Windows(unittest.TestCase):
         one.go.click()
         self.wait(lambda: not one.vm.waiting)
         self.assertTrue(one.vm.by_hand)
-        self.app.helper = lambda: None
+        self.app.model.helper = lambda: None
         own.go.click()
         self.assertTrue(own.vm.by_hand)
         page.verticalScrollBar().setValue(500)
         self.shot("64c-by-hand")
         own.vm.judge_by_hand([True, True, True, True])
         self.assertEqual(own.vm.result.verdict, GOOD)
-        self.app.helper = real
+        self.app.model.helper = real
 
     def test_answer_colours(self):
         """Green only ever means right, and red only ever means wrong."""
@@ -1603,10 +1616,17 @@ class Windows(unittest.TestCase):
         self.assertNotEqual(state(paper).report.text_scope, "full text")
         page = self.w.pages["paper"]
         page.trust.itemAt(page.trust.count() - 1).widget().switch.click()
-        self.app.download(paper)
+        opened = page.trust.itemAt(page.trust.count() - 1).widget()
+        title = opened.finding.title
+        self.app.fetcher.download(paper)
         self.wait(lambda: state(paper).report.text_scope == "full text")
-        checks = page.trust.itemAt(page.trust.count() - 1).widget()
-        self.assertFalse(checks.inside.isHidden())  # as it was left
+        same = [
+            c
+            for c in page.findChildren(CheckView)
+            if c.finding.title == title and c.inside
+        ]
+        # As it was left, or gone because the PDF is there now
+        self.assertTrue(same or title == say("found.no_full_text.title"))
 
     def test_a_tried_search_is_kept(self):
         """A search can be used after the app was closed, and sorted."""
@@ -1793,19 +1813,20 @@ class Windows(unittest.TestCase):
     def test_setting_up_a_model(self):
         """The card shows how far the download is."""
         paper = self.in_library()
-        self.app.helper = lambda: None
+        self.app.model.helper = lambda: None
         self.w.read(paper)
         reader = self.w.pages["reader"]
         reader._toggle_summary()
-        panel = reader.panel.summary
-        self.wait(lambda: panel.vm.needs_model)
+        panel, card = reader.panel.summary, reader.panel.card
+        self.wait(lambda: panel.vm.found)
+        self.assertTrue(card.isVisible())
         self.app.helper_news.emit("Installing")
-        self.assertEqual(panel.progress.text(), "Installing")
+        self.assertEqual(card.progress.text(), "Installing")
         self.app.helper_news.emit((700, 2700))
-        self.assertEqual((panel.bar.value(), panel.bar.maximum()), (700, 2700))
+        self.assertEqual((card.bar.value(), card.bar.maximum()), (700, 2700))
         self.app.helper_news.emit(False)
-        self.assertTrue(panel.get.isEnabled())
-        self.assertEqual(panel.progress.text(), say("summary.not_got"))
+        self.assertTrue(card.get.isEnabled())
+        self.assertEqual(card.progress.text(), say("helper.not_got"))
         self.assertTrue(panel.vm.as_text())
         panel.vm.add_to_notes()
         self.w.open_paper(paper)

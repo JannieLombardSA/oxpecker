@@ -8,8 +8,8 @@ import re
 
 from . import stats
 from .documents import unreadable_symbols
-from .findings import TEXT, WATCH, Finding, Level, found
-from .words import say
+from .findings import TEXT, WATCH, Finding, Level, Look, found
+from .words import raw, say
 
 # Only phrases published in Cabanac, Labbe and Magazinov (2021), Table 1:
 # the odd wording as a pattern, and the usual term.
@@ -78,6 +78,9 @@ EXACT_P = r"\b[Pp](?:[- ]?value)?\s*=\s*(0?\.\d+)"
 SMALL_SAMPLE = 10
 NEAR_LEAST, NEAR_SHARE = 3, 0.4
 MANY_TESTS = 20
+# Rules that need the whole paper, and rules that need readable symbols
+FULL_ONLY = ("p_bunched", "many_tests", "no_uncertainty")
+NUMBERS = (*FULL_ONLY, "small_sample", "p_wrong", "p_one_tailed")
 
 
 def quote(match, text, pad=60):
@@ -264,6 +267,36 @@ class Scan:
                 )
 
 
+def _read(run, watch):
+    """Return a finding that says what was looked for in the text.
+
+    Arguments:
+    run -- the Scan, after every rule
+    watch -- the person's own (term, reason) pairs
+
+    Returns:
+    A finding, with every rule and what came of it.
+    """
+    hits = {f.name for f in run.out}
+    lines = []
+    for name, words in raw("look.rules").items():
+        if name in FULL_ONLY and not run.full:
+            state = "needs_pdf"
+        elif name in NUMBERS and run.garbled:
+            state = "unreadable"
+        else:
+            state = "seen" if name in hits else "not_seen"
+        lines.append((words, say(f"look.{state}")))
+    for term, _ in watch:
+        mine = say("found.watched.title", term=term)
+        seen = any(f.title == mine for f in run.out)
+        lines.append((mine, say("look.seen" if seen else "look.not_seen")))
+    where = say("source.text" if run.full else "source.abstract")
+    n = len(run.text.split())
+    looks = [Look(where, "", "", [(say("look.words"), str(n)), *lines])]
+    return found("read", Level.PASS, {"n": len(lines)}, kind=TEXT, looks=looks)
+
+
 def scan(text, full, watch=()):
     """Run every text check.
 
@@ -284,4 +317,4 @@ def scan(text, full, watch=()):
     if not run.garbled:
         run.counts()
     run.watched(watch)
-    return run.out
+    return [*run.out, _read(run, watch)]

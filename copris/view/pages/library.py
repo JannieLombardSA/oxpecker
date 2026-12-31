@@ -61,7 +61,9 @@ class LibraryPage(Place, QWidget):
         self.tools = Flow(
             button(say("library.import"), self._import, "", "add"),
             button(say("library.export"), self._export, "", "file"),
-            button(say("library.recheck"), app.recheck_library, "", "done"),
+            button(
+                say("library.recheck"), app.checks.recheck_library, "", "done"
+            ),
             button(
                 say("places.open_pdfs"),
                 lambda: open_folder(app.folder),
@@ -413,14 +415,14 @@ class LibraryPage(Place, QWidget):
         path, kind = QFileDialog.getSaveFileName(
             self,
             say("library.export_title"),
-            self.app.export_place(["04_Exports"], ["Library"], ".ris"),
+            self.app.filer.export_place(["exports"], ["Library"], ".ris"),
             f"{ris};;{table}",
         )
         if not path:
             return
         if kind == table and not path.lower().endswith(".csv"):
             path = path.removesuffix(".ris") + ".csv"
-        problem = self.app.export(path, self.vm.to_export())
+        problem = self.app.filer.export(path, self.vm.to_export())
         if problem:
             QMessageBox.warning(self, say("app.name"), problem)
 

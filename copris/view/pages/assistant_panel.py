@@ -3,12 +3,13 @@
 from PyQt6.QtWidgets import QStackedWidget, QWidget
 
 from ...model.words import say
+from ..model_card import ModelCard
 from ..widgets import Chips, column, label, row
 from .cited_panel import CitedPanel
 from .summary_panel import SummaryPanel
 from .talk_panel import TalkPanel
 
-SUMMARY, ASK, CITED = "summary", "ask", "cited"
+SUMMARY, ASK, CITED = TABS = ("summary", "ask", "cited")
 
 
 class AssistantPanel(QWidget):
@@ -28,9 +29,7 @@ class AssistantPanel(QWidget):
         self.summary = SummaryPanel(summary, nav, go_to)
         self.talk = TalkPanel(talk, nav, go_to)
         self.cited = CitedPanel(cited, nav)
-        self.tabs = Chips(
-            [(n, say(f"talk.{n}")) for n in (SUMMARY, ASK, CITED)], SUMMARY
-        )
+        self.tabs = Chips([(n, say(f"talk.{n}")) for n in TABS], SUMMARY)
         self.stack = QStackedWidget()
         self.stack.addWidget(self.summary)
         self.stack.addWidget(self.talk)
@@ -40,9 +39,11 @@ class AssistantPanel(QWidget):
         # Always in sight, so nobody can use the AI without knowing this.
         self.told = label(say("ai.told"), "aside")
         self.told.setContentsMargins(18, 0, 12, 0)
-        whole = column(top, self.told, self.stack)
+        self.card = ModelCard(summary.app.setup)
+        self.card.setContentsMargins(18, 0, 12, 0)
+        whole = column(top, self.told, self.card, self.stack)
         whole.setContentsMargins(0, 0, 0, 0)
-        whole.setStretch(2, 1)
+        whole.setStretch(3, 1)
         self.setLayout(whole)
         self.tabs.changed.connect(self._show)
 
@@ -52,8 +53,9 @@ class AssistantPanel(QWidget):
         Arguments:
         name -- SUMMARY, ASK or CITED
         """
-        self.stack.setCurrentIndex((SUMMARY, ASK, CITED).index(name))
+        self.stack.setCurrentIndex(TABS.index(name))
         self.told.setVisible(name != CITED)  # references need no AI
+        self._look()
         if name == ASK:
             self.talk.question.setFocus()
         self.start()
@@ -76,12 +78,21 @@ class AssistantPanel(QWidget):
 
         A question gets its answer sooner without a summary before it.
         """
+        self._look()
         if self.tabs.value == SUMMARY:
             self.summary.vm.start()
         elif self.tabs.value == CITED:
             self.cited.vm.start()
         else:
             self.summary.vm.read()
+
+    def _look(self):
+        """Offer a model if there is none, or only a slow one."""
+        if self.tabs.value == CITED:
+            self.card.hide()
+            return
+        self.card.look()
+        self.summary.vm.app.model.warm()
 
     def show_references(self):
         """Go to the references."""

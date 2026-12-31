@@ -4,10 +4,10 @@ import html
 import re
 from datetime import datetime
 
-from .findings import RECORD, Level, Report, found
+from .findings import RECORD, Level, Look, Report, found
 from .net import NetError, NotFound
 from .textscan import scan
-from .words import say
+from .words import count, raw, say
 
 # Kinds of notice, as Crossref names them, and our name for each.
 STOPS = {
@@ -17,6 +17,9 @@ STOPS = {
     "partial_retraction": "partly_retracted",
 }
 CORRECTIONS = {"correction", "corrigendum", "erratum"}
+LISTED = 10  # retracted references that are named one by one
+# "RETRACTED: Black rhino diet", with a quotation mark or bracket before it
+_MARKED = re.compile(r"\W*(retracted|withdrawn)\b", re.I)
 
 
 def abstract_text(work):
@@ -135,10 +138,14 @@ def _notice_findings(cross):
         }
         parts = {"date": n["date"] or say("word.unknown_date")}
         if kind in STOPS:
-            undone = back and max(back) >= n["time"]
+            # Only a later date takes a retraction back. Without dates nobody
+            # can tell, and then the paper stays retracted.
+            undone = back and n["time"] and max(back) > n["time"]
             name = "reinstated" if undone else STOPS[kind]
             level = Level.SERIOUS if undone else Level.STOP
             out.append(found(name, level, parts, **more))
+            if back and not (n["time"] and max(back)):
+                out.append(found("reinstated_undated", Level.NOTE, **more))
         elif kind == "expression_of_concern":
             out.append(found("concern", Level.SERIOUS, parts, **more))
         elif kind in CORRECTIONS:
@@ -149,7 +156,122 @@ def _notice_findings(cross):
     return out
 
 
-def _standing(report, cross, work, missed):
+def _date(stamp):
+    """Return the date of an entry of Crossref, or that it is unknown.
+
+    Arguments:
+    stamp -- such as {"date-parts": [[2016, 6, 3]]}
+    """
+    parts = (stamp.get("date-parts") or [[]])[0] or []
+    known = [f"{p:02d}" for p in parts if p]
+    return "-".join(known) or say("word.unknown_date")
+
+
+def _crossref_says(cross):
+    """Return what Crossref answered, for a person to read.
+
+    Arguments:
+    cross -- the Crossref record
+
+    Returns:
+    A list of (what, what it says). Every notice is there, oldest first.
+    """
+    out = [
+        (say("look.title"), clean((cross.get("title") or [""])[0])),
+        (say("look.published"), _date(cross.get("issued") or {})),
+    ]
+    notices = _notices(cross)
+    for n in notices:
+        entry = raw(f"found.{STOPS.get(n['kind'], n['kind'])}", {})
+        name = entry.get("title") if isinstance(entry, dict) else ""
+        name = name or raw("look.kinds").get(n["kind"]) or n["kind"]
+        who = f" {say('word.and')} ".join(n["who"])
+        lines = [name.replace("_", " ")]
+        lines += [say("look.reported", who=who)] if who else []
+        lines += [f"https://doi.org/{n['doi']}"] if n["doi"] else []
+        out.append((n["date"] or say("word.unknown_date"), "\n".join(lines)))
+    if not notices:
+        out.append((say("look.notices"), say("look.no_notice")))
+    return [(what, text) for what, text in out if text]
+
+
+def _openalex_says(work):
+    """Return what OpenAlex answered, for a person to read.
+
+    Arguments:
+    work -- the OpenAlex work
+
+    Returns:
+    A list of (what, what it says).
+    """
+    source = (work.get("primary_location") or {}).get("source") or {}
+    marked = "retracted" if work.get("is_retracted") else "not_retracted"
+    refs = len(work.get("referenced_works") or [])
+    out = [
+        (say("look.title"), clean(work.get("display_name"))),
+        (say("look.mark"), say(f"look.{marked}")),
+        (say("look.journal"), source.get("display_name") or ""),
+        (say("look.references"), str(refs)),
+    ]
+    return [(what, text) for what, text in out if text]
+
+
+def _look(report, sources, service, answer):
+    """Note where the app looked last, and what it found there.
+
+    Arguments:
+    report -- the Report
+    sources -- the online Sources, which know the address
+    service -- the name of the source
+    answer -- (what, what it says) pairs
+
+    Returns:
+    A Look.
+    """
+    address = sources.log[-1] if sources.log else ""
+    return Look(service, address, report.checked[:16], answer)
+
+
+def _versions(report, sources, cross):
+    """Check whether the printed version of a preprint was retracted.
+
+    Arguments:
+    report -- the Report to add to
+    sources -- the online Sources
+    cross -- the Crossref record of the preprint
+    """
+    known = (cross.get("relation") or {}).get("is-preprint-of") or []
+    dois = [
+        k["id"] for k in known if k.get("id-type") == "doi" and k.get("id")
+    ]
+    for doi in dois[:2]:
+        link = f"https://doi.org/{doi}"
+        try:
+            other = sources.crossref(doi)
+        except NetError as e:
+            parts = {"why": str(e)}
+            report.findings.append(
+                found("version_unknown", Level.UNKNOWN, parts, link=link)
+            )
+            continue
+        bad = [f for f in _notice_findings(other) if f.level == Level.STOP]
+        if bad:
+            report.findings.append(
+                found(
+                    "version_retracted",
+                    Level.STOP,
+                    link=bad[0].link or link,
+                    source=bad[0].source,
+                    looks=[
+                        _look(
+                            report, sources, "Crossref", _crossref_says(other)
+                        )
+                    ],
+                )
+            )
+
+
+def _standing(report, cross, work, missed, looks):
     """Check for retractions and formal concerns.
 
     Arguments:
@@ -157,6 +279,7 @@ def _standing(report, cross, work, missed):
     cross -- the Crossref record, or None if it could not be read
     work -- the OpenAlex work, or an empty dictionary
     missed -- why a source gave no answer, by its name
+    looks -- the Look at each source
     """
     link = f"https://doi.org/{report.doi}" if report.doi else ""
     findings = _notice_findings(cross or {})
@@ -172,9 +295,7 @@ def _standing(report, cross, work, missed):
         ]
         findings += serious
     # A title such as "RETRACTED: Black rhino diet"
-    elif not serious and re.match(
-        r"\W*(retracted|withdrawn)\b", report.title, re.I
-    ):
+    elif not serious and _MARKED.match(report.title):
         serious = [
             found(
                 "retracted_title",
@@ -202,6 +323,8 @@ def _standing(report, cross, work, missed):
                 "standing_clear", Level.PASS, source=say("source.crossref_rw")
             )
         )
+    for f in report.findings:
+        f.looks = f.looks or looks
 
 
 def _references(report, sources, work):
@@ -225,16 +348,29 @@ def _references(report, sources, work):
         return
     parts = {"n": len(refs), "bad": len(bad)}
     source = say("source.openalex_rw")
+    said = [
+        (say("look.references"), str(len(refs))),
+        (say("look.of_these"), str(len(bad))),
+    ]
+    looks = [_look(report, sources, "OpenAlex", said)]
     if not bad:
         report.findings.append(
-            found("references_clear", Level.PASS, parts, source=source)
+            found(
+                "references_clear",
+                Level.PASS,
+                parts,
+                source=source,
+                looks=looks,
+            )
         )
         return
     listed = "\n".join(
         f"{clean(b.get('display_name'))} ({b.get('publication_year')}) "
         f"{b.get('doi') or ''}".strip()
-        for b in bad
+        for b in bad[:LISTED]
     )
+    if len(bad) > LISTED:
+        listed += "\n" + count("look.more", len(bad) - LISTED)
     report.findings.append(
         found(
             "references_retracted",
@@ -242,24 +378,27 @@ def _references(report, sources, work):
             parts,
             evidence=listed,
             source=source,
+            looks=looks,
         )
     )
 
 
-def _journal(report, cross, work):
+def _journal(report, cross, work, looks):
     """Check where the paper was published.
 
     Arguments:
     report -- the Report to add to
     cross -- the Crossref record, or an empty dictionary
     work -- the OpenAlex work
+    looks -- the Look at OpenAlex
     """
     source = (work.get("primary_location") or {}).get("source") or {}
     more = {"link": source.get("id", ""), "source": "OpenAlex"}
+    more["looks"] = looks
     posted = cross.get("type") == "posted-content"
     if work.get("type") == "preprint" or posted:
         report.findings.append(
-            found("preprint", Level.CAUTION, source="OpenAlex")
+            found("preprint", Level.CAUTION, source="OpenAlex", looks=looks)
         )
     if source.get("is_suspected_hijacked"):
         report.findings.append(found("hijacked", Level.SERIOUS, **more))
@@ -330,7 +469,37 @@ def short_authors(names, limit=3):
     return say("word.others", names=", ".join(names[:limit]), n=more)
 
 
-def check(sources, doi="", work=None, full_text="", watch=()):
+def _ask(sources, report, doi):
+    """Ask Crossref and OpenAlex about a paper.
+
+    Arguments:
+    sources -- the online Sources
+    report -- the Report, for the time of the check
+    doi -- the paper's DOI
+
+    Returns:
+    (Crossref record or None, OpenAlex work, why a source gave no answer by
+    its name, the Look at each source by its name).
+    """
+    got, missed, looks = {}, {}, {}
+    for name, ask, says in (
+        ("Crossref", sources.crossref, _crossref_says),
+        ("OpenAlex", sources.work, _openalex_says),
+    ):
+        try:
+            got[name] = ask(doi)
+            answer = says(got[name])
+        except NotFound:
+            missed[name] = say("found.not_known", source=name)
+        except NetError as e:
+            missed[name] = str(e)
+        if name in missed:
+            answer = [(say("look.no_answer"), missed[name])]
+        looks[name] = _look(report, sources, name, answer)
+    return got.get("Crossref"), got.get("OpenAlex") or {}, missed, looks
+
+
+def check(sources, doi="", work=None, full_text="", watch=(), now=None):
     """Check one paper against the records and, if there is any, its text.
 
     Arguments:
@@ -339,34 +508,27 @@ def check(sources, doi="", work=None, full_text="", watch=()):
     work -- what is already known from OpenAlex, or None
     full_text -- the text of the PDF, or an empty text
     watch -- the person's own (term, reason) pairs to look for
+    now -- the time of the check, or None for this moment
 
     Returns:
     A Report. A source that could not be reached is always reported, and
     never counts as a clean result.
     """
-    now = datetime.now().astimezone()
+    doi = doi.lower().removeprefix("https://doi.org/")
+    now = now or datetime.now().astimezone()
     report = Report(doi=doi, checked=now.strftime("%Y-%m-%d %H:%M %z"))
-    sources.log = report.requests
-    cross, missed = None, {}
+    before = len(sources.log)
+    cross, missed, looks = None, {}, {}
     if doi:
-        try:
-            cross = sources.crossref(doi)
-        except NotFound:
-            missed["Crossref"] = say("found.not_known", source="Crossref")
-        except NetError as e:
-            missed["Crossref"] = str(e)
-        try:
-            work = sources.work(doi)
-        except NotFound:
-            missed["OpenAlex"] = say("found.not_known", source="OpenAlex")
-        except NetError as e:
-            missed["OpenAlex"] = str(e)
+        cross, work, missed, looks = _ask(sources, report, doi)
     work = work or {}
     _describe(report, cross or {}, work)
-    _standing(report, cross, work, missed)
+    _standing(report, cross, work, missed, list(looks.values()))
+    _versions(report, sources, cross or {})
     if work:
         _references(report, sources, work)
-        _journal(report, cross or {}, work)
+        openalex = [looks["OpenAlex"]] if looks else []
+        _journal(report, cross or {}, work, openalex)
     elif doi:
         why = {"why": missed.get("OpenAlex", "")}
         report.findings.append(
@@ -379,4 +541,5 @@ def check(sources, doi="", work=None, full_text="", watch=()):
     if not full_text:
         report.findings.append(found("no_full_text", Level.UNKNOWN))
     report.findings.sort(key=lambda f: (-f.level, f.kind != RECORD))
+    report.requests = sources.log[before:]
     return report

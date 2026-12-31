@@ -1,16 +1,19 @@
 """MODEL: lets the language model answer from a paper.
 
-A model that fits on an ordinary computer writes well if it may think first
-and has only one thing to do. So the app does the rest:
+A model that fits on an ordinary computer writes well if it has only one
+thing to do. So the app does the rest:
 
 1. The app chooses what the model reads. A short paper is used whole.
-2. The model thinks, and writes ordinary prose.
+2. The model writes ordinary prose. Each sentence is shown as soon as the
+   app has checked it.
 3. The app looks up which sentence of the paper is behind each sentence of
    the answer, to show its page. A sentence with a number that is not in the
    paper, or that says the opposite of it, is left out.
 """
 
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 
 from .summary import (
     PARTS,
@@ -62,6 +65,17 @@ _ABSENT = re.compile(
 _MARKS = re.compile(r"^(?:[-*\u2022#]+\s+|\d{1,2}[.)]\s+)")
 # "How do you calculate transect length" wants steps, "how many" does not.
 _HOW = re.compile(r"\W*how (?:do|did|can|to|is|are)\b", re.I)
+
+
+@dataclass(frozen=True)
+class Watch:
+    """Follows the model while it writes."""
+
+    told: Callable[[list[Point]], None] | None = None  # gets the points so far
+    stopped: Callable[[], bool] | None = None  # True if it must stop
+
+
+NOBODY = Watch()
 
 
 def _size(sentences):
@@ -245,7 +259,62 @@ def sober(text, evidence):
     return text[: extra.start()] + "."
 
 
-def write(helper, task, evidence, question="", afresh=False):
+class _Check:
+    """Checks what the model writes, sentence by sentence."""
+
+    def __init__(self, evidence, question):
+        """Start with nothing.
+
+        Arguments:
+        evidence -- the Sentence objects that it writes from
+        question -- what the person asked, or an empty text for a summary
+        """
+        self.evidence, self.question = evidence, question
+        self.points, self.dropped = [], 0
+        self.taken = 0  # sentences that were looked at already
+        self.seen, self.opens, self.before = set(), False, ""
+
+    def take(self, text, is_whole):
+        """Look at the sentences that are new.
+
+        Arguments:
+        text -- all that the model wrote so far
+        is_whole -- False while it still writes; its last sentence can then
+            still change
+
+        Returns:
+        True if something was added.
+        """
+        parts = split(text)
+        ready = parts if is_whole else parts[:-1]
+        had = len(self.points)
+        for sentence, first in ready[self.taken :]:
+            self._look_at(sentence, first)
+        self.taken = max(self.taken, len(ready))
+        return len(self.points) > had
+
+    def _look_at(self, sentence, first):
+        """Keep a sentence, or leave it out if the paper does not back it.
+
+        Arguments:
+        sentence -- the sentence
+        first -- True if a paragraph starts with it
+        """
+        self.opens = self.opens or first
+        sentence = sober(direct(sentence, self.question), self.evidence)
+        if sentence in self.seen:
+            return
+        self.seen.add(sentence)
+        sources = trace(sentence, self.evidence, self.before)
+        self.before = sentence
+        if sources is None:
+            self.dropped += 1
+            return
+        self.points.append(Point(sentence, sources, self.opens))
+        self.opens = False
+
+
+def write(helper, task, evidence, question="", afresh=False, watch=NOBODY):
     """Let the model write, and check it.
 
     Arguments:
@@ -254,6 +323,7 @@ def write(helper, task, evidence, question="", afresh=False):
     evidence -- the Sentence objects to write from
     question -- what the person asked, or an empty text for a summary
     afresh -- True for other words than the last time
+    watch -- the Watch that follows it
 
     Returns:
     (points, dropped): a Point for each sentence, and how many were left
@@ -261,28 +331,27 @@ def write(helper, task, evidence, question="", afresh=False):
     """
     paper = " ".join(s.text for s in evidence)
     task = say("prompt.write", text=paper, task=task)
-    text = helper.ask(say("prompt.write_rules"), task, afresh)
+    check = _Check(evidence, question)
+
+    def show(so_far):
+        """Pass on the sentences that are complete and backed.
+
+        Arguments:
+        so_far -- what the model wrote
+        """
+        if NONE not in so_far.upper() and check.take(so_far, False):
+            watch.told(list(check.points))
+
+    rules = say("prompt.write_rules")
+    told = show if watch.told else None
+    text = helper.ask(rules, task, afresh, told, watch.stopped)
     if NONE in text.upper():
         return [], 0
-    points, dropped, seen, opens = [], 0, set(), False
-    before = ""
-    for sentence, first in split(text):
-        opens = opens or first
-        sentence = sober(direct(sentence, question), evidence)
-        if sentence in seen:
-            continue
-        seen.add(sentence)
-        sources = trace(sentence, evidence, before)
-        before = sentence
-        if sources is None:
-            dropped += 1
-            continue
-        points.append(Point(sentence, sources, opens))
-        opens = False
-    return points, dropped
+    check.take(text, True)
+    return check.points, check.dropped
 
 
-def summarise(helper, found, part, afresh=False):
+def summarise(helper, found, part, afresh=False, watch=NOBODY):
     """Summarise one side of the paper.
 
     Arguments:
@@ -290,21 +359,23 @@ def summarise(helper, found, part, afresh=False):
     found -- the Sentence objects of the paper
     part -- one of PARTS
     afresh -- True for another summary than the last time
+    watch -- the Watch that follows it
 
     Returns:
     (points, dropped), as from write().
     """
-    assert part in PARTS
+    if part not in PARTS:
+        raise ValueError(part)
     paper = [s for s in found if s.part]
     # After the best sentences come the others from that side of the paper.
     same = [s for s in paper if s.part == part]
     evidence = _fit(paper, best_of(found, part) + same + paper)
     if not evidence:
         return [], 0
-    return write(helper, say(f"prompt.{part}"), evidence, "", afresh)
+    return write(helper, say(f"prompt.{part}"), evidence, "", afresh, watch)
 
 
-def answer(helper, found, question, before=()):
+def answer(helper, found, question, before=(), watch=NOBODY):
     """Answer a question about the paper.
 
     Arguments:
@@ -312,6 +383,7 @@ def answer(helper, found, question, before=()):
     found -- the Sentence objects of the paper
     question -- what the person asked
     before -- (question, answer) pairs from earlier in the conversation
+    watch -- the Watch that follows it
 
     Returns:
     (points, dropped, near): the first two as from write(), and the paper's
@@ -333,5 +405,5 @@ def answer(helper, found, question, before=()):
     task = earlier + say(f"prompt.{kind}", question=question)
     paper = [s for s in found if s.part]
     evidence = _fit(paper, [s for _, s in likely(words, paper)])
-    points, dropped = write(helper, task, evidence, question)
+    points, dropped = write(helper, task, evidence, question, False, watch)
     return points, dropped, near

@@ -21,6 +21,7 @@ class TalkViewModel(QObject):
 
     changed = pyqtSignal()  # draw the conversation again
     asked = pyqtSignal()  # a question was added
+    grew = pyqtSignal()  # the model wrote more of the answer
     replied = pyqtSignal()  # its answer was added
 
     def __init__(self, app, summary, projects_vm):
@@ -39,6 +40,7 @@ class TalkViewModel(QObject):
         summary.ready.connect(self._go_on)
         app.answered.connect(self._answered)
         app.explained.connect(self._explained)
+        app.writing.connect(self._writing)
 
     def open(self, paper):
         """Take the conversation about another paper.
@@ -130,11 +132,11 @@ class TalkViewModel(QObject):
                 if e.get("points") and not e.get("near")
             ]
             found = self.summary.found
-            self.app.ask(helper, found, entry["question"], before, entry)
+            self.app.model.ask(helper, found, entry["question"], before, entry)
         elif helper:
             title = self.summary.paper["title"]
             text, around = entry["text"], entry["around"]
-            self.app.explain(helper, text, around, title)
+            self.app.model.explain(helper, text, around, title, entry)
         else:
             if not entry["terms"]:
                 entry["note"] = say("explain.nothing")
@@ -144,7 +146,10 @@ class TalkViewModel(QObject):
         """Do not wait any longer."""
         entry = self.pending
         if entry:
+            self.app.model.give_up()
             entry.update(note=say("talk.stopped"), terms=[])
+            entry.pop("points", None)  # it was not finished
+            entry.pop("said", None)
             self._done(entry)
 
     def _answered(self, entry, points, dropped, near):
@@ -182,20 +187,34 @@ class TalkViewModel(QObject):
         entry["small"] = small
         self._done(entry)
 
-    def _explained(self, asked, text):
+    def _writing(self, entry, so_far):
+        """Show what the model has written so far.
+
+        Arguments:
+        entry -- the question
+        so_far -- the points that passed the check, or an explanation
+        """
+        if entry is self.pending:
+            if isinstance(so_far, str):
+                entry["said"] = so_far
+            else:
+                entry["points"] = pack(so_far)
+            self.grew.emit()
+
+    def _explained(self, entry, text, problem):
         """Keep what the model says about the highlighted text.
 
         Arguments:
-        asked -- the highlighted text the answer is about
+        entry -- the question
         text -- the explanation, or an empty text if there is none
+        problem -- what went wrong, or an empty text
         """
-        entry = self.pending
-        if entry and entry.get("text") == asked:
+        if entry is self.pending:
             entry["said"] = text
             if text:
                 entry["small"] = [say("explain.plain_help")]
             else:
-                entry["note"] = say("explain.failed")
+                entry["note"] = problem or say("explain.failed")
             self._done(entry)
 
     def _done(self, entry):

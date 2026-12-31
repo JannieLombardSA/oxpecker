@@ -6,8 +6,11 @@ shown with the paper's own words. WATCH findings come from the person's own
 list and never enter the evidence report.
 """
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from enum import IntEnum
+from typing import Any
 
 from .words import count, raw, say
 
@@ -26,6 +29,18 @@ class Level(IntEnum):
 
 
 @dataclass
+class Look:
+    """One place where the app looked, and what it answered there."""
+
+    service: str  # for example "Crossref"
+    address: str = ""  # what was asked, so that anyone can repeat it
+    when: str = ""
+    answer: list[tuple[str, str]] = field(
+        default_factory=list
+    )  # (what, what it says) pairs
+
+
+@dataclass
 class Finding:
     """One thing a check found, with everything needed to verify it."""
 
@@ -39,9 +54,11 @@ class Finding:
     basis: str = ""  # published reference for the rule
     fair: str = ""  # innocent explanations and limits
     essential: bool = False  # if UNKNOWN, the headline may not be clean
+    looks: list[Look] = field(default_factory=list)  # each Look behind it
+    name: str = ""  # its entry in the language file
 
     @property
-    def label(self):
+    def label(self) -> str:
         """Return the short word shown on the finding's tag."""
         if self.level == Level.PASS:
             return say("label.clear")
@@ -54,7 +71,9 @@ class Finding:
         return say("label.record" if self.kind == RECORD else "label.check")
 
 
-def found(name, level, parts=None, **more):
+def found(
+    name: str, level: Level, parts: dict[str, Any] | None = None, **more: Any
+) -> Finding:
     """Make a finding whose words come from the language file.
 
     Arguments:
@@ -73,7 +92,7 @@ def found(name, level, parts=None, **more):
         for k in ("title", "detail", "fair", "basis")
         if k in entry
     }
-    return Finding(level, **{**texts, **more})
+    return Finding(level, **{**texts, "name": name, **more})
 
 
 @dataclass
@@ -87,10 +106,10 @@ class Report:
     journal: str = ""
     checked: str = ""
     text_scope: str = "nothing"  # "nothing", "abstract" or "full text"
-    requests: list = field(default_factory=list)  # addresses asked
-    findings: list = field(default_factory=list)
+    requests: list[str] = field(default_factory=list)  # addresses asked
+    findings: list[Finding] = field(default_factory=list)
 
-    def _top(self):
+    def _top(self) -> Finding | None:
         """Return the most serious finding on record, or None."""
         real = [
             f
@@ -100,7 +119,7 @@ class Report:
         return max(real, key=lambda f: f.level) if real else None
 
     @property
-    def level(self):
+    def level(self) -> Level:
         """Return the Level of the headline."""
         top = self._top()
         if top:
@@ -112,7 +131,7 @@ class Report:
         return Level.PASS
 
     @property
-    def verdict(self):
+    def verdict(self) -> str:
         """Return the headline: what is on record about the paper."""
         top = self._top()
         if top:
@@ -121,7 +140,7 @@ class Report:
         return say("verdict.unknown" if unknown else "verdict.clean")
 
     @property
-    def points(self):
+    def points(self) -> list[Finding]:
         """Return the findings in the text that a person should look at."""
         return [
             f
@@ -130,7 +149,7 @@ class Report:
         ]
 
     @property
-    def explanation(self):
+    def explanation(self) -> str:
         """Return one or two sentences that explain the headline."""
         key = {Level.UNKNOWN: "why_unknown", Level.PASS: "why_clean"}
         text = say("verdict." + key.get(self.level, "why_record"))

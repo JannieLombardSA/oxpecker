@@ -160,15 +160,33 @@ class Documents(Page):
             else:
                 go = label(say("write.gone"), "warn")
             line = Flow(go)
-            # One in the folder of the app would only be hidden by this.
-            if not (there and ours):
-                forget = partial(self.vm.forget, path)
+            if not there:
+                seek = partial(self._find_again, path)
+                line.addWidget(button(say("write.seek"), seek, "", "find"))
+            forget = partial(self.vm.forget, path)
+            if not there:
+                line.addWidget(button(say("write.unlist"), forget, "link"))
+            elif not ours:
+                # One in the folder of the app would only be hidden by this.
                 line.addWidget(button(say("write.forget"), forget, "link"))
             if there:
                 erase = partial(self._delete, path)
                 line.addWidget(button(say("write.delete"), erase, "link"))
             card.box.addLayout(line)
             self.list.addWidget(card)
+
+    def _find_again(self, path):
+        """Let the person show where a document went.
+
+        Arguments:
+        path -- where it was
+        """
+        place = path.parent if path.parent.is_dir() else self.vm.app.folder
+        new, _ = QFileDialog.getOpenFileName(
+            self, say("write.seek"), str(place), say("write.files")
+        )
+        if new:
+            self.vm.found_again(path, new)
 
     def _delete(self, path):
         """Delete a document, if the person agrees.
@@ -338,6 +356,11 @@ class WritePage(Place, QWidget):
             self._show(self.vm.data)
 
     # ---- for the bars at the top ----
+    @property
+    def has_tools(self):
+        """Return True while a document is open."""
+        return self.vm.is_open
+
     def spot(self):
         """Return the document that is open."""
         path = str(self.vm.path) if self.vm.is_open else None

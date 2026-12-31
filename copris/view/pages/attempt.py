@@ -4,14 +4,25 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QCheckBox, QLabel, QVBoxLayout
 
 from ...model.words import say
-from ...viewmodel.attempt_vm import BACK, GOOD, NEAR, NO, OWN, PARTLY, YES
+from ...viewmodel.attempt_vm import (
+    BACK,
+    GOOD,
+    NEAR,
+    NO,
+    OWN,
+    PARTLY,
+    UNSURE,
+    YES,
+)
 from .. import theme
+from ..model_card import ModelCard
 from ..widgets import (
     Card,
     Fold,
     Note,
     button,
     clear,
+    fill,
     label,
     rich_label,
     row,
@@ -48,18 +59,23 @@ class Attempt(Card):
         self.note.textChanged.connect(self._typed)
         self.go = button(say("feedback.check"), vm.check, "main", "done")
         self.busy = label("", "soft")
+        self.halt = button(say("talk.stop"), vm.stop)
         self.result = QVBoxLayout()
         self.result.setSpacing(10)
         words = "feedback.sample" if own else "learn.try_show"
         sample = rich_label(course_vm.html(vm.sample))
         self.box.addWidget(ask)
         self.box.addWidget(self.note)
-        self.box.addLayout(row(self.go, self.busy, None))
+        self.box.addLayout(row(self.go, self.busy, self.halt, None))
+        # Shown once a judgement is asked for, not while someone only reads.
+        self.model = ModelCard(vm.app.setup)
+        self.box.addWidget(self.model)
         self.box.addLayout(self.result)
         self.box.addWidget(Fold(say(words), say("learn.try_hide"), sample))
         self.clock = QTimer(self)
         self.clock.timeout.connect(lambda: self.busy.setText(vm.waited()))
         vm.changed.connect(self._draw)
+        vm.grew.connect(self._grow)
         self._draw()
 
     def _typed(self):
@@ -71,7 +87,10 @@ class Attempt(Card):
         clear(self.result)
         vm = self.vm
         self.go.setEnabled(not vm.waiting)
+        if vm.waiting or vm.by_hand:
+            self.model.look()
         self.busy.setText(vm.waited() if vm.waiting else "")
+        self.halt.setVisible(vm.waiting)
         if vm.waiting:
             self.clock.start(1000)
             return
@@ -82,6 +101,35 @@ class Attempt(Card):
             self._by_hand()
         elif vm.result and not vm.wrong:
             self.result.addWidget(self._judgement(vm.result))
+
+    def _grow(self):
+        """Show the points that were judged so far."""
+        clear(self.result)
+        self.result.addWidget(Card(*self._points(self.vm.so_far)))
+
+    def _points(self, result):
+        """Return a line for every point that was judged.
+
+        Arguments:
+        result -- the Feedback
+        """
+        out = []
+        for point, state, why in zip(
+            self.vm.points, result.states, result.whys
+        ):
+            if state == UNSURE and not why and self.vm.waiting:
+                continue  # it is still to come
+            sign = QLabel()
+            icon = _SIGNS.get(state)
+            if icon:
+                picture = theme.icon(*icon).pixmap(theme.ICON_SIZE)
+                sign.setPixmap(picture)
+            sign.setFixedWidth(theme.ICON_SIZE.width())
+            said = say(f"feedback.is_{state}")
+            line = row(sign, label(f"{point} {said} {why}".strip()))
+            line.setStretch(1, 1)
+            out.append(line)
+        return out
 
     def _judgement(self, result):
         """Return the card that says how good the answer is.
@@ -95,20 +143,7 @@ class Attempt(Card):
             label(say(f"feedback.{verdict}_text")),
             role=_ROLES[verdict],
         )
-        for point, state, why in zip(
-            self.vm.points, result.states, result.whys
-        ):
-            sign = QLabel()
-            icon = _SIGNS.get(state)
-            if icon:
-                picture = theme.icon(*icon).pixmap(theme.ICON_SIZE)
-                sign.setPixmap(picture)
-            sign.setFixedWidth(theme.ICON_SIZE.width())
-            said = say(f"feedback.is_{state}")
-            words = label(f"{point} {said} {why}".strip())
-            line = row(sign, words)
-            line.setStretch(1, 1)
-            card.box.addLayout(line)
+        fill(card.box, *self._points(result))
         if result.advice and verdict != GOOD:
             words = say("feedback.next", text=result.advice)
             card.box.addWidget(label(words, "strong"))

@@ -10,11 +10,18 @@ from pathlib import Path
 
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QLineEdit, QMessageBox, QTextEdit, QToolButton
+from PyQt6.QtWidgets import (
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QTextEdit,
+    QToolButton,
+)
 
-from copris.model import manuscript
+from copris.model import checker, manuscript
+from copris.model.sources import Sources
 from copris.model.words import raw, say
-from copris.view import theme
+from copris.view.check_view import CheckView
 from copris.view.help_form import HelpForm
 from copris.view.single import Single
 from copris.view.split import Split
@@ -59,7 +66,7 @@ class Bars(test_data.Data):
     def setUp(self):
         """Start without looking papers up on the internet."""
         super().setUp()
-        self.app.check = lambda *a, **k: None
+        self.app.checks.check = lambda *a, **k: None
 
     def can(self, name):
         """Return True if a command can be used now."""
@@ -75,34 +82,58 @@ class Bars(test_data.Data):
         """Return the path at the top as words."""
         return [w for w, _ in self.w.levels()]
 
-    def test_same_everywhere(self):
-        """The toolbar has the same buttons on every page, and stays put."""
-        tools = self.w.commands.bar.findChildren(QToolButton)
-        want = [t for t in tools if t.isVisible()]
-        self.assertGreater(len(want), 9)
-        spots, high = {t.text(): t.pos() for t in want}, set()
+    def test_only_where_one_works(self):
+        """The toolbar is there in a document, and only Back elsewhere."""
+        bars, line = (
+            self.w.menuBar(),
+            self.w.commands.bar,
+        ), self.w.commands.path
         for name in self.w.buttons:
             self.w.go(name)
             self.shot(f"b-{name}")
-            now = {t.text(): t.pos() for t in want if t.isVisible()}
-            self.assertEqual(now, spots, name)
-            self.assertEqual(self.words()[0], say(f"nav.{name}"))
-            high.add(self.w.commands.path.height())
-        self.assertEqual(len(high), 1)
+            self.assertFalse(any(b.isVisible() for b in bars), name)
+            self.assertTrue(line.back.isVisible(), name)
+            self.assertTrue(raw(f"help.{name}"), name)
+        line.back.click()
+        self.assertEqual(self.w.here, list(self.w.buttons)[-2])
+        self.w.resize(560, 700)
+        self.shot("b-narrow")
+        self.w.go("write")
+        page = self.w.pages["write"]
+        page.vm.path, page.vm.facts = Path("Own.docx"), {"title": "Own"}
+        self.w.commands.refresh()
+        self.assertTrue(all(b.isVisible() for b in bars))
+        self.assertFalse(line.back.isVisible())
+        want = self.w.commands.bar.findChildren(QToolButton)
+        want = [t for t in want if t.isVisible()]
+        self.assertGreater(len(want), 9)
+        self.assertLess(want[-1].geometry().right(), 560)
         for one in want:
             self.assertTrue(one.toolTip(), one.text())
             self.assertFalse(one.icon().isNull(), one.text())
-        for name in self.w.pages:
-            self.assertTrue(raw(f"help.{name}"), name)
-        self.w.resize(560, 700)
-        self.shot("b-narrow")
-        self.assertTrue(all(t.isVisible() for t in want))
-        self.assertLess(want[-1].geometry().right(), 560)
-        theme.apply(self.qt, "light")
+        page.vm.path = None
+        self.w.commands.refresh()
+        self.assertFalse(any(b.isVisible() for b in bars))
         self.w.resize(1240, 820)
         self.w.set_look("light")
         self.w.go("projects")
         self.shot("b-light")
+
+    def test_menu_goes_to_the_start(self):
+        """A page in the menu starts again if one is inside it already."""
+        self.w.guided.create("Clearing")
+        self.w.open_review(self.w.guided.id)
+        self.w.go("guided")
+        self.assertEqual(self.words(), ["Guided review"])
+
+    def test_saved_by_itself(self):
+        """An opinion is saved a moment after someone stops typing."""
+        self.w.open_paper(PAPERS[0])
+        page = self.w.pages["paper"]
+        page.notes.setPlainText("Good.")
+        for _ in range(9):
+            self.w.commands.refresh()
+        self.assertEqual(page.vm.opinion()[1], "Good.")
 
     def test_back_in_a_page(self):
         """Back also goes to what was open inside a page."""
@@ -173,6 +204,68 @@ class Bars(test_data.Data):
         self.do("back")
         self.assertEqual(self.w.here, "library")
         self.assertEqual(page.vm.opinion()[1], "Better.")
+
+    def test_checks_open(self):
+        """Every check shows where it looked and what was answered."""
+        notice = {
+            "type": "retraction",
+            "DOI": "10.1/n",
+            "source": "retraction-watch",
+            "updated": {
+                "timestamp": 5,
+                "date-time": "2017-05-26T00:00:00Z",
+            },
+        }
+        cross = {
+            "title": ["Browse of black rhinos"],
+            "issued": {"date-parts": [[2014, 3]]},
+            "updated-by": [notice],
+        }
+        work = {
+            "id": "W2",
+            "display_name": "Browse of black rhinos",
+            "referenced_works": ["W1"],
+        }
+
+        def answer(url, email=""):
+            """Stand in for both databases."""
+            if "crossref" in url:
+                return {"message": cross}
+            return {"results": []} if "filter" in url else work
+
+        report = checker.check(
+            Sources(fetch=answer), PAPERS[0]["doi"], None, "Rhinos ate. " * 40
+        )
+        self.w.open_paper(PAPERS[0])
+        self.app.checks._checked(PAPERS[0], report)
+        page = self.w.pages["paper"]
+        self.qt.processEvents()
+        checks = page.findChildren(CheckView)
+        self.assertGreater(len(checks), 3)
+        first, last = checks[0], checks[-1]
+        self.assertTrue(first.inside.isVisible())  # a problem is open
+        words = " ".join(w.text() for w in first.findChildren(QLabel))
+        for part in ("Crossref", "2017-05-26", "10.1/n", "OpenAlex"):
+            self.assertIn(part, words)
+        self.assertIsNone(last.inside)
+        for one in checks[1:]:
+            one.switch.click()
+            self.assertTrue(one.inside.isVisible())
+        self.shot("b-checks")
+        page.verticalScrollBar().setValue(700)
+        self.shot("b-checks-low")
+        # It stays open when the page is drawn again, and also after closing.
+        page._news()
+        self.qt.processEvents()
+        checks = page.findChildren(CheckView)
+        self.assertTrue(checks[-1].inside.isVisible())
+        checks[-1].switch.click()
+        self.assertFalse(checks[-1].inside.isVisible())
+        self.w.resize(560, 800)
+        self.shot("b-checks-narrow")
+        # The report that is kept has it too.
+        kept = self.store.entry(PAPERS[0]["doi"]).report
+        self.assertEqual(kept.findings[0].looks[0].service, "Crossref")
 
     def test_undo(self):
         """Undo works in a field, and for papers that were taken out."""

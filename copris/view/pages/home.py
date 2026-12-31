@@ -55,6 +55,7 @@ class HomePage(Place, Page):
         self.box.addLayout(self.grid)
         self.box.addStretch(1)
         app.choices.connect(self._choose)
+        app.pdf_in_doubt.connect(self._which)
         self._lay_out()
 
     @staticmethod
@@ -158,7 +159,7 @@ class HomePage(Place, Page):
     # ---- checking a paper ----
     def _check(self):
         """Look up what was typed."""
-        self.app.check_text(self.entry.text())
+        self.app.checks.check_text(self.entry.text())
 
     def _pdf(self):
         """Check a paper from its PDF."""
@@ -166,18 +167,39 @@ class HomePage(Place, Page):
             self, say("card.attach_title"), "", say("card.pdf_files")
         )
         if path:
-            self.app.check_pdf(path)
+            self.app.checks.check_pdf(path)
 
     def _list(self):
         """Check every reference in a document."""
         path, _ = QFileDialog.getOpenFileName(
             self, say("home.list_title"), "", f"({DOCUMENTS})"
         )
-        problem = self.app.check_list(path) if path else ""
+        problem = self.app.checks.check_list(path) if path else ""
         if problem:
             QMessageBox.information(self, say("app.name"), problem)
         elif path:
             self.nav.show_list(Path(path).name)
+
+    def _which(self, path, papers):
+        """Ask which paper a PDF is, because its record is not certain.
+
+        Arguments:
+        path -- the PDF
+        papers -- the papers that it could be
+        """
+        lines = paper_vm.choices(papers)
+        none = say("home.none_of_these")
+        line, ok = QInputDialog.getItem(
+            self,
+            say("home.which_pdf"),
+            say("home.which_pdf_text"),
+            [*lines, none],
+            0,
+            False,
+        )
+        if ok:
+            paper = None if line == none else papers[lines.index(line)]
+            self.app.checks.pdf_is(path, paper)
 
     def _choose(self, papers):
         """Ask which paper is meant.

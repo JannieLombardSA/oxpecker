@@ -64,7 +64,7 @@ class BrowserViewModel:
     def gone_outside(self):
         """Watch for the PDF, because the paper was opened elsewhere."""
         if self.paper["doi"]:
-            self.app.wait_for(self.paper)
+            self.app.fetcher.wait_for(self.paper)
 
     def add(self, paper, path):
         """Put a PDF that was downloaded in the library.
@@ -73,4 +73,4 @@ class BrowserViewModel:
         paper -- the paper whose page was open when it began
         path -- the file
         """
-        self.app.add_from_browser(paper, path)
+        self.app.fetcher.add_from_browser(paper, path)

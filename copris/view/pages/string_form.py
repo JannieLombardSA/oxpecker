@@ -84,8 +84,8 @@ class StringForm(QDialog):
 
     def _save(self):
         """Write the search string to a file."""
-        place = self.app.export_place(
-            ["04_Exports"], [say("string.title")], ".txt"
+        place = self.app.filer.export_place(
+            ["exports"], [say("string.title")], ".txt"
         )
         path, _ = QFileDialog.getSaveFileName(
             self, say("string.save"), place, say("string.files")

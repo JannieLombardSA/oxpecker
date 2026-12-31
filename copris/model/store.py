@@ -6,9 +6,10 @@ import sqlite3
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from .ai_log import AiLog
-from .findings import Finding, Level, Report
+from .findings import Finding, Level, Look, Report
 from .review import paper_key
 from .system import home_folder
 
@@ -80,7 +81,7 @@ class Store:
         self.db = sqlite3.connect(data / "library.db")
         self._prepare()
         self.ai = AiLog(self.db)
-        self.settings = dict(DEFAULTS)
+        self.settings: dict[str, Any] = dict(DEFAULTS)
         try:
             text = self.settings_file.read_text("utf-8")
             self.settings.update(json.loads(text))
@@ -597,7 +598,15 @@ def _report(text):
     """
     data = json.loads(text)
     data["findings"] = [
-        Finding(**{**f, "level": Level(f["level"])}) for f in data["findings"]
+        Finding(
+            **{
+                **f,
+                "level": Level(f["level"]),
+                # Reports of 1.17.0 and older did not keep these.
+                "looks": [Look(**one) for one in f.get("looks", [])],
+            }
+        )
+        for f in data["findings"]
     ]
     return Report(**data)
 
