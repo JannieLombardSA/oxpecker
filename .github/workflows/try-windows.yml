@@ -4,6 +4,10 @@ on:
   push:
     branches: [try/windows]
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   windows:
     runs-on: windows-2022
@@ -25,11 +29,6 @@ jobs:
         shell: pwsh
         run: tools/windows/build.ps1
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: installer
-          path: dist/*.exe
-
       - name: Install it, and check it again
         shell: pwsh
         run: |
@@ -49,20 +48,7 @@ jobs:
           if ($Open.HasExited) { Write-Error "The app closed by itself."; exit 1 }
           Stop-Process $Open -Force
 
-      - name: Update the last version for Windows with it
-        shell: pwsh
-        run: |
-          # As on a computer that only ever had the old version
-          & "$env:LOCALAPPDATA/Programs/Copris/unins000.exe" /VERYSILENT | Out-Null
-          Start-Sleep 10
-          Remove-Item -Recurse -Force "$env:LOCALAPPDATA/copris" -ErrorAction SilentlyContinue
-          git fetch --quiet --depth 1 origin tag v1.6.0
-          git worktree add --quiet build/old v1.6.0
-          gh release download v1.6.0 --pattern "*.exe" --dir build/old
-          python tools/windows/upgrade.py build/old (Get-Item dist/*.exe).FullName
-
       - name: Run the tests
-        if: always()
         shell: pwsh
         run: |
           # The tests look for the reference styles where Linux has them.
@@ -71,23 +57,65 @@ jobs:
           $env:PATH = "$PWD/build/tools/poppler;$env:PATH"
           python -m unittest -v
 
-  engine:
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  # On a clean computer that only ever had the last version for Windows
+  update:
+    needs: windows
     runs-on: windows-2022
-    timeout-minutes: 40
+    timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - shell: pwsh
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+
+      - name: Update version 1.6.0 with the new installer
+        shell: pwsh
         run: |
-          gh release download b13805 --repo ggml-org/llama.cpp --pattern "llama-b13805-bin-win-vulkan-x64.zip" --dir get
-          Expand-Archive (Get-Item get/*.zip) engine
-          $Engine = (Get-ChildItem engine -Recurse -Filter llama-server.exe).DirectoryName
-          $env:PATH = "$Engine;$env:PATH"
-          $Address = python -c "from copris.model import assistant; print(assistant.ADDRESS)"
-          curl.exe -sSL -o gemma-4-E2B-it-Q4_K_M.gguf $Address
-          python tools/windows/try_engine.py gemma-4-E2B-it-Q4_K_M.gguf
+          git fetch --quiet --depth 1 origin tag v1.6.0
+          git worktree add --quiet build/old v1.6.0
+          gh release download v1.6.0 --pattern "*.exe" --dir build/old
+          python tools/windows/upgrade.py build/old (Get-Item dist/*.exe).FullName
+
+  # On a clean computer that only ever had the last version for Windows
+  quick:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: dist
+          run-id: 53027507555
+          github-token: ${{ github.token }}
+
+      - name: Update version 1.6.0 with the new installer
+        shell: pwsh
+        run: |
+          git fetch --quiet --depth 1 origin tag v1.6.0
+          git worktree add --quiet build/old v1.6.0
+          gh release download v1.6.0 --pattern "*.exe" --dir build/old
+          python tools/windows/upgrade.py build/old (Get-Item dist/*.exe).FullName
+

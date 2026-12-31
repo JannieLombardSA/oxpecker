@@ -357,7 +357,7 @@ class Quick(unittest.TestCase):
         got = feedback.judge(teacher, about)
         self.assertEqual(got.states, [feedback.YES, feedback.UNSURE])
         said = (
-            "The p-value is 0.146. It must be less than zero point five. "
+            "The p-value is $0.146$. It must be less than zero point five. "
             "Usually 0.05 is the limit. So 37 of the plots were bare."
         )
         got = explain.ask(teacher, "p = 0.146", "", "T")
