@@ -343,9 +343,10 @@ def report(data, records, log):
     changes = [f"{at}: {text}" for at, what, text in log if what == "plan"]
     left_out = [
         f"{short_authors(r['paper']['authors'])} ({r['paper']['year']}). "
-        f"{r['paper']['title']}. {r['final_reason']}"
+        f"{r['paper']['title']}. "
+        + (r["final_reason"] or say("guided.read.decided_no_copy"))
         for r in records
-        if r["final"] == guided.OUT
+        if r["final"] in (guided.OUT, guided.NO_COPY)
     ]
     question, is_map = guided.question_text(guided.asked(data)), guided.is_map(
         data
@@ -464,9 +465,13 @@ def _judge_table(_data, records):
     """
     fields = [f["key"] for f in raw("judge.notes")]
     items = [i["key"] for i in raw("judge.items")]
+    # Every answer is followed by the reason that was given for it.
+    items = [name for i in items for name in (i, f"{i}_why")]
     rows = [
         (
             r["paper"]["title"],
+            "; ".join(r["paper"]["authors"]),
+            r["paper"]["year"],
             r["paper"]["doi"],
             *(r["notes"].get(k, "") for k in fields),
             r["judge"].get("direction", ""),
@@ -475,7 +480,8 @@ def _judge_table(_data, records):
         )
         for r in guided.included(records)
     ]
-    return ["title", "doi", *fields, "direction", *items, "overall"], rows
+    heading = ["title", "authors", "year", "doi", *fields]
+    return [*heading, "direction", *items, "overall"], rows
 
 
 def _chart_table(data, records):

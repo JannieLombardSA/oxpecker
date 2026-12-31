@@ -54,6 +54,7 @@ DIRECTIONS = ("more", "less", "none", "mixed", "other")
 # CEE's advice for a second look: 50 papers or 10%, and at most 200.
 SAMPLE_LEAST, SAMPLE_SHARE, SAMPLE_MOST = 50, 0.10, 200
 # A final search with more papers than this is too wide for one person.
+KNOWN_ENOUGH = 5  # with fewer known papers a search is hardly tested
 SEARCH_LIMIT = 2000
 
 
@@ -221,11 +222,15 @@ def included(records):
 def judged(record):
     """Return True if a paper has been judged and its notes are taken.
 
+    The report says that every paper was judged on the same points, so none
+    of them may be left open. "Can't tell" is an answer too.
+
     Arguments:
     record -- one record of the review
     """
-    return bool(
-        record["judge"].get("overall") and record["notes"].get("result")
+    points = [i["key"] for i in raw("judge.items")] + ["overall"]
+    return bool(record["notes"].get("result")) and all(
+        record["judge"].get(k) for k in points
     )
 
 

@@ -54,7 +54,7 @@ from copris.model.net import NetError
 from copris.model.review import paper_key
 from copris.model.sources import Sources
 from copris.model.store import Store
-from copris.model.words import say
+from copris.model.words import raw, say
 from copris.view import printing, theme
 from copris.view.main_window import MainWindow
 from copris.view.pages.attempt import Attempt
@@ -664,6 +664,14 @@ class Windows(unittest.TestCase):
         self.wait(lambda: vm.data["tries"])
         self.settle(200)
         self.shot("25-search")
+        step = review.view
+        step.must.setText("black rhino")
+        step.side.clear()
+        self.assertTrue(step.use.isEnabled())
+        step.must.setText("black rhino; fire")
+        self.assertFalse(step.use.isEnabled())  # that was not searched
+        step.must.setText("black rhino")
+        self.assertTrue(step.use.isEnabled())
         self.assertTrue(vm.use_search(), vm.data["tries"])
         review.go("sort")
         self.shot("26-sort")
@@ -700,14 +708,20 @@ class Windows(unittest.TestCase):
             )
         review.go("judge")
         self.shot("31-judge")
+        points = {i["key"]: "good" for i in raw("judge.items")}
+        first = guided.included(vm.records)[0]["key"]
+        vm.judge(first, {"overall": "strong"}, {"result": "more browsing"})
+        self.assertFalse(guided.judged(guided.included(vm.records)[0]))
         for r in guided.included(vm.records):
             vm.judge(
-                r["key"], {"overall": "strong"}, {"result": "more browsing"}
+                r["key"],
+                {**points, "overall": "strong"},
+                {"result": "more browsing"},
             )
         for r, way in zip(guided.included(vm.records), ("more", "less")):
             vm.judge(
                 r["key"],
-                {"overall": "strong", "direction": way},
+                {**points, "overall": "strong", "direction": way},
                 {"result": "more browsing", "place": "Tuli"},
             )
         # Closed halfway, and opened again from Home.

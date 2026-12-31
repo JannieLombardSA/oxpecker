@@ -1027,6 +1027,34 @@ class Review(unittest.TestCase):
         self.assertNotIn(junk, [p["title"] for p in run.results()])
         self.assertEqual(run.loose, 1)
 
+    def test_separate_words_are_not_hidden(self):
+        """Papers stay if the words are separate and all of them are there."""
+        subjects, _ = tp.parse("lead poisoning raptor")
+        run = review.Search(None, subjects, [])
+        for title, abstract in (
+            ("Lead poisoning of raptor chicks", "A"),
+            ("Raptor lead poisoning", "B"),
+            ("Poisoning in raptor nests by lead", "C"),
+            ("Lead in raptor poisoning", "D"),
+            ("Poisoning, raptor and lead", "E"),
+            (
+                "Ammunition in the food of birds of prey such as the raptor",
+                "It was full of lead. In one year it caused poisoning.",
+            ),
+            ("Lead and people", "Nothing about birds."),
+            ("The raptor, and what is known of its poisoning", ""),
+        ):
+            work = {"id": title, "display_name": title}
+            if abstract:
+                work["abstract_inverted_index"] = {
+                    word: [i] for i, word in enumerate(abstract.split())
+                }
+            run.pile.add(review.scored(work, subjects, []))
+        self.assertFalse(run.is_term())
+        titles = [p["title"] for p in run.results()]
+        self.assertEqual(len(titles), 7)
+        self.assertNotIn("Lead and people", titles)
+
     def test_terms_beat_loose_words(self):
         """Plant number scale is one thing, not three words."""
         subjects, aspects = tp.parse("Plant Number Scale")

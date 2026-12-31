@@ -96,7 +96,7 @@ class JudgeStep(Step):
         Arguments:
         record -- one record of the review
         """
-        form = JudgeForm(record, self)
+        form = JudgeForm(record, self, self.vm)
         if form.exec():
             self.vm.judge(record["key"], form.answers(), form.notes())
 
@@ -104,14 +104,16 @@ class JudgeStep(Step):
 class JudgeForm(QDialog):
     """Seven questions about the strength, and notes on the content."""
 
-    def __init__(self, record, parent):
+    def __init__(self, record, parent, vm):
         """Make the form.
 
         Arguments:
         record -- one record of the review
         parent -- the window
+        vm -- the GuidedViewModel
         """
         super().__init__(parent)
+        self.vm = vm
         self.setWindowTitle(say("guided.form.title"))
         self.resize(720, 760)
         self.choices, self.whys, self.fields = {}, {}, {}
@@ -185,8 +187,8 @@ class JudgeForm(QDialog):
         }
 
     def _save(self):
-        """Close the form if the two things that must be there are."""
-        if self.overall.value and self.notes()["result"]:
+        """Close the form if nothing that is needed is missing."""
+        if self.vm.is_judged(self.answers(), self.notes()):
             self.accept()
         else:
             QMessageBox.information(

@@ -19,9 +19,11 @@ from unittest import mock
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PyQt6.QtCore import QEventLoop, Qt, QTimer
+from PyQt6.QtGui import QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QApplication,
     QInputDialog,
+    QLabel,
     QMessageBox,
     QPushButton,
 )
@@ -495,6 +497,20 @@ class Connected(unittest.TestCase):
         self.assertFalse(self.use("scroll", screens=1)[1])
         self.assertFalse(self.use("press_key", key="PageDown")[1])
         self.assertTrue(self.use("press_key", key="NoSuchKey")[1])
+        pressed = []
+        keys = QShortcut(QKeySequence("K"), self.w)
+        keys.activated.connect(lambda: pressed.append(1))
+        self.w.setFocus()
+        self.assertFalse(self.use("press_key", key="K")[1])
+        self.assertEqual(pressed, [1])
+        keys.setEnabled(False)
+        self.use("look", picture=False)
+        title = next(
+            i
+            for i, (one, _) in enumerate(self.w.hands.items, 1)
+            if isinstance(one, QLabel)
+        )
+        self.assertTrue(self.use("type_text", item=title, text="a")[1])
         self.assertTrue(self.use("press", item=9999)[1])
 
     def test_press_at(self):

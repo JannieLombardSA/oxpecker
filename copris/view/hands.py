@@ -168,7 +168,9 @@ class Hands:
             if "<" in text and widget.textFormat() != Qt.TextFormat.PlainText:
                 text = QTextDocumentFragment.fromHtml(text).toPlainText()
         elif isinstance(widget, QAbstractButton):
-            text = widget.text() or widget.accessibleName() or widget.toolTip()
+            # "&OK" is a button with OK on it; the sign marks its short key
+            text = widget.text().replace("&", "")
+            text = text or widget.accessibleName() or widget.toolTip()
         elif isinstance(widget, QLineEdit):
             hidden = widget.echoMode() != QLineEdit.EchoMode.Normal
             text = "(hidden)" if hidden and widget.text() else widget.text()
@@ -225,6 +227,8 @@ class Hands:
             options = [widget.itemText(i) for i in range(widget.count())]
             notes.append(f"options: {' | '.join(options)[:LONGEST]}")
         if kind == "field":
+            if widget.accessibleName():
+                notes.append(f"name: {widget.accessibleName()}")
             hint = getattr(widget, "placeholderText", str)()
             if hint:
                 notes.append(f"hint: {hint}")
@@ -555,6 +559,8 @@ class Hands:
         enter -- True to press Enter afterwards
         """
         widget, _ = self._item(item)
+        if self._kind(widget) not in ("field", "list", "web page"):
+            raise ValueError(f"Item {item} is no field to type in")
         self._show(widget)
         widget.setFocus()
         if isinstance(widget, QComboBox) and widget.isEditable():
@@ -651,7 +657,7 @@ class Hands:
             wanted = QKeySequence(key)
             types = isinstance(target, FIELDS) and not held
             for one in () if types else top.findChildren(QShortcut):
-                there = one.parentWidget() and one.parentWidget().isVisible()
+                there = one.parent() and one.parent().isVisible()
                 if there and one.isEnabled() and one.key() == wanted:
                     one.activated.emit()
                     return

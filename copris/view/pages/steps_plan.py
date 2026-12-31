@@ -231,7 +231,7 @@ class KnownStep(Step):
         how, typed = self.how.currentText(), self.entry.text().strip()
         lines = paper_vm.choices(papers)
         # Its own words can be used if no database knows the paper.
-        lines.append(typed)
+        lines.append(say("guided.known.typed", title=typed))
         line, ok = QInputDialog.getItem(
             self, say("home.which"), say("home.which"), lines, 0, False
         )
@@ -264,6 +264,7 @@ class SearchStep(Step):
             self.box.addWidget(label(say(f"find.{name}_help"), "soft"))
             box.returnPressed.connect(self._try)
             box.textChanged.connect(self._typed)
+        self.use = None  # the button to use the last search
         self.go = button(
             say("guided.search.button"), self._try, "main", "find"
         )
@@ -300,10 +301,18 @@ class SearchStep(Step):
         """
         if lane == "search":
             self.go.setEnabled(not on)
+            self._allow()
 
     def _typed(self, *_):
         """Keep the words, also if they are never tried."""
         self.vm.save(draft=[self.must.text(), self.side.text()])
+        self._allow()
+
+    def _allow(self):
+        """Only let the last search be used while its words still stand."""
+        if self.use:
+            same = self.vm.is_latest(self.must.text(), self.side.text())
+            self.use.setEnabled(self.go.isEnabled() and same)
 
     def _string(self):
         """Bring in a search string, or take this search elsewhere."""
@@ -326,6 +335,7 @@ class SearchStep(Step):
 
     def _draw(self):
         """Show the searches that were tried, and the one that is used."""
+        self.use = None
         clear(self.result)
         d = self.vm.data
         if d["search"]:
@@ -360,10 +370,11 @@ class SearchStep(Step):
         if advice:
             card.box.addWidget(label(advice))
         if usable:
-            use = button(
+            self.use = button(
                 say("guided.search.use"), self.vm.use_search, "main", "done"
             )
-            card.box.addLayout(Flow(use))
+            card.box.addLayout(Flow(self.use))
+            self._allow()
         return card
 
     def _import(self):

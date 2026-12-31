@@ -2,6 +2,29 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.13.0
+
+### Added
+
+- More names for insects, sea life, plants and vegetation, so that a search for "savanna" also finds "savannah", and one for "climate change" also finds "global warming". The names are shown with the search and can be changed.
+- "South Africa", "climate change", "marine protected area" and other fixed terms count as one term in a search.
+- The table of the papers in a review holds the authors, the year, and the reason for every answer about the strength of a paper.
+- The report of a review names the papers that could not be obtained.
+
+### Changed
+
+- A paper in a structured review is only finished when all seven questions about its strength have an answer. "Can't tell" is an answer too. Papers of an earlier review with open questions have to be completed.
+- A search that is tested with fewer than five known papers no longer counts as well tested, and the app says so.
+- *Use this search* can only be pressed while the search words are the ones that were searched for.
+- In the list of papers that may be meant, it is clear which line keeps the typed words without a DOI.
+
+### Fixed
+
+- A search left out papers that name everything that was asked for, if the words did not stand close together. This now only happens if the words are one term, such as "plant number scale".
+- Boxes for longer texts showed a scroll bar while there was room.
+- Long texts beside a button were squeezed into a narrow column.
+- An assistant that is allowed to use the app could not press the keys of a page, and could type in a place that is no field.
+
 ## 1.12.0
 
 ### Added

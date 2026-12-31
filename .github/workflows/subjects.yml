@@ -1,0 +1,22 @@
+# Searches for many subjects in the real databases, to read the result
+# afterwards. It asks a lot of the databases, so it only
+# runs on request or on a branch for trying things.
+name: Real searches
+
+on:
+  push:
+    branches: ["try/**"]
+    paths: ["tools/subjects/**", "copris/model/topic.py", "copris/model/review.py", ".github/workflows/subjects.yml"]
+  workflow_dispatch:
+
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Search
+        run: |
+          set -o pipefail
+          python3 -u tools/subjects/try_subjects.py | tee answers.txt
+          (echo '```'; cat answers.txt; echo '```') >> "$GITHUB_STEP_SUMMARY"

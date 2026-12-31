@@ -452,12 +452,25 @@ class GuidedViewModel(QObject):
         elif one["lost"]:
             advice = self._about_lost(one)
         else:
-            advice = say("guided.search.all_found") if one["known"] else ""
-            good = True
+            known, good = one["known"], True
+            advice = say("guided.search.all_found") if known else ""
+            if 0 < known < guided.KNOWN_ENOUGH:
+                advice = say("guided.search.few_known")
         usable = one["n"] and not one["too_many"] and not one["partly"]
         if usable and not self.tried:
             advice += "\n" + say("guided.search.again")
         return advice, good, bool(usable and self.tried)
+
+    def is_latest(self, must, side):
+        """Return True if the last search was for these words.
+
+        Arguments:
+        must, side -- the search words that are on the page now
+        """
+        last = self.data["tries"][-1:]
+        return bool(last) and last[0]["query"] == tp.query(
+            *tp.from_text(must, side)
+        )
 
     @staticmethod
     def _about_lost(one):
@@ -488,6 +501,8 @@ class GuidedViewModel(QObject):
         parts = {"when": one["when"], "n": one["n"], "got": one["known"]}
         of = one["known"] + len(one["lost"])
         key = "try_line" if of else "try_line_none"
+        if of == 1:
+            key = "try_line_one" if one["known"] else "try_line_lost"
         return say(f"guided.search.{key}", of=of, **parts)
 
     def use_search(self):
@@ -813,6 +828,16 @@ class GuidedViewModel(QObject):
         why -- the reason for leaving it out
         """
         self._decide(key, final=choice, final_reason=why)
+
+    @staticmethod
+    def is_judged(answers, notes):
+        """Return True if nothing that is needed is missing.
+
+        Arguments:
+        answers -- the answers about the strength of the paper
+        notes -- what the paper says
+        """
+        return guided.judged({"judge": answers, "notes": notes})
 
     def judge(self, key, answers, notes):
         """Save the judgement of a paper and the notes on it.

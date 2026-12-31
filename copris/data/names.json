@@ -132,7 +132,10 @@
    "Adansonia digitata"
   ],
   "mopane": [
-   "mopani", "mopanie", "mopanieveld", "mopaneveld",
+   "mopani",
+   "mopanie",
+   "mopanieveld",
+   "mopaneveld",
    "Colophospermum mopane"
   ],
   "marula": [
@@ -158,6 +161,175 @@
   "grass": [
    "grassland",
    "herbaceous"
+  ],
+  "white shark": [
+   "great white shark",
+   "Carcharodon carcharias"
+  ],
+  "marine protected area": [
+   "marine reserve",
+   "no-take zone"
+  ],
+  "coral reef": [
+   "reef-building coral"
+  ],
+  "seagrass": [
+   "eelgrass",
+   "Zostera"
+  ],
+  "sea turtle": [
+   "marine turtle"
+  ],
+  "abalone": [
+   "Haliotis"
+  ],
+  "whale": [
+   "cetacean"
+  ],
+  "microplastic": [
+   "microplastics",
+   "plastic particle"
+  ],
+  "dung beetle": [
+   "Scarabaeinae",
+   "coprophagous beetle"
+  ],
+  "honey bee": [
+   "honeybee",
+   "Apis mellifera"
+  ],
+  "pollinator": [
+   "pollination"
+  ],
+  "termite": [
+   "Isoptera",
+   "Macrotermes"
+  ],
+  "tick": [
+   "Ixodidae",
+   "Ixodida"
+  ],
+  "mopane worm": [
+   "mopane caterpillar",
+   "Gonimbrasia belina",
+   "Imbrasia belina"
+  ],
+  "insect": [
+   "arthropod"
+  ],
+  "bat": [
+   "Chiroptera"
+  ],
+  "vulture": [
+   "Gyps"
+  ],
+  "amphibian": [
+   "frog",
+   "anuran"
+  ],
+  "chytrid": [
+   "chytridiomycosis",
+   "Batrachochytrium"
+  ],
+  "savanna": [
+   "savannah"
+  ],
+  "fynbos": [
+   "Cape Floristic Region"
+  ],
+  "phytosociology": [
+   "phytosociological",
+   "syntaxonomy",
+   "Braun-Blanquet"
+  ],
+  "vegetation classification": [
+   "phytosociology",
+   "phytosociological",
+   "plant community classification"
+  ],
+  "plant community": [
+   "vegetation unit",
+   "plant association"
+  ],
+  "woody plant": [
+   "tree",
+   "shrub",
+   "woody vegetation",
+   "woody species"
+  ],
+  "invasive alien plant": [
+   "invasive plant",
+   "alien plant",
+   "invasive alien species"
+  ],
+  "species richness": [
+   "species diversity",
+   "plant diversity",
+   "biodiversity"
+  ],
+  "grazing": [
+   "grazer",
+   "herbivory",
+   "herbivore"
+  ],
+  "fire": [
+   "burning"
+  ],
+  "carbon storage": [
+   "carbon stock",
+   "carbon sequestration",
+   "carbon sink"
+  ],
+  "soil carbon": [
+   "soil organic carbon"
+  ],
+  "climate change": [
+   "global warming",
+   "climate warming"
+  ],
+  "wind turbine": [
+   "wind farm",
+   "wind energy",
+   "wind facility"
+  ],
+  "drought": [
+   "dry spell",
+   "water deficit"
+  ],
+  "crop production": [
+   "crop yield",
+   "food production"
+  ],
+  "south africa": [],
+  "southern africa": [
+   "South Africa",
+   "Botswana",
+   "Namibia",
+   "Zimbabwe",
+   "Mozambique",
+   "Zambia"
+  ],
+  "east africa": [
+   "Kenya",
+   "Tanzania",
+   "Uganda"
+  ],
+  "west africa": [],
+  "north america": [],
+  "south america": [],
+  "new zealand": [],
+  "united states": [
+   "USA"
+  ],
+  "national park": [
+   "protected area",
+   "nature reserve"
+  ],
+  "sea urchin": [
+   "Echinoidea"
+  ],
+  "kelp forest": [
+   "kelp bed"
   ]
  },
  "also": {
@@ -178,7 +350,25 @@
   "sable antelope": "sable",
   "roan antelope": "roan",
   "fenced": "fence",
-  "fences": "fence"
+  "fences": "fence",
+  "great white shark": "white shark",
+  "marine reserve": "marine protected area",
+  "savannah": "savanna",
+  "phytosociological": "phytosociology",
+  "chytrid fungus": "chytrid",
+  "chytridiomycosis": "chytrid",
+  "global warming": "climate change",
+  "carbon stock": "carbon storage",
+  "carbon sequestration": "carbon storage",
+  "honeybee": "honey bee",
+  "wind farm": "wind turbine",
+  "plant communities": "plant community",
+  "braun-blanquet": "phytosociology",
+  "pollination": "pollinator",
+  "invasive plant": "invasive alien plant",
+  "alien plant": "invasive alien plant",
+  "woody species": "woody plant",
+  "eastern africa": "east africa"
  },
  "other": {
   "lion": [

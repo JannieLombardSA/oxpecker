@@ -291,9 +291,13 @@ def row(*items):
     Returns:
     A QHBoxLayout.
     """
-    out = QHBoxLayout()
+    out = fill(QHBoxLayout(), *items)
     out.setSpacing(10)
-    return fill(out, *items)
+    for i, item in enumerate(items):
+        # A long text keeps its width, and only what is left stays empty.
+        if isinstance(item, QLabel) and item.wordWrap():
+            out.setStretch(i, 100)
+    return out
 
 
 def column(*items):
@@ -943,6 +947,15 @@ class Note(QPlainTextEdit):
         super().resizeEvent(event)
         if event.oldSize().width() != event.size().width():
             self._fit()
+
+    def showEvent(self, event):
+        """Fit the height once the letters have their real size.
+
+        Arguments:
+        event -- what happened (called by Qt)
+        """
+        super().showEvent(event)
+        self._fit()
 
     def _fit(self):
         """Make the box as high as its text, up to twelve lines."""

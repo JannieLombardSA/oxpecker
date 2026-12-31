@@ -708,11 +708,44 @@ class Search:
         got = ordered(self.pile.papers.values(), self.phrase, self.by)
         self.loose = 0
         if self.phrase and not (self.by and self.found_author()):
-            good = [p for p in got if p["together"] or p.get("inside")]
+            good = [p for p in got if self._stays(p)]
             if len(good) >= ENOUGH:
                 self.loose = len(got) - len(good)
                 return good
         return got
+
+    def _stays(self, paper):
+        """Tell whether a paper is shown when the words may be one term.
+
+        Arguments:
+        paper -- a paper of results()
+
+        Returns:
+        True if the words stand together. If nobody uses them as one term,
+        also if the paper names them all, or if it has no summary and most
+        of them are in its title: then nobody can say that it does not fit.
+        """
+        if paper["together"] or paper.get("inside"):
+            return True
+        if self.is_term():
+            return False
+        text = f"{paper['title']} {paper['abstract']}"
+        names = [
+            any(tp.pattern(n).search(text) for n in g) for g in self.subjects
+        ]
+        return all(names) or (
+            not paper["abstract"] and 2 * sum(names) > len(names)
+        )
+
+    def is_term(self):
+        """Return True if at least two papers use the words as one term."""
+        term = tp.pattern(self.phrase)
+        using = [
+            p
+            for p in self.pile.papers.values()
+            if term.search(p["title"]) or term.search(p["abstract"])
+        ]
+        return len(using) >= 2
 
     def note(self):
         """Return a sentence that says how complete the search was."""
