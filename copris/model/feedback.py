@@ -111,19 +111,20 @@ def read(text, points):
     return Feedback(states, whys, advice[1].strip(" *_") if advice else "")
 
 
-def judge(helper, ask, sample, points, answer):
+def judge(helper, about, told=None, stopped=None):
     """Let the model judge an answer.
 
     Arguments:
     helper -- the local model
-    ask -- what was asked
-    sample -- a good answer, so the model knows what is meant
-    points -- what a good answer has, as questions
-    answer -- what the person wrote
+    about -- (what was asked, a good answer, what a good answer has as
+        questions, what the person wrote)
+    told -- called with the Feedback so far, or None
+    stopped -- tells whether the person wants to stop, or None
 
     Returns:
     A Feedback.
     """
+    ask, sample, points, answer = about
     listed = "\n".join(f"{i}. {p}" for i, p in enumerate(points, 1))
     task = say(
         "prompt.judge",
@@ -133,6 +134,19 @@ def judge(helper, ask, sample, points, answer):
         n=len(points),
         answer=answer[:LONGEST],
     )
-    out = read(helper.ask(say("prompt.judge_rules"), task), len(points))
+
+    def show(so_far):
+        """Pass on the points of which the line is complete.
+
+        Arguments:
+        so_far -- what the model wrote
+        """
+        whole = so_far.rpartition("\n")[0]
+        if whole:
+            told(read(whole, len(points)))
+
+    rules = say("prompt.judge_rules")
+    said = helper.ask(rules, task, False, show if told else None, stopped)
+    out = read(said, len(points))
     out.by = helper.name
     return out

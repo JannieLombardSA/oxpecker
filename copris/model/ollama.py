@@ -18,14 +18,18 @@ from .words import say
 
 HOME = "http://127.0.0.1:11434"  # where Ollama always listens
 AFRESH = 0.6  # how freely the model may word another answer
-CONTEXT = 6144  # room for the question and the answer, in tokens
-ANSWER_WAIT = 900  # seconds; without a graphics card it can take minutes
+CONTEXT = 4096  # room for the question and the answer, in tokens
+THINKING_CONTEXT = 6144  # the same for a model that thinks aloud first
+LONGEST_ANSWER = 700  # tokens; stops a model that repeats itself
+ALL_LAYERS = 99  # more than any model has: all of it on the graphics card
+STAY = "30m"  # how long the model stays ready after an answer
+ANSWER_WAIT = 300  # seconds without a single new word
 # Families that write well enough, best first. The number after the colon is
 # the size: "qwen3.5:4b" has 4 billion parameters.
 _GOOD = ("qwen3.5", "gemma4", "qwen3", "gemma3", "llama3", "phi4", "mistral")
 
 
-def _open(path, body=None, timeout=3):
+def _ask(path, body=None, timeout=3):
     """Send a request to Ollama.
 
     Arguments:
@@ -34,14 +38,26 @@ def _open(path, body=None, timeout=3):
     timeout -- seconds to wait
 
     Returns:
-    The answer from its JSON.
+    The open answer. Closing it stops what Ollama is doing for it.
     """
     # An empty proxy list: this must stay on the computer.
     direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     data = json.dumps(body).encode() if body is not None else None
     kind = {"Content-Type": "application/json"}
     asked = urllib.request.Request(HOME + path, data, kind)
-    with direct.open(asked, timeout=timeout) as r:
+    return direct.open(asked, timeout=timeout)
+
+
+def _open(path, body=None, timeout=3):
+    """Send a request to Ollama and wait for the whole answer.
+
+    Arguments:
+    path, body, timeout -- as in _ask()
+
+    Returns:
+    The answer from its JSON.
+    """
+    with _ask(path, body, timeout) as r:
         return json.load(r)
 
 
@@ -91,6 +107,15 @@ def after_thinking(text):
     return text.rsplit("</think>", 1)[-1].strip()
 
 
+def is_slow(name):
+    """Return True for a model that can't answer without thinking first.
+
+    Arguments:
+    name -- "qwen3:4b" is one, "qwen3.5:4b" is not
+    """
+    return name.split("/")[-1].startswith("qwen3:")
+
+
 def choose(names):
     """Choose the best model.
 
@@ -114,6 +139,48 @@ def choose(names):
     return ""
 
 
+def listen(lines, pick, told=None, stopped=None):
+    """Read an answer while the model is still writing it.
+
+    Arguments:
+    lines -- the answer of the engine, line by line
+    pick -- returns the new words in one line, or None at the end
+    told -- called with all that was written so far, or None
+    stopped -- tells whether the person wants to stop, or None
+
+    Returns:
+    The answer as text, without the thoughts of the model.
+    """
+    text = ""
+    for line in lines:
+        if stopped and stopped():
+            break  # closing the connection also stops the engine
+        if not line.strip():
+            continue
+        new = pick(line)
+        if new is None:
+            break
+        text += new
+        thinks = "<think>" in text and "</think>" not in text
+        if new and told and not thinks:
+            told(after_thinking(text))
+    return after_thinking(text)
+
+
+def _pick(line):
+    """Return the new words in one line of Ollama, or None at the end.
+
+    Arguments:
+    line -- one line of its answer, which is JSON
+    """
+    got = json.loads(line)
+    if got.get("error"):
+        raise ValueError(got["error"])
+    if got.get("done"):
+        return None
+    return got["message"].get("content") or ""
+
+
 class Helper:
     """One model in Ollama, ready to answer."""
 
@@ -121,57 +188,92 @@ class Helper:
         """Choose the model.
 
         Arguments:
-        name -- for example "qwen3:4b"
+        name -- for example "qwen3.5:4b"
         """
         self.name = name
+        # This one always thinks first, whatever it is told.
+        self.is_slow = is_slow(name)
+        # The whole model on the graphics card is twice as quick as the part
+        # that Ollama puts there by itself. False once it did not fit.
+        self.whole = True
 
-    def ask(self, rules, task, afresh=False):
+    def _body(self, rules, task, afresh):
+        """Return the task as Ollama wants it.
+
+        Arguments:
+        rules, task, afresh -- as in ask()
+        """
+        options = {
+            # At 0 the same question always gets the same answer.
+            "temperature": AFRESH if afresh else 0,
+            "num_ctx": THINKING_CONTEXT if self.is_slow else CONTEXT,
+        }
+        if self.whole:
+            options["num_gpu"] = ALL_LAYERS
+        if not self.is_slow:
+            options["num_predict"] = LONGEST_ANSWER
+        return {
+            "model": self.name,
+            "messages": [
+                {"role": "system", "content": rules},
+                {"role": "user", "content": task},
+            ],
+            "stream": True,
+            "think": self.is_slow,
+            "keep_alive": STAY,
+            "options": options,
+        }
+
+    def ask(self, rules, task, afresh=False, told=None, stopped=None):
         """Give the model a task.
 
         Arguments:
         rules -- how it must behave
         task -- what to do, with the sentences to work from
         afresh -- True for another answer than the last time
+        told -- called with what was written so far, or None
+        stopped -- tells whether the person wants to stop, or None
 
         Returns:
         The answer as text.
         """
-        body = {
-            "model": self.name,
-            "messages": [
-                {"role": "system", "content": rules},
-                {"role": "user", "content": task},
-            ],
-            "stream": False,
-            "think": True,  # apart from the answer, which is poor without
-            # At 0 the same question always gets the same answer.
-            "options": {
-                "temperature": AFRESH if afresh else 0,
-                "num_ctx": CONTEXT,
-            },
-        }
-        try:
-            return self._send(body)
-        except urllib.error.HTTPError as e:
-            if e.code != 400:
-                raise NetError(say("helper.broken", why=str(e))) from None
-        except (OSError, ValueError, KeyError) as e:
-            raise NetError(say("helper.broken", why=str(e))) from None
-        del body["think"]  # some models refuse this setting
-        try:
-            return self._send(body)
-        except (OSError, ValueError, KeyError) as e:
-            raise NetError(say("helper.broken", why=str(e))) from None
+        body = self._body(rules, task, afresh)
+        for _ in range(3):
+            try:
+                return self._send(body, told, stopped)
+            except urllib.error.HTTPError as e:
+                why = str(e)
+                if e.code == 400 and "think" in body:
+                    del body["think"]  # some models refuse this setting
+                elif e.code >= 500 and self.whole:
+                    self.whole = False  # it does not fit on the card
+                    del body["options"]["num_gpu"]
+                else:
+                    break
+            except (OSError, ValueError, KeyError) as e:
+                why = str(e)
+                break
+        raise NetError(say("helper.broken", why=why))
 
     @staticmethod
-    def _send(body):
+    def _send(body, told, stopped):
         """Send one task and return the answer as text.
 
         Arguments:
         body -- the task
+        told, stopped -- as in ask()
         """
-        got = _open("/api/chat", body, ANSWER_WAIT)["message"]["content"]
-        return after_thinking(got)
+        with _ask("/api/chat", body, ANSWER_WAIT) as r:
+            return listen(r, _pick, told, stopped)
+
+    def warm(self):
+        """Load the model, so that the first answer does not wait for it."""
+        body = self._body("", "", False)
+        body.update(messages=[], stream=False)
+        try:
+            _open("/api/chat", body, ANSWER_WAIT)
+        except (OSError, ValueError):
+            pass  # the first question will say what is wrong
 
     def stop(self):
         """Leave Ollama running: it belongs to the person, not to the app."""

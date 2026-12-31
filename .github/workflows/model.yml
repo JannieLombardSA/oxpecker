@@ -4,7 +4,7 @@ name: Real model
 
 on:
   push:
-    branches: [main]
+    branches: [main, "try/**"]
     paths: ["tools/model/**", "copris/model/writing.py", ".github/workflows/model.yml"]
   workflow_dispatch:
 
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        paper: [scan, rhino, bush, sleep, cameras, drought, tracks]
+        name: ["qwen3.5:4b", "qwen3.5:2b", "hf.co/unsloth/gemma-4-E2B-it-GGUF:Q4_K_M", "granite4.1:3b"]
     steps:
       - uses: actions/checkout@v4
 
@@ -31,13 +31,13 @@ jobs:
           curl -fsSL https://ollama.com/install.sh | sh
           (ollama serve > /tmp/ollama.log 2>&1 &)
           sleep 5
-          ollama pull qwen3:4b
+          ollama pull "${{ matrix.name }}"
 
       - name: Ask
         run: |
           set -o pipefail
           curl -s http://127.0.0.1:11434 || (ollama serve > /dev/null 2>&1 &)
           sleep 3
-          python3 -u tools/model/try_model.py qwen3:4b ${{ matrix.paper }} \
+          python3 -u tools/model/try_quick.py "${{ matrix.name }}" \
             | tee answers.txt
           (echo '```'; cat answers.txt; echo '```') >> "$GITHUB_STEP_SUMMARY"

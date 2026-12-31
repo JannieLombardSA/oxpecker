@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .ai_log import AiLog
-from .findings import Finding, Level, Report
+from .findings import Finding, Level, Look, Report
 from .review import paper_key
 from .system import home_folder
 
@@ -597,7 +597,15 @@ def _report(text):
     """
     data = json.loads(text)
     data["findings"] = [
-        Finding(**{**f, "level": Level(f["level"])}) for f in data["findings"]
+        Finding(
+            **{
+                **f,
+                "level": Level(f["level"]),
+                # Reports of 1.17.0 and older did not keep these.
+                "looks": [Look(**one) for one in f.get("looks", [])],
+            }
+        )
+        for f in data["findings"]
     ]
     return Report(**data)
 

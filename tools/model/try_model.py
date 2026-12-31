@@ -140,4 +140,5 @@ def main():
         show(part, *writing.summarise(helper, found, part), start)
 
 
-main()
+if __name__ == "__main__":
+    main()
