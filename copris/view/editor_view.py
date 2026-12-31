@@ -78,6 +78,14 @@ class Bridge(QObject):
         """
         self.codes.emit(codes)
 
+    def told_codes(self, codes):
+        """The same, for the light editor, which is not a web page.
+
+        Arguments:
+        codes -- a list of codes
+        """
+        self.codes.emit(json.dumps(codes))
+
     @pyqtSlot(str)
     def selected(self, text):
         """This is highlighted.
@@ -327,6 +335,14 @@ class EditorView(QWidget):
         listed -- the paragraphs of the reference list
         """
         self._call("write", codes, texts, listed)
+
+    def write_names(self, names):
+        """Write scientific names in italics from now on.
+
+        Arguments:
+        names -- the names; without any, nothing is changed
+        """
+        self._call("names", names)
 
     def has_list(self, answer):
         """Look for the place of the reference list.

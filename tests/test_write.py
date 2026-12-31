@@ -1,5 +1,6 @@
 """Tests of writing: the documents, the citations in them and the page."""
 
+import json
 import os
 import shutil
 import sys
@@ -9,6 +10,7 @@ import unittest
 import zipfile
 from io import BytesIO
 from pathlib import Path
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
@@ -17,7 +19,7 @@ from PyQt6.QtCore import QEventLoop, QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
-from copris.model import manuscript
+from copris.model import criteria, latin, light, manuscript
 from copris.model.net import NetError
 from copris.model.review import paper_key
 from copris.model.sources import Sources
@@ -140,6 +142,130 @@ class Documents(unittest.TestCase):
         self.assertEqual("".join(texts), "[1] Smit")
 
 
+class Names(unittest.TestCase):
+    """Scientific names are told apart from other words."""
+
+    def test_find(self):
+        """Known names are certain, others are asked, English is neither."""
+        text = (
+            "Black rhinos (Diceros bicornis minor) eat Grewia spp. and "
+            "Colophospermum mopane. D. bicornis avoids Acacia trees. The "
+            "Acacia species and Panthera leo were seen in Kruger area. "
+            "Imaginaria fictitia is not on the list. This basis was good."
+        )
+        sure, ask = latin.find(text)
+        for name in (
+            "Diceros bicornis",
+            "Diceros bicornis minor",
+            "D. bicornis",
+            "Grewia spp.",
+            "Colophospermum mopane",
+            "Panthera leo",
+        ):
+            self.assertIn(name, sure)
+        self.assertEqual(ask, ["Imaginaria fictitia"])
+        self.assertEqual(len(sure), 6, sure)
+        sure, ask = latin.find(text, {"Imaginaria fictitia": True})
+        self.assertIn("Imaginaria fictitia", sure)
+        self.assertEqual(ask, [])
+
+
+class Light(unittest.TestCase):
+    """The light editor keeps what it can't show."""
+
+    def test_nothing_lost(self):
+        """Tables, comments and colours survive a change beside them."""
+        files = manuscript._opened(manuscript.new("A", "free"))
+        text = files["word/document.xml"].decode("utf-8")
+        extra = (
+            '<w:p><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>Red'
+            '</w:t></w:r><w:r><w:commentReference w:id="1"/></w:r></w:p>'
+            "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p>"
+            "</w:tc></w:tr></w:tbl><w:sdt>"
+        )
+        text = text.replace("<w:sdt>", extra, 1)
+        files["word/document.xml"] = text.encode("utf-8")
+        document = light.LightDocument(manuscript._packed(files))
+        for block in document.blocks:
+            if block.style != light.KEPT:
+                block.pieces.append(light.Piece(" more", bold=True))
+        made = text_of(document.write(document.blocks))
+        for part in ("FF0000", "commentReference", "Cell", manuscript.LIST):
+            self.assertIn(part, made)
+        self.assertGreater(made.count(" more"), 3)
+
+
+class Criteria(unittest.TestCase):
+    """What a journal or university asks."""
+
+    def test_built_in(self):
+        """Every set of rules has a source, a day and a number."""
+        rules = criteria.built_in()
+        names = [r["id"] for r in rules]
+        self.assertEqual(len(names), len(set(names)))
+        for r in rules:
+            self.assertTrue(r["source"].startswith("https://"), r["id"])
+            self.assertRegex(r["checked"], r"^\d{4}-\d\d-\d\d$")
+            self.assertTrue(r["name"] and r["kind"])
+
+    def test_check(self):
+        """A document is measured, given the layout, and passes then."""
+        data = manuscript.new("Browse", "article")
+        rules = {
+            "abstract_max": 200,
+            "words_min": 10,
+            "spacing": [2],
+            "fonts": ["Times New Roman"],
+            "sizes": [12],
+            "margin_min": 3,
+            "line_numbers": True,
+            "headings": ["Introduction", "Study area"],
+            "notes": ["Look at the tables."],
+        }
+        facts = criteria.measure(data)
+        self.assertEqual((facts.font, facts.size), ("Arial", 11))
+        self.assertEqual((facts.spacing, facts.margin), (1.5, 2.5))
+        states = [s for s, _ in criteria.check(rules, facts)]
+        self.assertEqual(states.count("met"), 1)
+        self.assertEqual(states[-1], "self")
+        made = criteria.lay_out(data, rules)
+        manuscript.check(made)
+        facts = criteria.measure(made)
+        self.assertEqual((facts.font, facts.size), ("Times New Roman", 12))
+        self.assertEqual((facts.spacing, facts.margin), (2, 3))
+        self.assertTrue(facts.line_numbers)
+        self.assertIn(manuscript.LIST, text_of(made))
+
+    def test_word_names(self):
+        """Names that Word may ignore stay explained in the file."""
+        names = (
+            'xmlns:mc="urn:mc" xmlns:w14="urn:w14" xmlns:w15="urn:w15" '
+            'mc:Ignorable="w14 w15" xmlns:w='
+        )
+        files = manuscript._opened(manuscript.new("A", "free"))
+        for name in ("word/document.xml", "word/styles.xml"):
+            text = files[name].decode("utf-8").replace("xmlns:w=", names, 1)
+            files[name] = text.encode("utf-8")
+        rules = {"spacing": [2], "line_numbers": True}
+        made = criteria.lay_out(manuscript._packed(files), rules)
+        for name in ("word/document.xml", "word/styles.xml"):
+            text = manuscript._opened(made)[name].decode("utf-8")
+            for short in ("mc", "w14", "w15", "w"):
+                self.assertEqual(text.count(f"xmlns:{short}="), 1, short)
+
+    def test_share(self):
+        """Rules survive being shared, and other files are refused."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "rules.json"
+            path.write_text(json.dumps(criteria.built_in()[0]), "utf-8")
+            got = criteria.read(path)
+            self.assertEqual(got["abstract_max"], 200)
+            self.assertEqual(got["group"], "own")
+            path.write_text("[1, 2]", "utf-8")
+            with self.assertRaises(ValueError):
+                criteria.read(path)
+
+
 class Page(unittest.TestCase):
     """The page with the real editor."""
 
@@ -152,6 +278,10 @@ class Page(unittest.TestCase):
 
     def setUp(self):
         """Open a window with two papers in the library."""
+        # The full editor, whatever this computer has free
+        patch = mock.patch.object(light, "free_memory", lambda: None)
+        patch.start()
+        self.addCleanup(patch.stop)
         self.dir = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.dir.cleanup)
         self.problems = []
@@ -353,6 +483,83 @@ class Page(unittest.TestCase):
         QTest.keyClicks(web, "Last letters")
         self.page.close_document()
         self.assertIn("Last letters", text_of(path.read_bytes()))
+
+    def test_names_and_rules(self):
+        """Names become italic by themselves, and the layout can be set."""
+        vm, panel = self.page.vm, self.page.panel
+        vm.set_latin(True)
+        self.start("free")
+        web = self.click(235)
+        QTest.keyClicks(web, "We saw Diceros bicornis and Newia fictitia. ")
+        self.rest(600)
+        self.saved()
+        self.wait(lambda: vm.sure)
+        self.rest(800)
+        text = self.saved()
+        self.assertRegex(
+            text, r"<w:i/>.{0,60}<w:t[^>]*>Diceros bicornis</w:t>"
+        )
+        self.assertNotRegex(text, r"<w:i/>.{0,60}<w:t[^>]*>Newia")
+        panel.tabs.choose("names")
+        self.assertEqual(vm.asked, ["Newia fictitia"])
+        self.shot("54-names")
+        vm.decide("Newia fictitia", True)
+        self.rest(800)
+        self.assertRegex(
+            self.saved(), r"<w:i/>.{0,60}<w:t[^>]*>Newia fictitia</w:t>"
+        )
+        vm.set_rules("koedoe")
+        panel.tabs.choose("rules")
+        self.shot("55-rules")
+        self.assertIn("not", [s for s, _ in vm.results()])
+        self.page._lay_out()
+        self.wait(lambda: vm.pages)
+        self.rest(1200)
+        self.assertTrue(criteria.measure(vm.data).line_numbers)
+        self.assertIn("Diceros bicornis", self.saved())
+
+    def test_light(self):
+        """The light editor writes and cites, and loses nothing."""
+        vm = self.page.vm
+        with mock.patch.object(light, "free_memory", lambda: 300):
+            vm.create("In the light editor", "article")
+        self.assertEqual(len(self.problems), 1)  # it says why
+        self.problems.clear()
+        editor = self.page.editor
+        self.assertIs(editor, self.page.light)
+        self.wait(lambda: editor.is_ready)
+        box = editor.box
+        find = box.document().find("Introduction")
+        find.movePosition(find.MoveOperation.NextBlock)
+        box.setTextCursor(find)
+        QTest.keyClicks(box, "Rhinos browse")
+        self.page.cite([paper_key(PAPERS[0])], "4", False)
+        QTest.keyClicks(box, " in winter.")
+        self.wait(lambda: vm.dirty)
+        text = self.saved()
+        self.assertIn(manuscript.MARK, text)
+        self.assertNotIn("<w:b />", text)
+        self.assertIn("Browse of black rhinos", text)
+        self.assertRegex(text, r"Rhinos browse <.*Smit, 2014.*> in winter\.")
+        self.assertIn("Browse of black", box.toPlainText())
+        self.shot("56-light")
+        # The list is a closed part: typing in it changes nothing.
+        box.moveCursor(find.MoveOperation.End)
+        QTest.keyClicks(box, "lost")
+        self.assertNotIn("lost", box.toPlainText())
+        vm.set_style("ieee")
+        self.rest(600)
+        self.assertIn("[1, p. 4]", self.saved())
+        after = box.document().find(" in winter")
+        after.setPosition(after.selectionStart())
+        box.setTextCursor(after)
+        QTest.keyClick(box, Qt.Key.Key_Backspace)
+        self.rest(600)
+        self.assertNotIn(manuscript.MARK, self.saved())
+        self.page._change_editor()
+        self.assertIs(self.page.editor, self.page.full)
+        self.wait(lambda: self.page.editor.is_ready and vm.pages)
+        self.assertIn("in winter", self.saved())
 
     def test_changed_outside(self):
         """A change by another program is not overwritten."""

@@ -20,6 +20,7 @@ import { IntlProvider } from "use-intl";
 
 import "@stll/folio-react/standalone.css";
 import { LIST, listOperations } from "./list.js";
+import { nameOperations, pattern } from "./names.js";
 import "./editor.css";
 
 // The code of a citation begins with this, so other programs leave it alone.
@@ -31,6 +32,7 @@ let folio = null; // the open editor, or null
 let texts = { key: "", list: [] }; // the citations as Copris wrote them last
 let asked = ""; // the citations that Copris is writing now
 let listed = null; // the reference list as Copris wrote it last
+let names = null; // finds the scientific names, or null if that is off
 
 /** Turn bytes into base64 text. */
 function pack(buffer) {
@@ -74,7 +76,10 @@ function shown(code) {
 const derived = {
   owns: (code) => code.includes(MARK),
   displayTexts,
-  more: (document) => (listed ? listOperations(document, listed) : []),
+  more: (document) => [
+    ...(listed ? listOperations(document, listed) : []),
+    ...(names ? nameOperations(document, names) : []),
+  ],
 };
 
 /** Report a fault of the editor instead of showing an empty page. */
@@ -217,6 +222,7 @@ window.copris = {
     texts = { key: "", list: [] };
     asked = "";
     listed = null;
+    names = null;
     this.number += 1;
     this.show({ file: unpack(data), author, zoom, number: this.number });
   },
@@ -264,6 +270,15 @@ window.copris = {
     listed = references;
     folio?.getEditorRef()?.getView?.(); // it is made when it is first asked
     window.coprisRewrite?.();
+  },
+
+  /** Write these scientific names in italics from now on. */
+  names(list) {
+    names = pattern(list);
+    if (names) {
+      folio?.getEditorRef()?.getView?.();
+      window.coprisRewrite?.();
+    }
   },
 
   /** Say whether the document has a place for the reference list. */
