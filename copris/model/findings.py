@@ -26,6 +26,16 @@ class Level(IntEnum):
 
 
 @dataclass
+class Look:
+    """One place where the app looked, and what it answered there."""
+
+    service: str  # for example "Crossref"
+    address: str = ""  # what was asked, so that anyone can repeat it
+    when: str = ""
+    answer: list = field(default_factory=list)  # (what, what it says) pairs
+
+
+@dataclass
 class Finding:
     """One thing a check found, with everything needed to verify it."""
 
@@ -39,6 +49,8 @@ class Finding:
     basis: str = ""  # published reference for the rule
     fair: str = ""  # innocent explanations and limits
     essential: bool = False  # if UNKNOWN, the headline may not be clean
+    looks: list = field(default_factory=list)  # each Look behind it
+    name: str = ""  # its entry in the language file
 
     @property
     def label(self):
@@ -73,7 +85,7 @@ def found(name, level, parts=None, **more):
         for k in ("title", "detail", "fair", "basis")
         if k in entry
     }
-    return Finding(level, **{**texts, **more})
+    return Finding(level, **{**texts, "name": name, **more})
 
 
 @dataclass

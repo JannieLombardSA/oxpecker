@@ -29,6 +29,8 @@ END = 4000  # letters at the end, where some journals print the DOI
 MOST = 8  # DOIs that are looked up for one PDF
 ENOUGH = 15  # letters; a shorter title, such as "Lions", proves too little
 TRIED = 3  # headings that are tried as the title
+LONG = 35  # letters of a title that is found without a DOI
+OFFERED = 5  # papers with a DOI in the PDF, if nothing else fits
 SEARCHED = 8  # papers that are compared after a search by title
 # "Retraction: ...", "Erratum to: ...", "Expression of concern: ..."
 _NOTICE = re.compile(
@@ -43,7 +45,9 @@ _MARK = re.compile(
 # A DOI that goes on in the next line: "10.1371/journal.\npone.0294289"
 _BROKEN = re.compile(r"(\b10\.\d{4,9}/\S*[.\-/_]?)\n([a-z0-9][^\s]*\d[^\s]*)")
 # What a website stamps on a page
-_STAMP = re.compile(r"\W*(?:downloaded|see discussions|this (?:article|pdf))", re.I)
+_STAMP = re.compile(
+    r"\W*(?:downloaded|see discussions|this (?:article|pdf))", re.I
+)
 _LISTED = re.compile(r"\n\s*(?:references|literature cited)\s*\n", re.I)
 
 
@@ -96,11 +100,16 @@ def candidates(text: str) -> list[str]:
     # Some journals print the DOI after the references.
     start = text[:START] + "\n" + text[START:][-END:]
     joined = [
-        doi
-        for m in _BROKEN.finditer(start)
-        for doi in find_dois(m[1] + m[2])
+        doi for m in _BROKEN.finditer(start) for doi in find_dois(m[1] + m[2])
     ]
-    return list(dict.fromkeys(joined + find_dois(start)))[:MOST]
+    found = list(dict.fromkeys(joined + find_dois(start)))
+    # "10.1371/journal" is only the first half of a broken DOI.
+    whole = [
+        d
+        for d in found
+        if not any(o != d and o.startswith((d + ".", d + "-")) for o in found)
+    ]
+    return whole[:MOST]
 
 
 def _title_of(work: Work) -> str:
@@ -157,7 +166,7 @@ def _headings(path: Path | str) -> list[str]:
     except (OSError, ValueError):
         return []
     found = [
-        " ".join(block.text.split())
+        _MARK.sub("", " ".join(block.text.split()))
         for kind in ("title", "head", "sub")
         for block in blocks
         if block.kind == kind and block.page <= 2
@@ -174,6 +183,9 @@ def _apart(works: list[Work]) -> list[Work]:
 
     Arguments:
     works -- the records
+
+    Returns:
+    The first record of each thing.
     """
     out: dict[str, Work] = {}
     for work in works:
@@ -215,7 +227,12 @@ def identify(sources: Sources, path: Path | str, text: str) -> Found:
         sure = _apart([w for w in hits if stands_in(_title_of(w), bare)])
         if sure:
             break
-    if len(sure) == 1:
+    # Without a DOI in the PDF, only a long title proves enough: "Findings
+    # and discussion" is a heading in many papers, and the title of one.
+    if len(sure) == 1 and len(letters(_title_of(sure[0]))) >= LONG:
         return Found(doi_of(sure[0]), sure[0])
-    near = [w for w in works + hits if matches_title(own, _title_of(w))]
-    return Found(choices=sure or _apart(near))
+    near = _apart([w for w in works if matches_title(own, _title_of(w))])
+    if len(near) == 1 and not sure:
+        return Found(doi_of(near[0]), near[0])
+    near += [w for w in hits if matches_title(own, _title_of(w))]
+    return Found(choices=_apart(sure + near) or works[:OFFERED])
