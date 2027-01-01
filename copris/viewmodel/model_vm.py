@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..model import (
     assistant,
+    choice,
     explain,
     feedback,
     ollama,
@@ -17,6 +18,7 @@ from ..model import (
     summary,
     writing,
 )
+from ..model.graphics import Place
 from ..model.net import NetError
 from ..model.words import say
 from .jobs import Job
@@ -41,8 +43,11 @@ class ModelViewModel:
         self.app = app
         self.models: Path = app.store.data / "models"
         self.engine: assistant.Helper | None = None  # the app's own model
-        # A model in Ollama; None if it was not looked for yet
-        self.theirs: ollama.Helper | bool | None = None
+        self.theirs: ollama.Helper | None = None  # a model in Ollama
+        # What Ollama has; None if it was not looked for yet
+        self.names: dict[str, int] | None = None
+        self.loaded: Helper | None = None  # only one is in the memory
+        self.placed: Place | None = None  # where it runs, once it does
         self.is_warm = False
         # Tasks for which the person waits. A summary makes room for them.
         self.urgent = 0
@@ -60,27 +65,103 @@ class ModelViewModel:
         return summary.sentences(reflow.to_text(blocks))
 
     # ---- which model ----
-    def helper(self) -> Helper | None:
-        """Return the model on this computer, or None if not set up yet.
+    def _look(self) -> dict[str, int]:
+        """Return the models in Ollama. It is only asked once."""
+        if self.names is None:
+            self.names = (ollama.models() or {}) if ollama.wake() else {}
+        return self.names
 
-        A quick model comes first, whether it is in Ollama or in the app.
+    def _in_ollama(self, name: str) -> ollama.Helper:
+        """Return a model in Ollama, ready to answer.
+
+        Arguments:
+        name -- the name of the model
         """
-        if self.theirs is None:
-            name = ollama.choose(
-                ollama.models() or [] if ollama.wake() else []
-            )
-            self.theirs = ollama.Helper(name) if name else False
-        theirs = (
-            self.theirs if isinstance(self.theirs, ollama.Helper) else None
-        )
-        if theirs and not theirs.is_slow:
-            return theirs
-        model = assistant.model_in(self.models)
-        if model is None or not assistant.has_engine():
-            return theirs
-        if self.engine is None:
-            self.engine = assistant.Helper(model)
+        if self.theirs is None or self.theirs.name != name:
+            self.theirs = ollama.Helper(name)
+        return self.theirs
+
+    def _own(self, path: Path) -> assistant.Helper:
+        """Return a model of the app, ready to answer.
+
+        Arguments:
+        path -- its file
+        """
+        if self.engine is None or self.engine.model != path:
+            self.engine = assistant.Helper(path)
         return self.engine
+
+    def _chosen(self) -> Helper | None:
+        """Return the model that the person chose.
+
+        Returns:
+        None if the app may choose, or if that model is not there any more.
+        """
+        who, _, name = self.app.store.settings["model"].partition(":")
+        if who == choice.OLLAMA and name in self._look():
+            return self._in_ollama(name)
+        if who == choice.OWN and assistant.has_engine():
+            for path in assistant.models_in(self.models):
+                if path.name == name:
+                    return self._own(path)
+        return None
+
+    def helper(self) -> Helper | None:
+        """Return the model to use, or None if there is none yet.
+
+        If the person did not choose, a quick model comes first, whether it
+        is in Ollama or in the app.
+        """
+        chosen = self._chosen()
+        if chosen:
+            return chosen
+        name = ollama.choose(self._look())
+        if name and not ollama.is_slow(name):
+            return self._in_ollama(name)
+        model = assistant.model_in(self.models)
+        if model and assistant.has_engine():
+            return self._own(model)
+        return self._in_ollama(name) if name else None
+
+    @property
+    def is_chosen(self) -> bool:
+        """Return True if the person chose the model that is used."""
+        return self._chosen() is not None
+
+    def choices(self) -> list[choice.Choice]:
+        """Return the models from which the person can choose."""
+        return choice.available(self.models, self._look())
+
+    def choose(self, key: str) -> None:
+        """Use another model from now on. The one before it is unloaded.
+
+        Arguments:
+        key -- from a Choice, or an empty text to let the app choose
+        """
+        self.app.store.save_settings(model=key)
+        self.is_warm, self.placed = False, None
+        self.app.model_news.emit()
+        self.warm()
+
+    def _only(self, helper: Helper) -> None:
+        """Make room: two models at once would not fit on a small card.
+
+        Arguments:
+        helper -- the model that is needed now
+        """
+        before, self.loaded = self.loaded, helper
+        if before is not None and before is not helper:
+            before.stop()
+
+    def _runs(self, place: Place | None) -> None:
+        """Note where the model runs, and tell the pages.
+
+        Arguments:
+        place -- the Place, or None if it is not known
+        """
+        if place != self.placed:
+            self.placed = place
+            self.app.model_news.emit()
 
     def warm(self) -> None:
         """Load the model now, because it will probably be asked soon."""
@@ -89,19 +170,26 @@ class ModelViewModel:
             return
         self.is_warm = True
 
-        def work(_job: Job) -> Iterator[None]:
+        def work(_job: Job) -> Iterator[Place | None]:
             """Load it.
 
             Arguments:
             _job -- the running Job, which is not needed
 
             Returns:
-            A generator of nothing.
+            A generator of one Place.
             """
+            self._only(helper)
             helper.warm()
-            yield None
+            yield helper.place()
 
-        self.app.jobs.start("talk", work, lambda _: None)
+        self.app.jobs.start("talk", work, self._runs)
+
+    def close(self) -> None:
+        """Free the memory, because the app is closing."""
+        for helper in (self.loaded, self.engine, self.theirs):
+            if helper:  # the same one can be stopped twice
+                helper.stop()
 
     def look_for_ollama(self) -> bool:
         """Look again for a model in Ollama.
@@ -109,9 +197,8 @@ class ModelViewModel:
         Returns:
         True if there is one that is good enough.
         """
-        self.theirs = None
-        self.helper()
-        return bool(self.theirs)
+        self.names = None
+        return bool(ollama.choose(self._look()))
 
     def set_up_helper(self) -> None:
         """Install the engine and download the model, whichever is missing."""
@@ -167,6 +254,7 @@ class ModelViewModel:
             Arguments:
             job -- the running Job
             """
+            self._only(helper)
             for part in parts:
                 watch = writing.Watch(
                     self._now_and_then(partial(self._pass_on, job, part)),
@@ -217,6 +305,7 @@ class ModelViewModel:
             return writing.answer(helper, found, question, before, watch)
 
         self._urgent(
+            helper,
             do,
             lambda got: self.app.answered.emit(ticket, *got),
             lambda why: self.app.answered.emit(ticket, [], 0, why),
@@ -237,6 +326,7 @@ class ModelViewModel:
         ticket -- comes back with the result, to know where it belongs
         """
         self._urgent(
+            helper,
             lambda told, stopped: feedback.judge(helper, about, told, stopped),
             lambda got: self.app.judged.emit(ticket, got, ""),
             lambda why: self.app.judged.emit(ticket, None, why),
@@ -256,6 +346,7 @@ class ModelViewModel:
         ticket -- comes back with the explanation
         """
         self._urgent(
+            helper,
             lambda told, stopped: explain.ask(
                 helper, text, around, title, told, stopped
             ),
@@ -270,6 +361,7 @@ class ModelViewModel:
 
     def _urgent(
         self,
+        helper: Helper | None,
         do: Callable[[Any, Any], Any],
         show: Callable[[Any], None],
         fail: Callable[[str], None],
@@ -278,6 +370,7 @@ class ModelViewModel:
         """Give the model a task for which the person waits.
 
         Arguments:
+        helper -- the model, or None if it is done without one
         do -- does it, given Watch.told and Watch.stopped
         show -- called with the result
         fail -- called with what went wrong
@@ -286,32 +379,36 @@ class ModelViewModel:
         self.urgent += 1
         is_shown = False
 
-        def work(job: Job) -> Iterator[tuple[Any, str]]:
+        def work(job: Job) -> Iterator[tuple[Any, str, Place | None]]:
             """Do it.
 
             Arguments:
             job -- the running Job
 
             Returns:
-            A generator of one (result or None, problem).
+            A generator of one (result or None, problem, where it ran).
             """
             told = self._now_and_then(job.part.emit)
+            if helper:
+                self._only(helper)
             try:
                 got = do(told, lambda: job.stop)
             except NetError as e:
-                yield None, str(e)
+                yield None, str(e), None
                 return
             if not job.stop:
-                yield got, ""
+                yield got, "", helper.place() if helper else None
 
-        def result(got: tuple[Any, str]) -> None:
+        def result(got: tuple[Any, str, Place | None]) -> None:
             """Pass on the result.
 
             Arguments:
-            got -- (result or None, problem)
+            got -- (result or None, problem, where it ran)
             """
             nonlocal is_shown
             is_shown = True
+            if got[2]:
+                self._runs(got[2])
             if got[1]:
                 fail(got[1])
             else:

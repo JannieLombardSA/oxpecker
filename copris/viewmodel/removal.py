@@ -4,10 +4,13 @@ What is deleted is first shown to the person: what gets lost, and every file.
 The files go to the wastebasket of the computer, so a mistake can be undone.
 """
 
+from __future__ import annotations
+
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
+from typing import Any
 
 from PyQt6.QtCore import QFile
 
@@ -17,12 +20,14 @@ class Removal:
     """Something that the person wants to delete."""
 
     name: str
-    forget: Callable  # takes it out of the app, once its files are gone
-    lost: list = field(default_factory=list)  # what gets lost, in words
-    places: list = field(default_factory=list)  # its files and folders
+    forget: Callable[
+        [], Any
+    ]  # takes it out of the app, once its files are gone
+    lost: list[str] = field(default_factory=list)  # what gets lost, in words
+    places: list[Path] = field(default_factory=list)  # its files and folders
 
     @property
-    def files(self):
+    def files(self) -> list[Path]:
         """Return every file that goes, also those inside a folder."""
         out = []
         for place in map(Path, self.places):
@@ -33,7 +38,7 @@ class Removal:
         return out
 
 
-def to_bin(path):
+def to_bin(path: Path) -> bool:
     """Move a file or folder to the wastebasket.
 
     Arguments:
@@ -46,7 +51,7 @@ def to_bin(path):
     return bool(done[0] if isinstance(done, tuple) else done)
 
 
-def _erase(path):
+def _erase(path: Path) -> bool:
     """Delete a file or folder at once.
 
     Arguments:
@@ -65,7 +70,7 @@ def _erase(path):
     return True
 
 
-def carry_out(removal, forever=False):
+def carry_out(removal: Removal, forever: bool = False) -> list[Path]:
     """Delete something.
 
     Arguments:

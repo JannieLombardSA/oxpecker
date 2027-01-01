@@ -27,6 +27,21 @@ class Updates:
         self.app = app
         self.package = None  # an update that was downloaded
 
+    @property
+    def must_ask(self) -> bool:
+        """Return True if the person has not said yet whether it may look."""
+        return self.app.store.settings["may_look"] is None
+
+    def may_look(self, is_yes: bool) -> None:
+        """Take the answer of the person, and look at once after a yes.
+
+        Arguments:
+        is_yes -- whether the app may ask GitHub once a day
+        """
+        self.app.store.save_settings(may_look=is_yes)
+        if is_yes:
+            self.look_for_update(False)
+
     def look_for_update(self, asked: bool = True) -> None:
         """Look for a newer version of the app.
 
@@ -37,8 +52,7 @@ class Updates:
         today = date.today().isoformat()
         settings = self.app.store.settings
         if not asked and (
-            not settings["look_for_updates"]
-            or settings["looked_for_update"] == today
+            not settings["may_look"] or settings["looked_for_update"] == today
         ):
             return
 

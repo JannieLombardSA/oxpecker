@@ -1,21 +1,29 @@
 """VIEW-MODEL: the settings, and updating the app."""
 
+from __future__ import annotations
+
 import os
 import re
+from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from .. import __version__
 from ..model import faults, guided_report, websites
 from ..model.system import WINDOWS
-from ..model.words import count, say
+from ..model.words import count, raw, say
+from .removal import Removal
+
+if TYPE_CHECKING:
+    from .app_vm import AppViewModel
 
 # On Windows the update goes on after the app has closed.
 ON = "_windows" if WINDOWS else ""
 
 
-def _megabytes(size):
+def _megabytes(size: int) -> str:
     """Return a number of bytes in megabytes, such as "5.2".
 
     Arguments:
@@ -24,7 +32,7 @@ def _megabytes(size):
     return f"{size / 1_000_000:.1f}"
 
 
-def _split(notes):
+def _split(notes: str) -> tuple[str, str]:
     """Divide the notes about a version in a summary and the rest.
 
     Arguments:
@@ -45,7 +53,7 @@ class SettingsViewModel(QObject):
 
     changed = pyqtSignal()  # the news about updates is different
 
-    def __init__(self, app):
+    def __init__(self, app: AppViewModel) -> None:
         """Start with the installed version.
 
         Arguments:
@@ -54,12 +62,14 @@ class SettingsViewModel(QObject):
         super().__init__()
         self.app = app
         self.version = __version__
-        self.release = None  # a newer version, once it was found
+        self.release: Any = None  # a newer version, once it was found
         self.busy = self.installed = False
         self.title = say("update.version", n=__version__)
         self.text = say("update.help")
         self.all_notes = ""  # every change of the newer version, as Markdown
-        self.far = None  # (done, of) while something is downloaded
+        self.far: tuple[int, int] | None = (
+            None  # (done, of) while something is downloaded
+        )
         self.restart_words = say(f"update.restart{ON}")
         app.update_found.connect(self._found)
         app.update_step.connect(self._step)
@@ -69,21 +79,21 @@ class SettingsViewModel(QObject):
 
     # ---- settings ----
     @property
-    def values(self):
+    def values(self) -> dict[str, Any]:
         """Return all settings by name."""
         return self.app.store.settings
 
     @property
-    def licences(self):
+    def licences(self) -> Path:
         """Return the folder with the licences of what others made."""
         return Path(__file__).resolve().parent.parent / "resources/editor"
 
     @property
-    def folder(self):
+    def folder(self) -> Path:
         """Return the folder for PDFs that is used now."""
         return self.app.folder
 
-    def places(self):
+    def places(self) -> list[tuple[str, str, str]]:
         """Return where everything is kept on this computer.
 
         Returns:
@@ -104,21 +114,44 @@ class SettingsViewModel(QObject):
 
     # ---- the use of AI ----
     @property
-    def has_ai_record(self):
+    def has_ai_record(self) -> bool:
         """Return True if AI was used for anything."""
-        return bool(self.app.store.ai.uses())
+        return self.app.store.ai.size > 0
 
-    def ai_summary(self):
+    def ai_summary(self) -> str:
         """Return how much is in the record of the use of AI, in words."""
-        n = len(self.app.store.ai.uses())
+        n = self.app.store.ai.size
         return count("ai.count", n) if n else say("ai.none")
 
-    def ai_place(self):
+    def ai_place(self) -> str:
         """Return where the record is saved unless the person says else."""
         parts = [say("ai.file")]
         return self.app.filer.export_place(["exports"], parts, ".csv")
 
-    def save_ai(self, path):
+    def ai_removal(self) -> Removal:
+        """Return what goes if the record of the use of AI is deleted.
+
+        Returns:
+        A Removal. The lines are first written in a file, so that they can
+        go to the wastebasket like everything else that is deleted.
+        """
+        stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        file = self.app.store.data / f"{say('ai.file')}_{stamp}.csv"
+        guided_report.write_uses(file, self.app.store.ai.uses())
+        forget = self.app.store.ai.clear
+        return Removal(say("ai.title"), forget, raw("ai.removed"), [file])
+
+    @staticmethod
+    def keep_ai(removal: Removal) -> None:
+        """Take the file away again, because nothing was deleted.
+
+        Arguments:
+        removal -- from ai_removal()
+        """
+        for file in removal.places:
+            file.unlink(missing_ok=True)
+
+    def save_ai(self, path: str) -> str:
         """Save the record of the use of AI as a table.
 
         Arguments:
@@ -133,15 +166,15 @@ class SettingsViewModel(QObject):
 
     # ---- filing ----
     @property
-    def can_undo(self):
+    def can_undo(self) -> bool:
         """Return True if the last order can be undone."""
         return bool(self.app.store.settings["filed"])
 
-    def out_of_place(self):
+    def out_of_place(self) -> list[Any]:
         """Return the PDFs that are not where they belong."""
         return self.app.filer.out_of_place()
 
-    def as_lines(self, moves):
+    def as_lines(self, moves: list[Any]) -> list[tuple[str, str, bool]]:
         """Describe moves for the person.
 
         Arguments:
@@ -157,7 +190,7 @@ class SettingsViewModel(QObject):
             for m in moves
         ]
 
-    def put_in_order(self, moves):
+    def put_in_order(self, moves: list[Any]) -> str:
         """Move the files.
 
         Arguments:
@@ -170,7 +203,7 @@ class SettingsViewModel(QObject):
         text = count("filing.done", len(moves) - failed)
         return f"{text} {count('filing.failed', failed)}" if failed else text
 
-    def undo_order(self):
+    def undo_order(self) -> str:
         """Bring the files back.
 
         Returns:
@@ -182,12 +215,12 @@ class SettingsViewModel(QObject):
         return say("filing.undone")
 
     @property
-    def faults(self):
+    def faults(self) -> Path | None:
         """Return the record of what went wrong, or None if it is empty."""
         file = faults.file_of(self.app.store.data)
         return file if file.exists() and file.stat().st_size else None
 
-    def save(self, **values):
+    def save(self, **values: Any) -> None:
         """Save some of the settings.
 
         Arguments:
@@ -199,15 +232,15 @@ class SettingsViewModel(QObject):
         self.app.fetcher.try_again()
         self.app.told.emit(say("settings.saved"))
 
-    def set_auto(self, on):
+    def set_auto(self, on: bool) -> None:
         """Look for updates by itself, or not.
 
         Arguments:
         on -- True to look once a day
         """
-        self.app.store.save_settings(look_for_updates=on)
+        self.app.store.save_settings(may_look=on)
 
-    def set_cited(self, on):
+    def set_cited(self, on: bool) -> None:
         """Look up the references of a paper without asking, or not.
 
         Arguments:
@@ -216,13 +249,13 @@ class SettingsViewModel(QObject):
         self.app.store.save_settings(look_up_cited=on)
 
     # ---- updates ----
-    def look(self):
+    def look(self) -> None:
         """Look for a newer version."""
         self.text = say("update.looking")
         self.changed.emit()
         self.app.updates.look_for_update()
 
-    def _found(self, release, asked):
+    def _found(self, release: Any, asked: bool) -> None:
         """Say whether there is a newer version.
 
         Arguments:
@@ -238,20 +271,20 @@ class SettingsViewModel(QObject):
             self.text = say("update.newest")
         self.changed.emit()
 
-    def get(self):
+    def get(self) -> None:
         """Download and install it."""
         self.title = say("update.busy", n=self.release.version)
         self.app.updates.update(self.release)
 
     @property
-    def get_words(self):
+    def get_words(self) -> str:
         """Return the words on the button that gets the new version."""
         size = self.release.size if self.release else 0
         if not size:
             return say("update.get")
         return say("update.get_size", mb=_megabytes(size))
 
-    def _step(self, step, done, of):
+    def _step(self, step: str, done: int, of: int) -> None:
         """Show how far the update is.
 
         Arguments:
@@ -268,7 +301,7 @@ class SettingsViewModel(QObject):
         self.far = (done, of) if of else (0, 0)
         self.changed.emit()
 
-    def _problem(self):
+    def _problem(self) -> None:
         """Say that it did not work, in place of "Looking"."""
         self.far = None
         if self.release:
@@ -278,14 +311,14 @@ class SettingsViewModel(QObject):
             self.text = say("update.problem")
         self.changed.emit()
 
-    def _ready(self):
+    def _ready(self) -> None:
         """Say that it is installed."""
         self.installed, self.far = True, None
         self.title = say(f"update.ready{ON}", n=self.release.version)
         self.text = say(f"update.ready_help{ON}")
         self.changed.emit()
 
-    def _busy(self, lane, on):
+    def _busy(self, lane: str, on: bool) -> None:
         """Note whether an update runs.
 
         Arguments:

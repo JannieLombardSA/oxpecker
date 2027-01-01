@@ -14,6 +14,7 @@ from ..model import (
     faults,
     layout,
     moving,
+    old_icon,
     reflow,
     review,
     test_library,
@@ -21,13 +22,14 @@ from ..model import (
 )
 from ..model.sources import Sources
 from ..model.store import Store
-from ..model.system import own_folder
+from ..model.system import WINDOWS, own_folder
 from ..model.words import count, raw, say
 from .checks_vm import Checks
 from .fetch_vm import Fetcher
 from .filer_vm import Filer
 from .jobs import Jobs
 from .model_vm import ModelViewModel
+from .pick_vm import PickViewModel
 from .removal import Removal
 from .search_vm import Finder
 from .setup_vm import SetupViewModel
@@ -95,6 +97,7 @@ class AppViewModel(QObject):
     update_ready = pyqtSignal()  # installed; the app can start again
     update_problem = pyqtSignal()  # looking or installing did not work
     judged = pyqtSignal(object, object, str)  # ticket, Feedback, problem
+    model_news = pyqtSignal()  # another language model, or another place
     helper_news = pyqtSignal(object)  # words, (done, total), or True/False
     refused = pyqtSignal(dict)  # a paper that only a web browser can get
     in_browser = pyqtSignal(str, bool)  # what came of its download, well
@@ -122,6 +125,7 @@ class AppViewModel(QObject):
         self.fetcher, self.filer = Fetcher(self), Filer(self)
         self.updates, self.model = Updates(self), ModelViewModel(self)
         self.setup = SetupViewModel(self)
+        self.picker = PickViewModel(self)
         self.hand = ("", 0.0)  # the assistant that used the app, and when
 
     def _sources(self) -> Sources:
@@ -312,9 +316,34 @@ class AppViewModel(QObject):
         """
         self.fetcher.look.stop()
         late = self.jobs.end_all()
-        if self.model.engine:
-            self.model.engine.stop()
+        self.model.close()
         return not late
+
+    # ---- from before the app had this name ----
+    @property
+    def old_icon(self) -> Path | None:
+        """Return the icon of Oxpecker on the desktop, if it is a problem."""
+        if WINDOWS or self.store.settings["keep_icon"]:
+            return None
+        place = QStandardPaths.StandardLocation.DesktopLocation
+        return old_icon.find(Path(QStandardPaths.writableLocation(place)))
+
+    def answer_icon(self, is_yes: bool) -> None:
+        """Replace the old icon, or never ask again.
+
+        Arguments:
+        is_yes -- whether it may be replaced
+        """
+        icon = self.old_icon
+        if not is_yes or not icon:
+            self.store.save_settings(keep_icon=True)
+            return
+        try:
+            old_icon.replace(icon)
+            self.told.emit(say("icon.done"))
+        except OSError as e:
+            self.store.save_settings(keep_icon=True)
+            self.told.emit(say("icon.failed", why=str(e)))
 
     @staticmethod
     def evidence_html(report: Any) -> str:

@@ -193,6 +193,8 @@ class PaperPage(Place, Page):
         if self.vm.paper["doi"]:
             buttons.append(button(say("paper.pubpeer"), self._pubpeer))
         self.trust.addLayout(Flow(*buttons))
+        if self.vm.is_from_before:
+            self.trust.addWidget(label(say("paper.from_before"), "warn"))
         # Problems are open at once. A click opens or closes any other check.
         bad, rest = self.vm.findings()
         for f in bad:

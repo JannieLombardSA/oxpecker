@@ -46,8 +46,14 @@ class HelpForm(QDialog):
             self.accept()
             to_academy()
 
+        def privacy():
+            """Close this window and open the page about privacy."""
+            self.accept()
+            parent.do_privacy()
+
         go = button(say("help.academy"), learn, "", "learn")
+        own = button(say("privacy.all"), privacy)
         shut = button(say("word.close"), self.accept, "main")
         shut.setDefault(True)
-        self.setLayout(column(page, row(None, go, shut)))
+        self.setLayout(column(page, row(None, own, go, shut)))
         self.resize(660, 620)

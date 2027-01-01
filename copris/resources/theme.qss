@@ -101,10 +101,14 @@ QTableView, QTreeView, QListWidget {{ background: {card}; alternate-background-c
 QTableView::item, QListWidget::item {{ padding: 4px 8px; }}
 QTreeView::item {{ padding: 4px 0; }}
 QTableView::item:selected, QTreeView::item:selected, QListWidget::item:selected {{ background: {tint}; color: {ink}; }}
+QTableView {{ gridline-color: {line}; }}
 QTableView:focus, QTreeView:focus, QListWidget:focus {{ border-color: {accent}; }}
-QHeaderView {{ background: {card}; border: none; }}
-QHeaderView::section {{ background: {card}; color: {soft}; border: none; border-bottom: 1px solid {line}; padding: 6px 8px; }}
-QTableCornerButton::section {{ background: {card}; border: none; }}
+/* Each heading has its own borders, so it is clear which column it is for. */
+QHeaderView {{ background: {tint}; border: none; }}
+QHeaderView::section {{ background: {tint}; color: {ink}; font-weight: 600; border: none; border-right: 1px solid {scroll}; border-bottom: 2px solid {scroll}; padding: 7px 8px; }}
+QHeaderView:vertical {{ background: {card}; }}
+QHeaderView::section:vertical {{ background: {card}; color: {soft}; font-weight: 400; border-right: 1px solid {scroll}; border-bottom: 1px solid {line}; padding: 4px 8px; }}
+QTableCornerButton::section {{ background: {tint}; border: none; border-right: 1px solid {scroll}; border-bottom: 2px solid {scroll}; }}
 QProgressBar {{ background: {line}; border: none; border-radius: 4px; max-height: 8px; min-height: 8px; }}
 QProgressBar::chunk {{ background: {accent}; border-radius: 4px; }}
 /* In every dialog the main button is the last one, at the right. */

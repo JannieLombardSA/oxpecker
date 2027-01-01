@@ -603,8 +603,7 @@ class ReaderPage(Place, QWidget):
         around -- the paragraph it stands in
         """
         hidden = self.panel.isHidden()
-        self.panel.explain(text, around)
-        if hidden:
+        if self.panel.explain(text, around) and hidden:
             self._toggle_summary()
 
     # ---- summary ----

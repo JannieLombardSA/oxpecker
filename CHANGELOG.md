@@ -2,6 +2,44 @@
 
 All notable changes to Copris are recorded in this file. The app was called Oxpecker up to version 1.7.0. Versions are available for Linux and Windows from 1.3.0 onwards. The installer for Windows can follow later than the package for Linux.
 
+## 1.19.0
+
+### In short
+
+- The app says what is sent, and to whom, at the place where it happens and before it happens. *Settings*, *Privacy* has the whole list in plain words.
+- Copris only looks for new versions if you agree to it. It asks this once, on the first page.
+- A small menu beside the paper shows which language model is used, and lets you choose another one on your computer.
+- The app shows whether the language model runs on the graphics card, and says so if the computer must be restarted after an update of its driver.
+- The columns in *My data* have clear headings and borders.
+
+### Added
+
+- The page *Privacy*: what the app keeps on this computer and why, everything that can leave it, the record of the use of AI, whether AI is trained with your work, and what deleting means. It is also in the menu *Help* and in the help of every page.
+- *What exactly is sent?* at searching, checking a paper, fetching the language model and looking for updates.
+- A menu with the language models on this computer, with a few words about each. Only the model that is used is loaded; the one before it makes room, and the memory is freed when the app closes.
+- *Explain this* asks which model to use if there are more. This can be turned off.
+- *Delete the record…* for the record of the use of AI. The record can be deleted but not changed, and one line says on what day it was deleted.
+- *Clear cookies* for the websites that were opened inside the app.
+- A question whether an old icon of Oxpecker on the desktop may be replaced.
+- A note at checks that were made before version 1.18.0, because these do not show what was asked and answered.
+
+### Changed
+
+- The daily look for new versions is off until you agree. An earlier *no* still counts.
+- An AI assistant that is connected to the app can't answer these questions for you.
+- Models in Ollama that run on the computers of somebody else are not used, because the text of a paper would leave this computer.
+- *Check my answer* asks once more about a point that could not be judged.
+- The offer of a quicker model beside a paper is one short card. It opens in a window that explains it first.
+
+### Fixed
+
+- *Check my answer* said that an answer had all it needs, although one of the points had not been judged.
+- The text about privacy did not name every service that receives an email address.
+
+### For developers
+
+- Fifteen more files have type hints, so 28 are checked for every version.
+
 ## 1.18.1
 
 ### In short

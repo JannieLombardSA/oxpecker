@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
 
 from ...model.words import raw, say
 from ...viewmodel.find_vm import FILTERS, FindViewModel
+from .. import privacy
 from ..paper_card import PaperCard
 from ..place import Place
 from ..widgets import (
@@ -56,6 +57,7 @@ class FindPage(Place, Page):
         self.how = button(say("find.how"), self._explain, "link", "help")
         self.box.addWidget(label(say("find.title"), "title"))
         self.box.addLayout(row(self.topic, self.go))
+        self.box.addLayout(privacy.told("search"))
         self.box.addWidget(self._options())
         self.box.addWidget(self.filters)
         self.box.addWidget(self.note)

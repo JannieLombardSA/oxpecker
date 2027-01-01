@@ -1,3 +1,3 @@
 """Copris: find, check, read and review research papers."""
 
-__version__ = "1.18.1"
+__version__ = "1.19.0"

@@ -12,8 +12,12 @@ from PyQt6.QtWidgets import (
 
 from ...model.words import raw, say
 from ...viewmodel.settings_vm import SettingsViewModel
+from .. import privacy
 from ..help_form import keys_table
+from ..model_card import ModelCard
+from ..model_picker import ModelPicker
 from ..place import Place
+from ..removing import delete
 from ..widgets import (
     FORM,
     Card,
@@ -39,7 +43,7 @@ KEY_PAGE = "https://openalex.org/settings/api"
 
 
 class SettingsPage(Place, Page):
-    """The settings in five parts, one of which is shown at a time."""
+    """The settings in six parts, one of which is shown at a time."""
 
     keeps_itself = True
 
@@ -57,7 +61,8 @@ class SettingsPage(Place, Page):
             "general": self._general,
             "files": self._files,
             "search": self._searching,
-            "assistant": lambda: [self._ai_record(), self.link],
+            "assistant": self._assistant,
+            "privacy": self._privacy,
             "about": self._about,
         }
         self.parts = {}
@@ -81,12 +86,19 @@ class SettingsPage(Place, Page):
         """Show one part of the settings.
 
         Arguments:
-        name -- "general", "files", "search", "assistant" or "about"
+        name -- such as "general" or "privacy"
         """
         self.tabs.show_chosen(name)
         for one, part in self.parts.items():
             part.setVisible(one == name)
+        if name == "assistant":
+            self._look_for_models()
         self.top()
+
+    def _look_for_models(self):
+        """Show the language model. Looking for one can take a moment."""
+        self.picker.look()
+        self.no_model.look()
 
     # ---- for the bars at the top ----
     def spot(self):
@@ -226,12 +238,8 @@ class SettingsPage(Place, Page):
 
     # ---- about ----
     def _about(self):
-        """Return the cards about privacy, the sources and the makers."""
+        """Return the cards about the sources and the makers."""
         return [
-            Card(
-                label(say("settings.privacy_title"), "heading"),
-                label(say("settings.privacy")),
-            ),
             Card(
                 label(say("settings.sources_title"), "heading"),
                 label(say("settings.sources")),
@@ -267,18 +275,62 @@ class SettingsPage(Place, Page):
         )
         return card
 
+    # ---- privacy ----
+    def _privacy(self):
+        """Return the cards about what is kept, and what is sent."""
+        self.cleared = label("", "good")
+        clear_it = button(say("privacy.cookies_go"), self._clear_cookies)
+        cookies = Card(
+            label(say("privacy.cookies_title"), "heading"),
+            label(say("privacy.cookies")),
+            Flow(clear_it),
+            self.cleared,
+        )
+        return [*privacy.cards(), cookies]
+
+    def _clear_cookies(self):
+        """Forget what websites left behind."""
+        self.nav.pages["browser"].clear_cookies()
+        self.cleared.setText(say("privacy.cookies_done"))
+
+    # ---- AI ----
+    def _assistant(self):
+        """Return the cards about the model, the record and assistants."""
+        self.picker = ModelPicker(self.vm.app.picker)
+        self.ask_model = QCheckBox(say("model.every_time_explain"))
+        self.ask_model.setChecked(self.vm.app.picker.asks)
+        self.ask_model.toggled.connect(self.vm.app.picker.set_ask)
+        self.no_model = ModelCard(self.vm.app.setup)
+        model = Card(
+            label(say("model.title"), "heading"),
+            label(say("model.text")),
+            self.picker,
+            self.ask_model,
+        )
+        return [model, self.no_model, self._ai_record(), self.link]
+
     def _ai_record(self):
         """Return the card about the record of the use of AI."""
         self.ai_count = label(self.vm.ai_summary(), "strong")
         self.ai_saved = label("", "good")
         self.ai_save = button(say("ai.save"), self._save_ai, "", "download")
+        self.ai_delete = button(say("ai.delete"), self._delete_ai)
         return Card(
             label(say("ai.title"), "heading"),
             label(say("ai.text")),
             self.ai_count,
-            Flow(self.ai_save),
+            Flow(self.ai_save, self.ai_delete),
             self.ai_saved,
         )
+
+    def _delete_ai(self):
+        """Delete the record of the use of AI, if the person agrees."""
+        removal = self.vm.ai_removal()
+        if delete(self, removal):
+            self.ai_saved.setText("")
+            self.refresh()
+        else:
+            self.vm.keep_ai(removal)
 
     def _save_ai(self):
         """Save the record of the use of AI as a table."""
@@ -354,7 +406,7 @@ class SettingsPage(Place, Page):
         self.get = button(say("update.get"), vm.get, "main", "download")
         self.again = button(vm.restart_words, self.nav.restart, "main")
         self.auto = QCheckBox(say("update.auto"))
-        self.auto.setChecked(vm.values["look_for_updates"])
+        self.auto.setChecked(bool(vm.values["may_look"]))
         self.auto.toggled.connect(vm.set_auto)
         vm.changed.connect(self._news)
         self._news()
@@ -365,6 +417,7 @@ class SettingsPage(Place, Page):
             self.more,
             Flow(self.look_now, self.get, self.again),
             self.auto,
+            privacy.told("update"),
         )
 
     def _news(self):
@@ -392,7 +445,12 @@ class SettingsPage(Place, Page):
         self.cited.setChecked(self.vm.values["look_up_cited"])
         self.link.refresh()
         self.ai_count.setText(self.vm.ai_summary())
-        self.ai_save.setEnabled(self.vm.has_ai_record)
+        for one in (self.ai_save, self.ai_delete):
+            one.setEnabled(self.vm.has_ai_record)
+        self.auto.setChecked(bool(self.vm.values["may_look"]))
+        self.ask_model.setChecked(self.vm.app.picker.asks)
+        if self.tabs.value == "assistant":
+            self._look_for_models()
         self.record.setVisible(bool(self.vm.faults))
         self.none.setVisible(not self.vm.faults)
 

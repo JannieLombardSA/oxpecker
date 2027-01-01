@@ -41,12 +41,24 @@ class SetupViewModel(QObject):
         return say("helper.size_windows" if WINDOWS else "helper.size")
 
     @property
+    def has_news(self) -> bool:
+        """Return True if something happened since the card was shown."""
+        return self.words != self._size()
+
+    @property
+    def line(self) -> str:
+        """Return the name of the words that say what is fetched from whom."""
+        return "model_windows" if WINDOWS else "model"
+
+    @property
     def need(self) -> str:
         """Return MISSING, SLOW, or an empty text if all is well."""
         helper = self.app.model.helper()
         if helper is None:
             return MISSING
-        return SLOW if getattr(helper, "is_slow", False) else ""
+        # A slow model that the person chose is not called wrong every time.
+        is_slow = helper.is_slow and not self.app.model.is_chosen
+        return SLOW if is_slow else ""
 
     @property
     def name(self) -> str:

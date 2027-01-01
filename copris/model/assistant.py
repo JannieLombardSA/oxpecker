@@ -29,6 +29,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
+from . import graphics
 from .net import NetError
 from .ollama import AFRESH, CONTEXT, LONGEST_ANSWER, Asked, Told, listen
 from .system import QUIET, WINDOWS, program
@@ -108,20 +109,23 @@ def install_engine() -> None:
         raise NetError(say("helper.no_engine", why=why))
 
 
-def model_in(folder: Path) -> Path | None:
-    """Return the best model that was downloaded completely.
+def models_in(folder: Path) -> list[Path]:
+    """Return the models that were downloaded completely, best first.
 
     Arguments:
     folder -- where the models are kept
-
-    Returns:
-    Its Path, or None if there is none.
     """
-    for name, (size, _) in KNOWN.items():
-        path = Path(folder) / name
-        if path.exists() and path.stat().st_size == size:
-            return path
-    return None
+    paths = [(Path(folder) / name, size) for name, (size, _) in KNOWN.items()]
+    return [p for p, n in paths if p.exists() and p.stat().st_size == n]
+
+
+def model_in(folder: Path) -> Path | None:
+    """Return the best model of the app, or None if there is none.
+
+    Arguments:
+    folder -- where the models are kept
+    """
+    return next(iter(models_in(folder)), None)
 
 
 def fetch_model(folder: Path, stopped: Asked) -> Iterator[tuple[int, int]]:
@@ -297,6 +301,16 @@ class Helper:
                 time.sleep(0.5)  # it is still loading
         self.stop()
         return False
+
+    def place(self) -> graphics.Place | None:
+        """Return where the model runs, or None if that is not known."""
+        if not self.process or self.process.poll() is not None:
+            return None
+        try:
+            text = self.log.read_text("utf-8", "replace")
+        except OSError:
+            return None
+        return graphics.from_log(text, self.ways[0] is NO_CARD)
 
     def warm(self) -> None:
         """Load the model, so that the first answer does not wait for it."""

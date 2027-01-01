@@ -384,7 +384,7 @@ def table_view():
     out.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
     out.setTabKeyNavigation(False)  # Tab goes on to the next button
     out.setWordWrap(False)
-    out.setShowGrid(False)
+    out.setShowGrid(True)  # lines between the columns, down to the last row
     out.setAlternatingRowColors(True)
     out.verticalHeader().setDefaultSectionSize(32)
     left = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter

@@ -3,7 +3,7 @@
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QCheckBox, QLabel, QVBoxLayout
 
-from ...model.words import say
+from ...model.words import count, say
 from ...viewmodel.attempt_vm import (
     BACK,
     GOOD,
@@ -138,9 +138,12 @@ class Attempt(Card):
         result -- the Feedback
         """
         verdict = result.verdict
+        text = say(f"feedback.{verdict}_text")
+        if result.unjudged:  # then "it has what it needs" says too much
+            text = count("feedback.part_text", result.unjudged)
         card = Card(
             label(say(f"feedback.{verdict}"), "heading"),
-            label(say(f"feedback.{verdict}_text")),
+            label(text),
             role=_ROLES[verdict],
         )
         fill(card.box, *self._points(result))

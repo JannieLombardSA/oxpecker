@@ -7,7 +7,11 @@ model says here is general knowledge that can't be checked against the
 paper, and the app says so.
 """
 
+from __future__ import annotations
+
 import re
+from collections.abc import Callable
+from typing import Any
 
 from .summary import numbers_in
 from .words import LANGUAGE, load, say
@@ -21,7 +25,7 @@ _SPELT = re.compile(r"\b(?:zero|nought|oh) point\b", re.I)
 MOST = 4  # glossary entries shown for one piece of text
 
 
-def _pattern(name):
+def _pattern(name: str) -> re.Pattern[str]:
     """Return a pattern that finds a term as a word of its own.
 
     Arguments:
@@ -41,12 +45,12 @@ def _pattern(name):
     return re.compile(rf"(?<!\w){body}(?!\w)", 0 if short else re.I)
 
 
-def all():
+def all() -> Any:
     """Return every entry of the glossary."""
     return load(f"glossary.{LANGUAGE}")["terms"]
 
 
-def lookup(text):
+def lookup(text: str) -> list[dict[str, str]]:
     """Find the glossary entries for the terms in a text.
 
     Arguments:
@@ -65,7 +69,14 @@ def lookup(text):
     return [entry for _, entry in found[:MOST]]
 
 
-def ask(helper, text, around, title, told=None, stopped=None):
+def ask(
+    helper: Any,
+    text: str,
+    around: str,
+    title: str,
+    told: Callable[[str], object] | None = None,
+    stopped: Callable[[], bool] | None = None,
+) -> str:
     """Let the model explain a text in plain words.
 
     Arguments:
@@ -93,7 +104,7 @@ def ask(helper, text, around, title, told=None, stopped=None):
     return _plain(helper.ask(rules, task, False, show, stopped), allowed)
 
 
-def _plain(text, allowed):
+def _plain(text: str, allowed: str) -> str:
     """Return what the model wrote as one paragraph without marks.
 
     Arguments:

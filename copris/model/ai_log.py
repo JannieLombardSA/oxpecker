@@ -1,18 +1,24 @@
 """MODEL: a record of what artificial intelligence was used for.
 
-Lines are only ever added. The person is told about the record where the AI
+Lines are only ever added, and never changed. The person can delete the whole
+record; one line then says when that was done, because a review would otherwise
+claim that no AI was used. The person is told about the record where the AI
 is used, and it is written in the report of a review. It only knows what was
 done inside the app.
 """
 
+from __future__ import annotations
+
 import json
+import sqlite3
 from datetime import datetime
 
-from .words import say
+from .words import count, say
 
 # What it can be used for. The words are in the language file under "ai.what".
 SUMMARY, QUESTION, EXPLAIN = "summary", "question", "explain"
 COPIED, KEPT = "copied", "kept"
+CLEARED = "cleared"  # the record was deleted
 
 _BEFORE = "ai.before"  # what is said of things from before the record began
 
@@ -20,7 +26,7 @@ _BEFORE = "ai.before"  # what is said of things from before the record began
 class AiLog:
     """The record, in the library's database."""
 
-    def __init__(self, db):
+    def __init__(self, db: sqlite3.Connection) -> None:
         """Open the record, and start it if there is none.
 
         Arguments:
@@ -36,7 +42,7 @@ class AiLog:
             self._take_over()
             db.commit()
 
-    def _take_over(self):
+    def _take_over(self) -> None:
         """Take over what was kept with the papers before there was a record.
 
         An answer from that time has no date, and does not say which model
@@ -56,7 +62,7 @@ class AiLog:
                     asked = f"{entry['question']} ({say(_BEFORE)})"
                     self._write("", key, "", what, "", asked)
 
-    def _write(self, *line):
+    def _write(self, *line: str) -> None:
         """Add a line.
 
         Arguments:
@@ -64,7 +70,9 @@ class AiLog:
         """
         self.db.execute("INSERT INTO ai_uses VALUES(?, ?, ?, ?, ?, ?)", line)
 
-    def add(self, key, title, what, by, detail=""):
+    def add(
+        self, key: str, title: str, what: str, by: str, detail: str = ""
+    ) -> None:
         """Record one use.
 
         Arguments:
@@ -78,7 +86,22 @@ class AiLog:
         self._write(at, key, title, what, by, " ".join(detail.split()))
         self.db.commit()
 
-    def uses(self, titles=None):
+    @property
+    def size(self) -> int:
+        """Return how many lines there are since it was deleted last."""
+        q = "SELECT COUNT(*) FROM ai_uses WHERE what != ?"
+        return self.db.execute(q, (CLEARED,)).fetchone()[0]
+
+    def clear(self) -> None:
+        """Delete every line, and note that this was done."""
+        gone = self.size
+        self.db.execute("DELETE FROM ai_uses WHERE what != ?", (CLEARED,))
+        words = count("ai.cleared_lines", gone)
+        self.add("", say("ai.all_papers"), CLEARED, "", words)
+
+    def uses(
+        self, titles: dict[str, str] | None = None
+    ) -> list[tuple[str, str, str, str, str]]:
         """Return what was recorded, oldest first.
 
         Arguments:
@@ -91,7 +114,8 @@ class AiLog:
         q = "SELECT at, key, title, what, by, detail FROM ai_uses"
         out = []
         for at, key, title, what, by, detail in self.db.execute(q):
-            if titles is None or key in titles:
+            # That the record was deleted concerns every paper.
+            if titles is None or key in titles or what == CLEARED:
                 title = title or (titles or {}).get(key) or key
                 out.append((at, title, say(f"ai.what.{what}"), by, detail))
         return sorted(out, key=lambda line: line[0])

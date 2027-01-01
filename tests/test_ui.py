@@ -181,7 +181,7 @@ class Handler(BaseHTTPRequestHandler):
         if "think" in body:
             self._give(b"{}", 400)
             return
-        if not body["messages"]:  # only to load the model
+        if not body.get("messages"):  # only to load the model
             self._give(b"{}")
             return
         Handler.asked.append(body["messages"][-1]["content"])
@@ -1353,7 +1353,7 @@ class Windows(unittest.TestCase):
         page.auto.setChecked(False)
         settings = self.app.store.settings
         self.assertEqual(settings["email"], "jan@example.org")
-        self.assertFalse(settings["look_for_updates"])
+        self.assertFalse(settings["may_look"])
         paper = self.in_library()
         self.w.open_paper(paper)
         self.wait(lambda: self.w.pages["paper"].vm.verdict())
@@ -1461,7 +1461,12 @@ class Windows(unittest.TestCase):
         one.note.setPlainText(text)
         said = "1. YES - bare veld\n2. YES - it erodes\n3. PARTLY - how\n"
         teacher = types.SimpleNamespace(
-            name="test", ask=lambda *_: said + "NEXT: Say how you measure."
+            name="test",
+            ask=lambda *_: said + "NEXT: Say how you measure.",
+            is_slow=False,
+            place=lambda: None,
+            stop=lambda: None,
+            warm=lambda: None,
         )
         real, self.app.model.helper = self.app.model.helper, lambda: teacher
         one.go.click()
@@ -1525,7 +1530,7 @@ class Windows(unittest.TestCase):
         *("Correct the details", "Go to my library", "Light", "My library"),
         *("Next step", "Open", "Open the Academy", "Save", "Search", "Start"),
         *("I will, after two weeks", "Someone else", "Stop"),
-        *("General", "Files", "Searching", "AI assistant", "About"),
+        *("General", "Files", "Searching", "AI assistant", "About", "Privacy"),
         *("Papers", "Notes", "Go on", "Save and continue later"),
     }
 
@@ -1538,7 +1543,9 @@ class Windows(unittest.TestCase):
                 one.property("role") in {*bare, "chip"} and words[-1:] != "…"
             )
             if one.isVisible() and not one.toolTip() and not idea:
-                known = words in self.CLEAR or words.startswith("Copy (")
+                known = words in self.CLEAR or words.startswith(
+                    ("Copy (", "Model: ")
+                )
                 self.assertTrue(known, words)
         kinds = (QLineEdit, QComboBox, QSpinBox, QPlainTextEdit)
         for one in self.w.findChildren(kinds):
@@ -1828,6 +1835,20 @@ class Windows(unittest.TestCase):
         panel, card = reader.panel.summary, reader.panel.card
         self.wait(lambda: panel.vm.found)
         self.assertTrue(card.isVisible())
+        self.shot("36a-offer")
+        seen = []
+
+        def shut():
+            """Look at the window that explains the model, and close it."""
+            form = QApplication.activeModalWidget()
+            if SHOTS:
+                form.grab().save(f"{SHOTS}/36b-offer-window.png")
+            seen.extend(b.text() for b in form.findChildren(QPushButton))
+            form.accept()
+
+        QTimer.singleShot(600, shut)
+        card.get.click()
+        self.assertIn(say("helper.get"), seen)
         self.app.helper_news.emit("Installing")
         self.assertEqual(card.progress.text(), "Installing")
         self.app.helper_news.emit((700, 2700))

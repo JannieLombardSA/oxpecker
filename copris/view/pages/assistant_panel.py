@@ -4,6 +4,7 @@ from PyQt6.QtWidgets import QStackedWidget, QWidget
 
 from ...model.words import say
 from ..model_card import ModelCard
+from ..model_picker import ModelForm, ModelPicker
 from ..widgets import Chips, column, label, row
 from .cited_panel import CitedPanel
 from .summary_panel import SummaryPanel
@@ -39,9 +40,11 @@ class AssistantPanel(QWidget):
         # Always in sight, so nobody can use the AI without knowing this.
         self.told = label(say("ai.told"), "aside")
         self.told.setContentsMargins(18, 0, 12, 0)
-        self.card = ModelCard(summary.app.setup)
+        self.card = ModelCard(summary.app.setup, True)
         self.card.setContentsMargins(18, 0, 12, 0)
-        whole = column(top, self.told, self.card, self.stack)
+        self.picker = ModelPicker(summary.app.picker)
+        self.picker.setContentsMargins(18, 0, 12, 10)
+        whole = column(top, self.told, self.card, self.stack, self.picker)
         whole.setContentsMargins(0, 0, 0, 0)
         whole.setStretch(3, 1)
         self.setLayout(whole)
@@ -90,8 +93,10 @@ class AssistantPanel(QWidget):
         """Offer a model if there is none, or only a slow one."""
         if self.tabs.value == CITED:
             self.card.hide()
+            self.picker.hide()
             return
         self.card.look()
+        self.picker.look()
         self.summary.vm.app.model.warm()
 
     def show_references(self):
@@ -105,6 +110,12 @@ class AssistantPanel(QWidget):
         Arguments:
         text -- what was highlighted
         around -- the paragraph it stands in
+
+        Returns:
+        False if the person was asked for a model, and chose none.
         """
+        if not ModelForm.agrees(self, self.summary.vm.app.picker):
+            return False
         self.tabs.choose(ASK)
         self.talk.vm.explain(text, around)
+        return True

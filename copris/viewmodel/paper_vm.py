@@ -254,6 +254,16 @@ class PaperViewModel(QObject):
             "warn" if tone == "soft" else tone,
         )
 
+    @property
+    def is_from_before(self):
+        """Return True if the check does not say what was asked and answered.
+
+        This was not kept before version 1.18.0.
+        """
+        report = self.state.report
+        found = report.findings if report else []
+        return bool(found) and not any(f.looks for f in found)
+
     def findings(self):
         """Return the findings of the check.
 

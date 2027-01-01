@@ -357,9 +357,15 @@ class Quick(unittest.TestCase):
             '2. YES - "many studies agree" - it says so\n'
         )
         teacher = SimpleNamespace(name="t", ask=lambda *_: said)
+        # The point that could not be judged is asked once more, by itself.
+        turns = iter([said, "1. NO - it does not say so", said, "Hm."])
+        twice = SimpleNamespace(name="t", ask=lambda *_: next(turns))
         about = ("Q?", "S", ["A?", "B?"], "Here the grass is gone, I think.")
-        got = feedback.judge(teacher, about)
+        got = feedback.judge(twice, about)
+        self.assertEqual(got.states, [feedback.YES, feedback.NO])
+        got = feedback.judge(twice, about)
         self.assertEqual(got.states, [feedback.YES, feedback.UNSURE])
+        self.assertEqual(got.unjudged, 1)
         said = (
             "The p-value is $0.146$. It must be less than zero point five. "
             "Usually 0.05 is the limit. So 37 of the plots were bare."

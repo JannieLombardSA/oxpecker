@@ -170,6 +170,12 @@ class BrowserPage(Place, QWidget):
         self.box.addWidget(self.web, 1)
         return True
 
+    def clear_cookies(self):
+        """Forget what websites left on this computer."""
+        if self._load():
+            self.profile.cookieStore().deleteAllCookies()
+            self.profile.clearHttpCache()
+
     def open(self, paper):
         """Open the page of a paper.
 

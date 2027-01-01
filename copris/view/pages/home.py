@@ -14,9 +14,12 @@ from PyQt6.QtWidgets import (
 from ...model.words import say
 from ...viewmodel import paper_vm
 from ...viewmodel.course_vm import CourseViewModel
+from .. import privacy
+from ..hands import person_only
 from ..place import Place
 from ..widgets import Card, Flow, Page, button, clear, label, row
 
+_QUESTION = ("title", "text", "yes", "no")
 DOCUMENTS = "*.docx *.odt *.pdf *.bib *.ris *.txt"
 
 
@@ -34,6 +37,9 @@ class HomePage(Place, Page):
         self.app, self.nav = app, nav
         self.course = CourseViewModel(app)
         self.box.addWidget(label(say("home.hello"), "title"))
+        self.asked = Card()  # a question that waits for an answer
+        person_only(self.asked)  # no assistant can give a person's consent
+        self.box.addWidget(self.asked)
         self.reading = Card(role="good")
         self.box.addWidget(self.reading)
         self.review = Card(role="good")
@@ -94,7 +100,7 @@ class HomePage(Place, Page):
         go = button(say("home.check_button"), self._check, "main", "done")
         pdf = button(say("home.check_pdf"), self._pdf, "", "file")
         many = button(say("home.check_list"), self._list, "link")
-        return row(self.entry, go), Flow(pdf, many)
+        return row(self.entry, go), Flow(pdf, many), privacy.told("check")
 
     def _lay_out(self):
         """Put the cards in two columns, or one in a narrow window."""
@@ -118,6 +124,7 @@ class HomePage(Place, Page):
 
     def refresh(self):
         """Bring the page up to date before it is shown."""
+        self._ask()
         begun = self.course.is_begun
         key = "home.learn_go_on" if begun else "home.learn_button"
         self.learn_button.setText(say(key))
@@ -135,6 +142,45 @@ class HomePage(Place, Page):
             self.reading.box.addLayout(row(go, None))
 
         self._show_review()
+
+    def _ask(self):
+        """Ask what the app may not decide itself, one thing at a time."""
+        clear(self.asked.box)
+        updates, icon = self.app.updates, self.app.old_icon
+        self.asked.setVisible(updates.must_ask or bool(icon))
+        if updates.must_ask:
+            self._question("privacy.ask", updates.may_look)
+        elif icon:
+            self._question("icon", self.app.answer_icon)
+
+    def _question(self, name, answer):
+        """Put a question on the page. Nothing happens without an answer.
+
+        Arguments:
+        name -- how its entries in the language file start
+        answer -- called with True or False
+        """
+        between = "_" if name == "privacy.ask" else "."
+
+        def take(is_yes):
+            """Take the answer, and ask the next thing if there is one.
+
+            Arguments:
+            is_yes -- what the person said
+            """
+            answer(is_yes)
+            self._ask()
+
+        words = {n: say(f"{name}{between}{n}") for n in _QUESTION}
+        box = self.asked.box
+        box.addWidget(label(words["title"], "heading"))
+        box.addWidget(label(words["text"]))
+        box.addLayout(
+            Flow(
+                button(words["yes"], lambda: take(True)),
+                button(words["no"], lambda: take(False)),
+            )
+        )
 
     def _show_review(self):
         """Offer to go on with the guided review that was open last."""

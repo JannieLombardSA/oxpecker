@@ -85,6 +85,13 @@ References are written by [citeproc-js](https://github.com/Juris-M/citeproc-js) 
 
 The look follows the guidelines of CERN for a good user interface. Requirements of journals and universities come from their own pages, which are named with the date; they have not approved or checked this app. Searching, checking papers and managing references were done by other programs before this one, and Copris does not claim to have invented them.
 
+## Privacy
+
+- Nobody collects anything through Copris. There is no account, no advertising, and nothing that counts how the app is used.
+- Everything that the app keeps is on your computer, and the page *My data* shows all of it.
+- Something only leaves your computer if you do a step that needs the internet, such as a search. The app says at that place what is sent, and to whom. *Settings*, *Privacy* has the whole list.
+- The app only looks for new versions if you agreed to it.
+
 ## Licence
 
 [GNU AGPL 3](LICENSE). You may use, change and share it, as long as your version stays open too. `copris/data/citeproc` and `copris/resources/editor` have their own licence files. The Windows installer also holds [poppler](https://poppler.freedesktop.org) (GPL), [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and the CSL styles (CC BY-SA 3.0).

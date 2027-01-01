@@ -1,6 +1,9 @@
 """VIEW-MODEL: a conversation about the paper that is open."""
 
+from __future__ import annotations
+
 import time
+from typing import TYPE_CHECKING, Any
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
@@ -9,6 +12,12 @@ from ..model.review import paper_key
 from ..model.words import count, say
 from .answers import as_text, pack, unpack
 
+if TYPE_CHECKING:
+    from .app_vm import AppViewModel
+    from .projects_vm import ProjectsViewModel
+    from .summary_vm import SummaryViewModel
+
+Entry = dict[str, Any]  # a question with its answer
 SHORT = 120  # letters of a highlighted text that are repeated
 
 
@@ -24,7 +33,12 @@ class TalkViewModel(QObject):
     grew = pyqtSignal()  # the model wrote more of the answer
     replied = pyqtSignal()  # its answer was added
 
-    def __init__(self, app, summary, projects_vm):
+    def __init__(
+        self,
+        app: AppViewModel,
+        summary: SummaryViewModel,
+        projects_vm: ProjectsViewModel,
+    ) -> None:
         """Start without a paper.
 
         Arguments:
@@ -33,16 +47,20 @@ class TalkViewModel(QObject):
         projects_vm -- the ProjectsViewModel
         """
         super().__init__()
-        self.app, self.summary, self.projects = app, summary, projects_vm
-        self.key, self.entries = "", []
-        self.pending = None  # the entry that waits for its answer
+        self.app, self.projects = app, projects_vm
+        self.summary: Any = summary  # a file without type hints yet
+        self.key = ""
+        self.entries: list[Entry] = []
+        self.pending: Entry | None = (
+            None  # the entry that waits for its answer
+        )
         self.asked_at = 0.0
         summary.ready.connect(self._go_on)
         app.answered.connect(self._answered)
         app.explained.connect(self._explained)
         app.writing.connect(self._writing)
 
-    def open(self, paper):
+    def open(self, paper: dict[str, Any]) -> None:
         """Take the conversation about another paper.
 
         Arguments:
@@ -53,19 +71,19 @@ class TalkViewModel(QObject):
         self.pending = None
         self.changed.emit()
 
-    def clear(self):
+    def clear(self) -> None:
         """Start again with an empty conversation."""
         self.entries = []
         self.app.store.save_talk(self.key, [])
         self.changed.emit()
 
-    def waited(self):
+    def waited(self) -> str:
         """Return how long the model has been busy, in words."""
         n = round(time.monotonic() - self.asked_at)
         return say("talk.thinking", n=n)
 
     # ---- asking ----
-    def ask(self, question):
+    def ask(self, question: str) -> bool:
         """Ask a question.
 
         Arguments:
@@ -77,7 +95,7 @@ class TalkViewModel(QObject):
         question = question.strip()
         return bool(question) and self._wait_for({"question": question})
 
-    def explain(self, text, around):
+    def explain(self, text: str, around: str) -> None:
         """Explain a text that was highlighted in the paper.
 
         Arguments:
@@ -94,7 +112,7 @@ class TalkViewModel(QObject):
             }
         )
 
-    def _wait_for(self, entry):
+    def _wait_for(self, entry: Entry) -> bool:
         """Take a question, and get its answer.
 
         Arguments:
@@ -115,7 +133,7 @@ class TalkViewModel(QObject):
             self._go_on()
         return True
 
-    def _go_on(self):
+    def _go_on(self) -> None:
         """Give the question to the model, now that the paper was read."""
         entry, helper = self.pending, self.summary.helper
         if not entry or entry.get("sent"):
@@ -142,7 +160,7 @@ class TalkViewModel(QObject):
                 entry["note"] = say("explain.nothing")
             self._done(entry)
 
-    def stop(self):
+    def stop(self) -> None:
         """Do not wait any longer."""
         entry = self.pending
         if entry:
@@ -152,7 +170,13 @@ class TalkViewModel(QObject):
             entry.pop("said", None)
             self._done(entry)
 
-    def _answered(self, entry, points, dropped, near):
+    def _answered(
+        self,
+        entry: Entry,
+        points: list[Any],
+        dropped: int,
+        near: list[Any] | str,
+    ) -> None:
         """Keep the answer to a question.
 
         Arguments:
@@ -187,7 +211,7 @@ class TalkViewModel(QObject):
         entry["small"] = small
         self._done(entry)
 
-    def _writing(self, entry, so_far):
+    def _writing(self, entry: Entry, so_far: Any) -> None:
         """Show what the model has written so far.
 
         Arguments:
@@ -201,7 +225,7 @@ class TalkViewModel(QObject):
                 entry["points"] = pack(so_far)
             self.grew.emit()
 
-    def _explained(self, entry, text, problem):
+    def _explained(self, entry: Entry, text: str, problem: str) -> None:
         """Keep what the model says about the highlighted text.
 
         Arguments:
@@ -217,7 +241,7 @@ class TalkViewModel(QObject):
                 entry["note"] = problem or say("explain.failed")
             self._done(entry)
 
-    def _done(self, entry):
+    def _done(self, entry: Entry) -> None:
         """Keep an answer.
 
         Arguments:
@@ -233,7 +257,7 @@ class TalkViewModel(QObject):
 
     # ---- keeping it ----
     @staticmethod
-    def points(entry):
+    def points(entry: Entry) -> list[Any]:
         """Return the sentences of an answer as a list of Point.
 
         Arguments:
@@ -241,7 +265,7 @@ class TalkViewModel(QObject):
         """
         return unpack(entry.get("points", []))
 
-    def as_text(self, entry, with_question=True):
+    def as_text(self, entry: Entry, with_question: bool = True) -> str:
         """Return an answer as plain text.
 
         Arguments:
@@ -254,7 +278,7 @@ class TalkViewModel(QObject):
         parts.append(entry.get("said", ""))
         return "\n\n".join(p for p in parts if p)
 
-    def _record(self, what, entry, detail):
+    def _record(self, what: str, entry: Entry, detail: str) -> None:
         """Record that the model was used, or that its words were taken.
 
         Arguments:
@@ -266,7 +290,7 @@ class TalkViewModel(QObject):
         self.app.store.ai.add(self.key, title, what, by, detail)
 
     @staticmethod
-    def _by_model(entry):
+    def _by_model(entry: Entry) -> bool:
         """Return True if the model wrote something in an answer.
 
         Sentences of the paper and the app's own list of terms are not its
@@ -278,7 +302,7 @@ class TalkViewModel(QObject):
         own = entry.get("points") and not entry.get("near")
         return bool(own or entry.get("said"))
 
-    def copied(self, entry):
+    def copied(self, entry: Entry) -> str:
         """Record a copy, and return what to tell the person.
 
         Arguments:
@@ -289,7 +313,7 @@ class TalkViewModel(QObject):
         self._record(ai_log.COPIED, entry, entry["question"])
         return say("ai.copied")
 
-    def add_to(self, number, entry, section=""):
+    def add_to(self, number: int, entry: Entry, section: str = "") -> None:
         """Put an answer in a project.
 
         Arguments:

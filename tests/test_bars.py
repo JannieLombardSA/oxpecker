@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
@@ -14,15 +15,20 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
+    QPushButton,
     QTextEdit,
     QToolButton,
 )
 
-from copris.model import checker, manuscript
+from copris.model import assistant, checker, manuscript, ollama
+from copris.model.graphics import Place
 from copris.model.sources import Sources
 from copris.model.words import raw, say
 from copris.view.check_view import CheckView
 from copris.view.help_form import HelpForm
+from copris.view.model_picker import ModelForm
+from copris.view.privacy import SentForm
+from copris.view.removing import DeleteForm
 from copris.view.single import Single
 from copris.view.split import Split
 from copris.viewmodel.history import History, Spot
@@ -395,6 +401,173 @@ class Once(unittest.TestCase):
                 QMessageBox.question = real
             self.assertEqual(len(asked), 1)
             first.lock.unlock()
+
+
+class Consent(test_data.Data):
+    """What the app asks, and what it says before something is sent."""
+
+    # The tests of the other class do not run again here.
+    for _name in [n for n in dir(test_data.Data) if n.startswith("test_")]:
+        locals()[_name] = None
+    del _name
+
+    @staticmethod
+    def settle(ms=150):
+        """Let the window work for a moment.
+
+        Arguments:
+        ms -- how long, in milliseconds
+        """
+        QTest.qWait(ms)
+
+    def wait(self, is_ready):
+        """Wait until something is so.
+
+        Arguments:
+        is_ready -- the function that looks
+        """
+        for _ in range(160):
+            if is_ready():
+                return
+            QTest.qWait(50)
+        self.fail("it took too long")
+
+    def setUp(self):
+        """Act as a computer with two models in Ollama."""
+        two = {"gemma4:e2b": 7_200_000_000, "qwen3:4b": 2_500_000_000}
+        for where, name, value in (
+            (ollama, "wake", lambda: True),
+            (ollama, "models", lambda: two),
+            (ollama.Helper, "warm", lambda _: None),
+            (ollama.Helper, "stop", lambda _: None),
+            (assistant, "has_engine", lambda: False),
+            (
+                ollama.Helper,
+                "place",
+                lambda h: (
+                    Place("card", "NVIDIA GeForce GTX 1650")
+                    if h.name == "gemma4:e2b"
+                    else Place("processor", why="restart")
+                ),
+            ),
+        ):
+            patch = mock.patch.object(where, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        super().setUp()
+
+    def button(self, part, key):
+        """Return the button with these words.
+
+        Arguments:
+        part -- the part of the window to look in
+        key -- its words, as a key of the language file
+        """
+        return next(
+            b
+            for b in part.findChildren(QPushButton)
+            if b.text() == say(key) and not b.isHidden()
+        )
+
+    def shots(self, name):
+        """Save a picture of the window, in both looks and narrow.
+
+        Arguments:
+        name -- the name of the file
+        """
+        if not SHOTS:
+            return
+        for look, width in (("light", 1400), ("dark", 1400), ("dark", 560)):
+            self.w.set_look(look)
+            self.w.resize(width, 1000)
+            self.settle(250)
+            kind = "narrow" if width < 600 else look
+            self.w.grab().save(f"{SHOTS}/c-{name}-{kind}.png")
+        self.w.resize(1400, 1000)
+
+    def test_asked_at_home(self):
+        """The question stands on Home until there is an answer."""
+        home = self.w.pages["home"]
+        self.w.go("home")
+        self.settle()
+        self.assertTrue(home.asked.isVisible())
+        self.assertTrue(home.asked.property("person_only"))
+        self.shots("ask")
+        self.button(home.asked, "privacy.ask_no").click()
+        self.settle()
+        self.assertFalse(home.asked.isVisible())
+        self.assertIs(self.app.store.settings["may_look"], False)
+
+    def test_what_is_sent(self):
+        """Each place says it, and leads to the page about privacy."""
+        home = self.w.pages["home"]
+        self.w.go("home")
+        form = SentForm(self.w, "check")
+        form.show()
+        self.settle()
+        if SHOTS:
+            form.grab().save(f"{SHOTS}/c-sent.png")
+        self.button(form, "privacy.all").click()
+        self.settle()
+        page = self.w.pages["settings"]
+        self.assertEqual(self.w.here, "settings")
+        self.assertEqual(page.tabs.value, "privacy")
+        self.assertTrue(self.button(home, "privacy.more"))
+        self.shots("privacy")
+        page.verticalScrollBar().setValue(900)
+        self.shots("privacy-lower")
+        self.w.go("find")
+        self.assertTrue(self.button(self.w.pages["find"], "privacy.more"))
+        self.shots("find")
+
+    def test_choose_a_model(self):
+        """The menu shows what is used, where it runs, and changes it."""
+        page = self.w.pages["settings"]
+        self.w.go("settings")
+        page.open("assistant")
+        self.app.model.warm()
+        self.wait(lambda: "GTX 1650" in page.picker.where.text())
+        self.assertIn("gemma4:e2b", page.picker.button.text())
+        self.shots("model")
+        menu = page.picker.menu
+        menu.aboutToShow.emit()
+        slow = next(a for a in menu.actions() if a.text() == "qwen3:4b")
+        self.assertIn("minutes", slow.toolTip())
+        slow.trigger()
+        self.wait(lambda: "Restart" in page.picker.where.text())
+        self.assertIn("qwen3:4b", page.picker.button.text())
+        self.assertFalse(page.no_model.isVisible())  # it was a free choice
+        self.shots("model-slow")
+
+    def test_asked_which_model(self):
+        """Explain this lets the person choose, with a few words on each."""
+        form = ModelForm(self.w, self.app.picker, "model.go")
+        form.show()
+        self.settle()
+        if SHOTS:
+            form.grab().save(f"{SHOTS}/c-which.png")
+        form.choices["ollama:qwen3:4b"].setChecked(True)
+        form.ask.setChecked(False)
+        form.go.click()
+        self.assertEqual(self.app.picker.name, "qwen3:4b")
+        self.wait(lambda: self.app.picker.can_change)
+        # The next time nothing is asked, so this does not wait.
+        self.assertTrue(ModelForm.agrees(self.w, self.app.picker))
+
+    def test_delete_the_record(self):
+        """After a no nothing changed; after a yes it is in the bin."""
+        page, log = self.w.pages["settings"], self.app.store.ai
+        log.add("k", "Browse", "question", "Gemma", "What?")
+        self.w.go("settings")
+        page.open("assistant")
+        files = lambda: list(self.app.store.data.glob("Use*.csv"))  # noqa
+        with mock.patch.object(DeleteForm, "agrees", lambda *_: False):
+            page.ai_delete.click()
+        self.assertEqual((log.size, files()), (1, []))
+        with mock.patch.object(DeleteForm, "agrees", lambda *_: True):
+            page.ai_delete.click()
+        self.assertEqual((log.size, files()), (0, []))
+        self.assertFalse(page.ai_delete.isEnabled())
 
 
 if __name__ == "__main__":

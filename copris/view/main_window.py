@@ -286,6 +286,11 @@ class MainWindow(QMainWindow):
         """Explain the page that is open."""
         HelpForm(self, self.here, lambda: self.go("learn")).exec()
 
+    def do_privacy(self):
+        """Show everything about privacy."""
+        self.go("settings")
+        self.pages["settings"].open("privacy")
+
     def do_quit(self):
         """Close the app."""
         self.close()

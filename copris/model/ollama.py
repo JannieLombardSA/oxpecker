@@ -16,6 +16,7 @@ import urllib.request
 from collections.abc import Callable, Iterable
 from typing import Any
 
+from . import graphics
 from .net import NetError
 from .system import QUIET, program
 from .words import say
@@ -29,8 +30,10 @@ CONTEXT = 4096  # room for the question and the answer, in tokens
 THINKING_CONTEXT = 6144  # the same for a model that thinks aloud first
 LONGEST_ANSWER = 700  # tokens; stops a model that repeats itself
 SMALLEST, LARGEST = 2, 9  # billions of parameters of a fitting model
+USUAL = 4  # billions, if the name of a model does not say so
 ALL_LAYERS = 99  # more than any model has: all of it on the graphics card
 STAY = "30m"  # how long the model stays ready after an answer
+ALMOST_ALL = 0.98  # a share of a model that counts as the whole
 ANSWER_WAIT = 300  # seconds without a single new word
 # Families that write well enough, best first. The number after the colon is
 # the size: "qwen3.5:4b" has 4 billion parameters.
@@ -79,10 +82,23 @@ def _open(path: str, body: Any = None, timeout: float = 3) -> Any:
         return json.load(r)
 
 
-def models() -> list[str] | None:
-    """Return the names of the models in Ollama, or None if it is not on."""
+def models() -> dict[str, int] | None:
+    """Return the models in Ollama, or None if it is not on.
+
+    Returns:
+    The name of each model, and its size in bytes. Models that can't write
+    are left out. So are those that run on the computers of someone else:
+    nothing may leave this computer without the person knowing it.
+    """
     try:
-        return [m["name"] for m in _open("/api/tags").get("models", [])]
+        found = _open("/api/tags").get("models", [])
+        return {
+            m["name"]: int(m.get("size") or 0)
+            for m in found
+            if not m.get("remote_host")
+            and not m["name"].endswith("cloud")
+            and "embed" not in m["name"]
+        }
     except (OSError, ValueError, KeyError, http.client.HTTPException):
         return None
 
@@ -134,7 +150,21 @@ def is_slow(name: str) -> bool:
     return name.split("/")[-1].startswith("qwen3:")
 
 
-def choose(names: list[str]) -> str:
+def billions(name: str) -> float | None:
+    """Return how large a model is, in billions of parameters.
+
+    Arguments:
+    name -- "qwen3.5:4b" has 4 billion
+
+    Returns:
+    The number, or None if the name does not say so.
+    """
+    # "qwen3.5:4b" -> "4", "granite4:tiny-7.5b" -> "7.5"
+    found = re.search(r":.*?(\d+(?:\.\d+)?)b", name)
+    return float(found[1]) if found else None
+
+
+def choose(names: Iterable[str]) -> str:
     """Choose the best model.
 
     Arguments:
@@ -146,15 +176,11 @@ def choose(names: list[str]) -> str:
     for family in _GOOD:
         mine = [n for n in names if n.split("/")[-1].startswith(family)]
         # "4b" is large enough and still quick; "0.6b" is too small.
-        sizes = {
-            n: float(m[1])
-            for n in mine
-            if (m := re.search(r":.*?(\d+(?:\.\d+)?)b", n))
-        }
+        sizes = {n: billions(n) or USUAL for n in mine}
         # Larger ones do not fit on an ordinary graphics card.
-        fit = [n for n in mine if SMALLEST <= sizes.get(n, 4) <= LARGEST]
+        fit = [n for n in mine if SMALLEST <= sizes[n] <= LARGEST]
         if fit:
-            return min(fit, key=lambda n: abs(sizes.get(n, 4) - 4))
+            return min(fit, key=lambda n: abs(sizes[n] - USUAL))
     return ""
 
 
@@ -220,6 +246,7 @@ class Helper:
         # The whole model on the graphics card is twice as quick as the part
         # that Ollama puts there by itself. False once it did not fit.
         self.whole = True
+        self.is_loaded = False  # by this app
 
     def _body(self, rules: str, task: str, afresh: bool) -> dict[str, Any]:
         """Return the task as Ollama wants it.
@@ -269,6 +296,7 @@ class Helper:
         The answer as text.
         """
         body = self._body(rules, task, afresh)
+        self.is_loaded = True
         for _ in range(3):
             try:
                 return self._send(body, told, stopped)
@@ -299,14 +327,47 @@ class Helper:
         with _ask("/api/chat", body, ANSWER_WAIT) as r:
             return listen(r, _pick, told, stopped)
 
+    def place(self) -> graphics.Place | None:
+        """Return where the model runs, or None if that is not known."""
+        try:
+            running = _open("/api/ps").get("models", [])
+            for one in running:
+                if one["name"] == self.name:
+                    on_card = one["size_vram"] / one["size"]
+                    if not on_card:
+                        return graphics.no_card()
+                    whole = on_card > ALMOST_ALL
+                    where = graphics.CARD if whole else graphics.PART
+                    return graphics.Place(where)
+        except (
+            OSError,
+            ValueError,
+            LookupError,
+            ArithmeticError,
+            http.client.HTTPException,
+        ):
+            pass  # the answers come all the same
+        return None
+
     def warm(self) -> None:
         """Load the model, so that the first answer does not wait for it."""
         body = self._body("", "", False)
         body.update(messages=[], stream=False)
+        self.is_loaded = True
         try:
             _open("/api/chat", body, ANSWER_WAIT)
         except (OSError, ValueError):
             pass  # the first question will say what is wrong
 
     def stop(self) -> None:
-        """Leave Ollama running: it belongs to the person, not to the app."""
+        """Free the memory that the model takes.
+
+        Ollama itself goes on: it belongs to the person, not to the app.
+        """
+        if not self.is_loaded:
+            return
+        self.is_loaded = False
+        try:
+            _open("/api/generate", {"model": self.name, "keep_alive": 0})
+        except (OSError, ValueError, http.client.HTTPException):
+            pass  # it goes by itself after a while

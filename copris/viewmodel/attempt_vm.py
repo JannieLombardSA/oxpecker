@@ -1,12 +1,18 @@
 """VIEW-MODEL: one exercise in a lesson, and how well it was done."""
 
+from __future__ import annotations
+
 import time
 from dataclasses import asdict
+from typing import TYPE_CHECKING, Any
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from ..model import feedback
 from ..model.words import say
+
+if TYPE_CHECKING:
+    from .course_vm import CourseViewModel
 
 GOOD, NEAR, BACK = feedback.GOOD, feedback.NEAR, feedback.BACK
 YES, PARTLY, NO = feedback.YES, feedback.PARTLY, feedback.NO
@@ -20,7 +26,9 @@ class AttemptViewModel(QObject):
     changed = pyqtSignal()  # draw the result again
     grew = pyqtSignal()  # another point was judged
 
-    def __init__(self, course_vm, key, kind):
+    def __init__(
+        self, course_vm: CourseViewModel, key: str, kind: str
+    ) -> None:
         """Take an exercise.
 
         Arguments:
@@ -44,13 +52,13 @@ class AttemptViewModel(QObject):
 
     # ---- the answer ----
     @property
-    def text(self):
+    def text(self) -> str:
         """Return what the person wrote."""
         if self.kind == OWN:
             return self.course.own(self.key)
         return self.course.tried(self.key)
 
-    def write(self, text):
+    def write(self, text: str) -> None:
         """Save what the person wrote.
 
         Arguments:
@@ -62,7 +70,7 @@ class AttemptViewModel(QObject):
             self.course.write_try(self.key, text)
 
     @property
-    def result(self):
+    def result(self) -> feedback.Feedback | None:
         """Return the last Feedback, or None."""
         kept = self.course.attempt(self.key, self.kind)
         if not kept or len(kept["states"]) != len(self.points):
@@ -72,12 +80,12 @@ class AttemptViewModel(QObject):
         )
 
     @property
-    def is_old(self):
+    def is_old(self) -> bool:
         """Return True if the answer was changed after it was judged."""
         kept = self.course.attempt(self.key, self.kind)
         return bool(kept) and kept["text"] != self.text.strip()
 
-    def _keep(self, result):
+    def _keep(self, result: Any) -> None:
         """Keep a result, together with the answer it is about.
 
         Arguments:
@@ -90,7 +98,7 @@ class AttemptViewModel(QObject):
         )
 
     # ---- judging ----
-    def check(self):
+    def check(self) -> None:
         """Judge the answer: with the model, or else by the person."""
         if self.waiting:
             return
@@ -109,16 +117,16 @@ class AttemptViewModel(QObject):
                 self.by_hand = True
         self.changed.emit()
 
-    def waited(self):
+    def waited(self) -> str:
         """Return how long the model has been busy, in words."""
         n = round(time.monotonic() - self.since)
         return say("feedback.waiting", n=n)
 
-    def stop(self):
+    def stop(self) -> None:
         """Do not wait any longer."""
         self.app.model.give_up()
 
-    def _writing(self, ticket, so_far):
+    def _writing(self, ticket: Any, so_far: Any) -> None:
         """Show the points that were judged so far.
 
         Arguments:
@@ -129,7 +137,7 @@ class AttemptViewModel(QObject):
             self.so_far = so_far
             self.grew.emit()
 
-    def _judged(self, ticket, result, problem):
+    def _judged(self, ticket: Any, result: Any, problem: str) -> None:
         """Take the result of the model.
 
         Arguments:
@@ -148,7 +156,7 @@ class AttemptViewModel(QObject):
             self.by_hand = True
         self.changed.emit()
 
-    def judge_by_hand(self, ticked):
+    def judge_by_hand(self, ticked: list[bool]) -> None:
         """Take the judgement of the person.
 
         Arguments:
