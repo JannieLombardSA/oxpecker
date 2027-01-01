@@ -26,3 +26,4 @@ for t, label in zip(tasks, LABELS):
         count[kind, "verdict", out.verdict or "none"] += 1
 for k, v in sorted(count.items()): print(k, v)
 print(f"{sum(spent)/len(spent):.1f} s")
+# second wording of the task

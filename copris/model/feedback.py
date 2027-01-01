@@ -118,7 +118,7 @@ def read(text, points):
         part = PARTLY if low.startswith("part") else NO
         states[i] = YES if low == "yes" else part
         quoted = [q[0] for q in _QUOTED.finditer(line[: said.start()])]
-        reason = line[said.end() :].strip(_TRIM)
+        reason = line[said.end() :].lstrip(_TRIM).rstrip(" *_")
         whys[i] = " ".join([*quoted, reason]).strip()
     advice = _NEXT.search(text)
     return Feedback(states, whys, advice[1].strip(" *_") if advice else "")
