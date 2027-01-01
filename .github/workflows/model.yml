@@ -20,4 +20,4 @@ jobs:
           curl -sL -o /tmp/models/gemma-4-E2B-it-Q4_K_M.gguf https://huggingface.co/unsloth/gemma-4-E2B-it-GGUF/resolve/0314792d7f1f7e229411f620751375812bb9faf2/gemma-4-E2B-it-Q4_K_M.gguf
           ls -l /tmp/models; sha256sum /tmp/models/gemma-4-E2B-it-Q4_K_M.gguf
           curl -s https://huggingface.co/api/models/unsloth/gemma-4-E2B-it-GGUF | head -c 600
-          GGML_VK_VISIBLE_DEVICES=0 python3 -u tools/model/try_ways.py
+          python3 -u tools/model/try_judge.py

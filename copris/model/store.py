@@ -23,7 +23,9 @@ DEFAULTS = {
     "reader_size": 13,  # points
     "reader_theme": "light",
     "reader_view": "pages",  # as printed, or "book" for easy reading
-    "look_for_updates": True,
+    "may_look": None,  # for updates; None: the person was not asked yet
+    "model": "",  # the language model that was chosen; empty: the app chooses
+    "ask_model": True,  # which model to use at Explain this
     "group_by": "subject",  # how the library is divided
     "groups": {},  # which groups of the library are open
     "look_up_cited": False,  # look references up without asking first
@@ -87,6 +89,10 @@ class Store:
             self.settings.update(json.loads(text))
         except (OSError, ValueError):
             pass  # no settings yet, or damaged: start with the defaults
+        # Until 1.18.1 the app looked for updates without asking first. Only
+        # a no still counts; whoever did not say no is asked now.
+        if self.settings.pop("look_for_updates", None) is False:
+            self.settings["may_look"] = False
 
     def _prepare(self):
         """Make the tables, or bring an older library up to date."""

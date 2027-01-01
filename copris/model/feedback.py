@@ -48,6 +48,11 @@ class Feedback:
             return ""  # the model said too little to be fair
         return level(sum(known), len(known))
 
+    @property
+    def unjudged(self):
+        """Return how many points the model could not judge."""
+        return self.states.count(UNSURE)
+
 
 def level(right, of):
     """Return how good a result is.
@@ -146,21 +151,20 @@ def _backed(result, answer):
     return result
 
 
-def judge(helper, about, told=None, stopped=None):
-    """Let the model judge an answer.
+def _ask(helper, ask, points, answer, told=None, stopped=None):
+    """Ask the model which points are in an answer.
 
     Arguments:
     helper -- the local model
-    about -- (what was asked, a good answer, what a good answer has as
-        questions, what the person wrote). The model does not see the good
-        answer, or it finds in the person's text what only stands there.
+    ask -- what was asked
+    points -- what a good answer has, as questions
+    answer -- what the person wrote
     told -- called with the Feedback so far, or None
     stopped -- tells whether the person wants to stop, or None
 
     Returns:
     A Feedback.
     """
-    ask, _sample, points, answer = about
     listed = "\n".join(f"{i}. {p}" for i, p in enumerate(points, 1))
     task = say(
         "prompt.judge",
@@ -182,6 +186,32 @@ def judge(helper, about, told=None, stopped=None):
 
     rules = say("prompt.judge_rules")
     said = helper.ask(rules, task, False, show if told else None, stopped)
-    out = _backed(read(said, len(points)), answer)
+    return _backed(read(said, len(points)), answer)
+
+
+def judge(helper, about, told=None, stopped=None):
+    """Let the model judge an answer.
+
+    Arguments:
+    helper -- the local model
+    about -- (what was asked, a good answer, what a good answer has as
+        questions, what the person wrote). The model does not see the good
+        answer, or it finds in the person's text what only stands there.
+    told -- called with the Feedback so far, or None
+    stopped -- tells whether the person wants to stop, or None
+
+    Returns:
+    A Feedback.
+    """
+    ask, _sample, points, answer = about
+    out = _ask(helper, ask, points, answer, told, stopped)
+    # A point that was not judged is asked once more, now without the rest.
+    left = [i for i, state in enumerate(out.states) if state == UNSURE]
+    if left and len(left) < len(points) and not (stopped and stopped()):
+        again = _ask(
+            helper, ask, [points[i] for i in left], answer, None, stopped
+        )
+        for i, state, why in zip(left, again.states, again.whys):
+            out.states[i], out.whys[i] = state, why
     out.by = helper.name
     return out
