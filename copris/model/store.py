@@ -25,6 +25,7 @@ DEFAULTS = {
     "reader_view": "pages",  # as printed, or "book" for easy reading
     "may_look": None,  # for updates; None: the person was not asked yet
     "model": "",  # the language model that was chosen; empty: the app chooses
+    "keep_icon": False,  # True: the old icon of Oxpecker may stay
     "ask_model": True,  # which model to use at Explain this
     "group_by": "subject",  # how the library is divided
     "groups": {},  # which groups of the library are open

@@ -1,6 +1,8 @@
 """MODEL: a record of what artificial intelligence was used for.
 
-Lines are only ever added. The person is told about the record where the AI
+Lines are only ever added, and never changed. The person can delete the whole
+record; one line then says when that was done, because a review would otherwise
+claim that no AI was used. The person is told about the record where the AI
 is used, and it is written in the report of a review. It only knows what was
 done inside the app.
 """
@@ -8,11 +10,12 @@ done inside the app.
 import json
 from datetime import datetime
 
-from .words import say
+from .words import count, say
 
 # What it can be used for. The words are in the language file under "ai.what".
 SUMMARY, QUESTION, EXPLAIN = "summary", "question", "explain"
 COPIED, KEPT = "copied", "kept"
+CLEARED = "cleared"  # the record was deleted
 
 _BEFORE = "ai.before"  # what is said of things from before the record began
 
@@ -78,6 +81,19 @@ class AiLog:
         self._write(at, key, title, what, by, " ".join(detail.split()))
         self.db.commit()
 
+    @property
+    def size(self):
+        """Return how many lines there are since it was deleted last."""
+        q = "SELECT COUNT(*) FROM ai_uses WHERE what != ?"
+        return self.db.execute(q, (CLEARED,)).fetchone()[0]
+
+    def clear(self):
+        """Delete every line, and note that this was done."""
+        gone = self.size
+        self.db.execute("DELETE FROM ai_uses WHERE what != ?", (CLEARED,))
+        words = count("ai.cleared_lines", gone)
+        self.add("", say("ai.all_papers"), CLEARED, "", words)
+
     def uses(self, titles=None):
         """Return what was recorded, oldest first.
 
@@ -91,7 +107,8 @@ class AiLog:
         q = "SELECT at, key, title, what, by, detail FROM ai_uses"
         out = []
         for at, key, title, what, by, detail in self.db.execute(q):
-            if titles is None or key in titles:
+            # That the record was deleted concerns every paper.
+            if titles is None or key in titles or what == CLEARED:
                 title = title or (titles or {}).get(key) or key
                 out.append((at, title, say(f"ai.what.{what}"), by, detail))
         return sorted(out, key=lambda line: line[0])

@@ -20,14 +20,14 @@ ON_TRACK, HALF = 0.8, 0.5  # from this share it is GOOD, or NEAR
 FEW_WORDS = 4  # with fewer words there is nothing to judge
 SAME = 0.85  # an answer this much like the sample was copied
 LONGEST = 3000  # letters of an answer that the model reads
-# "1. YES - it names the veld", "**2) Partly:** ...", "3: no"
-_LINE = re.compile(
-    r"^\W*(\d{1,2})\W+(yes|partly|partially|no|not)\b"
-    r"[\s*_:.,;\u2013\u2014-]*(.*)$",
-    re.I | re.M,
-)
+# '2. "the veld is bare" - YES, it says so' -> "2" and the rest
+_LINE = re.compile(r"^[\s*#-]*(\d{1,2})[.):\s*]+(.*)$", re.M)
+# The judgement itself: in capitals anywhere, or as the first word
+_SAID = re.compile(r"\b(YES|PARTLY|PARTIALLY|NO)\b")
+_FIRST = re.compile(r"\W*\b(yes|partly|partially|no|not)\b", re.I)
 # "bare veld", between straight or curly quotation marks
 _QUOTED = re.compile(r"[\"\u201c]([^\"\u201c\u201d]{3,}?)[\"\u201d]")
+_TRIM = " *_:.,;>\u2013\u2014-"  # what can stand around a judgement
 _NEXT = re.compile(r"^\W*next\b[\s*_:.\u2013\u2014-]*(.+)$", re.I | re.M)
 
 
@@ -107,13 +107,19 @@ def read(text, points):
     A Feedback. A point that the model left out is UNSURE.
     """
     states, whys = [UNSURE] * points, [""] * points
-    for number, word, why in _LINE.findall(text):
+    for number, line in _LINE.findall(text):
         i = int(number) - 1
-        if 0 <= i < points and states[i] == UNSURE:
-            low = word.lower()
-            part = PARTLY if low.startswith("part") else NO
-            states[i] = YES if low == "yes" else part
-            whys[i] = why.strip(" *_")
+        # A "no" in the words of the person is not the judgement.
+        bare = _QUOTED.sub(lambda q: " " * len(q[0]), line)
+        said = _SAID.search(bare) or _FIRST.match(bare)
+        if not said or not 0 <= i < points or states[i] != UNSURE:
+            continue
+        low = said[1].lower()
+        part = PARTLY if low.startswith("part") else NO
+        states[i] = YES if low == "yes" else part
+        quoted = [q[0] for q in _QUOTED.finditer(line[: said.start()])]
+        reason = line[said.end() :].strip(_TRIM)
+        whys[i] = " ".join([*quoted, reason]).strip()
     advice = _NEXT.search(text)
     return Feedback(states, whys, advice[1].strip(" *_") if advice else "")
 

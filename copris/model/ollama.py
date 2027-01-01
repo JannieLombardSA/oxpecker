@@ -159,6 +159,7 @@ def billions(name: str) -> float | None:
     Returns:
     The number, or None if the name does not say so.
     """
+    # "qwen3.5:4b" -> "4", "granite4:tiny-7.5b" -> "7.5"
     found = re.search(r":.*?(\d+(?:\.\d+)?)b", name)
     return float(found[1]) if found else None
 
